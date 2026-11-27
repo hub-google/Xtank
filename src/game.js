@@ -2,6 +2,7 @@ import {battleAudio} from './audio.js';
 import {version as appVersion} from '../package.json';
 import {CAMERA_VIEWS,cameraPose,normalizeAimYaw} from './camera-presets.js';
 import {readPracticeGear} from './guest-gear.js';
+import {chessBoardTiles} from './map-geometry.js';
 import {frameBudget} from './frame-budget.js';
 import {GRAPHICS_PRESETS,loadGraphicsQuality,saveGraphicsQuality,loadHighContrast,saveHighContrast} from './graphics-settings.js';
 import {DEFAULT_BINDINGS,ACTION_LABELS,isAllowedCode,assignBinding,normalizeBindings,loadBindings,saveBindings,displayCode} from './controls.js';
@@ -21,6 +22,10 @@ function drawMapPreview(){
  const w=canvas.width,h=canvas.height,sx=w/WIDTH,sz=h/DEPTH;
  ctx.clearRect(0,0,w,h);ctx.fillStyle=id==='chess'?'#e1d5bc':id==='circuit'?'#183b3c':'#735844';
  ctx.fillRect(0,0,w,h);
+ if(id==='chess')for(const tile of chessBoardTiles(WIDTH,DEPTH)){
+  ctx.fillStyle=tile.dark?'#45576b':'#ecdfc7';
+  ctx.fillRect((tile.x-tile.size/2)*sx,(tile.z-tile.size/2)*sz,tile.size*sx,tile.size*sz);
+ }
  ctx.strokeStyle='#f2e5d955';ctx.lineWidth=.5;
  for(let x=0;x<=WIDTH;x+=8){ctx.beginPath();ctx.moveTo(x*sx,0);ctx.lineTo(x*sx,h);ctx.stroke();}
  for(let z=0;z<=DEPTH;z+=8){ctx.beginPath();ctx.moveTo(0,z*sz);ctx.lineTo(w,z*sz);ctx.stroke();}
@@ -133,10 +138,17 @@ function buildLevel(mapId,obstacles){
   desk.material=mapId==='chess'?squareMaterials[0]:mapId==='circuit'?circuitFloor:wood;
   grid.visible=mapId==='desk';
   if(mapId==='chess'){
-    for(let col=0;col<8;col++)for(let row=0;row<8;row++){
-      const tile=box(WIDTH/8-.05,.08,DEPTH/8-.05,squareMaterials[(col+row)%2],(col+.5)*WIDTH/8,.01,(row+.5)*DEPTH/8,levelGroup);
+    for(const cell of chessBoardTiles(WIDTH,DEPTH)){
+      const tile=box(cell.size-.04,.08,cell.size-.04,squareMaterials[(cell.col+cell.row)%2],cell.x,.01,cell.z,levelGroup);
       tile.castShadow=false;
     }
+    // Low profile decorative board border; collision arena remains unobstructed.
+    const length=Math.min(WIDTH,DEPTH),left=(WIDTH-length)/2,right=left+length;
+    const rim=mat(0x6c5039,.58,.1);
+    box(length+.25,.1,.25,rim,WIDTH/2,.01,0,levelGroup).castShadow=false;
+    box(length+.25,.1,.25,rim,WIDTH/2,.01,DEPTH,levelGroup).castShadow=false;
+    box(.25,.1,length+.25,rim,left,.01,DEPTH/2,levelGroup).castShadow=false;
+    box(.25,.1,length+.25,rim,right,.01,DEPTH/2,levelGroup).castShadow=false;
   } else if(mapId==='circuit'){
     const trace=mat(0x44b9a4,.45,.3);
     for(let k=0;k<10;k++){
