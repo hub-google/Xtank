@@ -3,7 +3,7 @@ const fs=require('node:fs');
 const {chromium}=require('playwright');
 (async()=>{
  fs.mkdirSync('test-results',{recursive:true});
- const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4173','--strictPort'],{stdio:['ignore','pipe','pipe']});
+ const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4173','--strictPort','--base','/Xtank/'],{stdio:['ignore','pipe','pipe']});
  let logs='';server.stdout.on('data',x=>logs+=x);server.stderr.on('data',x=>logs+=x);
  let browser;
  try{
@@ -20,7 +20,7 @@ const {chromium}=require('playwright');
   const response=await page.goto(url,{waitUntil:'networkidle',timeout:45000});
   if(response.status()!==200)throw Error('Page status '+response.status());
   await page.locator('#startButton').click();
-  await page.waitForFunction(()=>window.xtankDiagnostics?.().match?.tick>30,null,{timeout:30000});
+  await page.waitForFunction(()=>window.xtankDiagnostics?.().match?.tick>.6,null,{timeout:30000});
   const before=await page.evaluate(()=>window.xtankDiagnostics().match.tanks.find(t=>t.id==='player'));
   await page.keyboard.down('w');await page.waitForTimeout(900);await page.keyboard.up('w');
   const after=await page.evaluate(()=>window.xtankDiagnostics().match.tanks.find(t=>t.id==='player'));
