@@ -6,7 +6,7 @@ const {createHost}=require('../server/host.cjs');
 const {WebSocket}=require('ws');
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const seconds=Number(process.env.XTANK_SOAK_SECONDS||30);
-if(!Number.isInteger(seconds)||seconds<10||seconds>3600)throw Error('INVALID_SOAK_DURATION');
+if(!Number.isInteger(seconds)||seconds<10||seconds>10800)throw Error('INVALID_SOAK_DURATION');
 const intervalMs=50;
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const send=(ws,msg)=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(msg));};
