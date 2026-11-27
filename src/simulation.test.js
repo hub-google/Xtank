@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Game,TANKS,WEAPONS,isWalkable} from './simulation.js';
+import {Game,TANKS,WEAPONS,isWalkable,MAP_SCALE} from './simulation.js';
 test('eight distinct selectable tanks and weapon definitions',()=>{
  assert.equal(Object.keys(TANKS).length,8);assert.equal(Object.keys(WEAPONS).length,7);
  for(const kind of Object.keys(TANKS)) assert.equal(new Game({selectedTank:kind}).tanks[0].kind,kind);
@@ -9,9 +9,9 @@ test('tanks cannot move through giant desk obstacles or off map',()=>{
  const g=new Game({selectedTank:'R'});const p=g.tanks[0];
  for(let i=0;i<700;i++)g.move(p,-1,0,1/60);
  assert.ok(p.x>1);assert.ok(isWalkable(p.x,p.z));
- p.x=19;p.z=25;
+ p.x=19*MAP_SCALE;p.z=25*MAP_SCALE;
  for(let i=0;i<200;i++)g.move(p,1,0,1/60);
- assert.ok(p.x<21);assert.ok(isWalkable(p.x,p.z));
+ assert.ok(p.x<21*MAP_SCALE);assert.ok(isWalkable(p.x,p.z));
 });
 test('weapon cooldown and ammo cannot be bypassed by spam',()=>{
  const g=new Game();const p=g.tanks[0];p.weapon='chemical';

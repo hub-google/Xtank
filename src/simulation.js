@@ -1,5 +1,8 @@
 // Headless, deterministic rules core. All numbers are prototype proposals, not original game data.
-export const WIDTH = 48, DEPTH = 32, RADIUS = 0.7;
+export const MAP_SCALE = 1.75; // Enlarged playable arena (P), not verified original dimensions.
+export const WIDTH = 48*MAP_SCALE, DEPTH = 32*MAP_SCALE, RADIUS = .7;
+const enlarge=o=>o.type==='box'?{...o,x1:o.x1*MAP_SCALE,x2:o.x2*MAP_SCALE,z1:o.z1*MAP_SCALE,z2:o.z2*MAP_SCALE,height:o.height*MAP_SCALE}:{...o,x:o.x*MAP_SCALE,z:o.z*MAP_SCALE,r:o.r*MAP_SCALE,height:o.height*MAP_SCALE};
+const scaleSpawns=points=>points.map(([x,z])=>[x*MAP_SCALE,z*MAP_SCALE]);
 export const TANKS = Object.freeze({
   X: {hp:100, shield:65, speed:7.4, power:1, collision:1.10, color:0xf6cc50, ability:'nitro'},
   D: {hp:140, shield:85, speed:5.6, power:1.12, collision:1.15, color:0x8a8fc4, ability:'accel'},
@@ -20,7 +23,7 @@ export const OBSTACLES = [
   {type:'circle',x:24,z:16,r:2.5,height:3.2,name:'lamp'},
   {type:'circle',x:9,z:16,r:2.3,height:3,name:'left-cup'},
   {type:'circle',x:39,z:16,r:2.3,height:3,name:'right-cup'},
-];
+].map(enlarge);
 
 export const MAPS=Object.freeze({
  desk:{name:'巨型書桌',obstacles:OBSTACLES},
@@ -32,7 +35,7 @@ export const MAPS=Object.freeze({
   {type:'circle',x:34,z:21,r:1.8,height:2,name:'black-bishop-east'},
   {type:'circle',x:14,z:21,r:1.5,height:1.5,name:'pawn-west'},
   {type:'circle',x:34,z:11,r:1.5,height:1.5,name:'pawn-east'},
- ]},
+ ].map(enlarge)},
  circuit:{name:'電路板戰場',obstacles:[
   {type:'box',x1:21,z1:12,x2:27,z2:20,height:3.2,name:'main-chip'},
   {type:'box',x1:11,z1:8,x2:17,z2:13,height:2.6,name:'chip-sw'},
@@ -41,7 +44,7 @@ export const MAPS=Object.freeze({
   {type:'box',x1:30,z1:10,x2:34,z2:13,height:1.5,name:'resistor-se'},
   {type:'circle',x:10,z:23,r:1.7,height:2.1,name:'capacitor-nw'},
   {type:'circle',x:38,z:9,r:1.7,height:2.1,name:'capacitor-se'},
- ]}
+ ].map(enlarge)}
 });
 
 export const WEAPONS = Object.freeze({
@@ -54,10 +57,10 @@ export const WEAPONS = Object.freeze({
   mine: {name:'接觸地雷',cooldown:1.3,speed:0,damage:45,radius:.25,range:0,splash:2.6,ammo:5,mine:true},
 });
 const RED = 0, BLUE = 1;
-const SPAWN_RED=[[4,6],[4,13],[4,19],[4,26]];
-const SPAWN_BLUE=[[44,6],[44,13],[44,19],[44,26]];
-const FFA_SPAWNS=[[4,5],[44,5],[4,27],[44,27],[12,4],[36,28]];
-const FLAG_SPAWNS=[[24,12.8],[24,19.2],[19,16],[29,16]];
+const SPAWN_RED=scaleSpawns([[4,6],[4,13],[4,19],[4,26]]);
+const SPAWN_BLUE=scaleSpawns([[44,6],[44,13],[44,19],[44,26]]);
+const FFA_SPAWNS=scaleSpawns([[4,5],[44,5],[4,27],[44,27],[12,4],[36,28]]);
+const FLAG_SPAWNS=scaleSpawns([[24,12.8],[24,19.2],[19,16],[29,16]]);
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const len=(x,z)=>Math.hypot(x,z)||1;
 const norm=(x,z)=>{const d=len(x,z);return [x/d,z/d]};
@@ -87,17 +90,17 @@ export class Game {
     this.mode=mode;this.rng=seeded(seed);this.time=mode==='FFA'?300:480;this.tick=0;this.ended=false;
     this.events=[];this.projectiles=[];this.smokes=[];this.repairFields=[];this.scores=[0,0];this.humanIds=null;this.collisionTimes=new Map();this.damageContributors=new Map();this.nextBullet=0;this.target=mode==='FFA'?12:mode==='TDM'?30:5;
     const kinds=['X','D','M','R','H','A','O','S'];
-    this.tanks=[tank('player',selectedTank,RED,4,13)];
+    this.tanks=[tank('player',selectedTank,RED,4*MAP_SCALE,13*MAP_SCALE)];
     if(mode==='FFA'){
-      const points=[...FFA_SPAWNS.slice(1),[12,28],[36,4],[24,1.6]];
+      const points=[...FFA_SPAWNS.slice(1),...scaleSpawns([[12,28],[36,4],[24,1.6]])];
       const count=Math.max(2,Math.min(8,Number.isInteger(size)?size:4));
       for(let i=0;i<count-1;i++){const t=tank('bot'+i,kinds[(i+1)%8],i+1,...points[i]);t.weapon=i===1?'vulcan':'hurricane';this.tanks.push(t);}
     } else {
       let i=0;
-      for(const p of SPAWN_RED.filter(([x,z])=>x!==4||z!==13)){this.tanks.push(tank('bot'+i,kinds[(i+1)%8],RED,...p));i++;}
+      for(const p of SPAWN_RED.filter(([x,z])=>x!==4*MAP_SCALE||z!==13*MAP_SCALE)){this.tanks.push(tank('bot'+i,kinds[(i+1)%8],RED,...p));i++;}
       for(const p of SPAWN_BLUE){this.tanks.push(tank('bot'+i,kinds[(i+1)%8],BLUE,...p));i++;}
     }
-    this.flag={x:24,z:4,holder:null,holdTime:0,respawn:0,spawnIndex:0};
+    this.flag={x:24*MAP_SCALE,z:4*MAP_SCALE,holder:null,holdTime:0,respawn:0,spawnIndex:0};
     this.spawnFlag();
   }
   blocked(x,z,r=RADIUS){return blocked(x,z,r,this.obstacles);}

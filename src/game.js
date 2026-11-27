@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import './style.css';
 import {createTankVisual,animateTankVisual} from './tank-visuals.js';
 import {OnlineConnection} from './online.js';
-import {Game, TANKS, WEAPONS, OBSTACLES, MAPS, WIDTH, DEPTH} from './simulation.js';
+import {Game, TANKS, WEAPONS, OBSTACLES, MAPS, WIDTH, DEPTH, MAP_SCALE} from './simulation.js';
 
 const el = id => document.getElementById(id);
 el('gameVersion').textContent='ALPHA '+appVersion+' / 單機・LAN・官方 WSS（需部署）';
@@ -31,10 +31,10 @@ function drawMapPreview(){
   ctx.fill();
  }
  ctx.fillStyle='#ff998b';
- for(const z of [6,13,19,26]){ctx.beginPath();ctx.arc(4*sx,z*sz,3,0,Math.PI*2);ctx.fill();}
+ for(const z of [6,13,19,26]){ctx.beginPath();ctx.arc(4*MAP_SCALE*sx,z*MAP_SCALE*sz,3,0,Math.PI*2);ctx.fill();}
  ctx.fillStyle='#7cbdfc';
- for(const z of [6,13,19,26]){ctx.beginPath();ctx.arc(44*sx,z*sz,3,0,Math.PI*2);ctx.fill();}
- ctx.fillStyle='#ffe07a';ctx.beginPath();ctx.arc(24*sx,16*sz,4,0,Math.PI*2);ctx.fill();
+ for(const z of [6,13,19,26]){ctx.beginPath();ctx.arc(44*MAP_SCALE*sx,z*MAP_SCALE*sz,3,0,Math.PI*2);ctx.fill();}
+ ctx.fillStyle='#ffe07a';ctx.beginPath();ctx.arc(WIDTH/2*sx,DEPTH/2*sz,4,0,Math.PI*2);ctx.fill();
 }
 el('mapSelect')?.addEventListener('change',drawMapPreview);
 drawMapPreview();
@@ -43,8 +43,8 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x12253e);
 scene.fog = new THREE.Fog(0x12253e, 50, 98);
 const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, .08, 170);
-camera.position.set(24, 24, 42);
-camera.lookAt(24, 0, 16);
+camera.position.set(WIDTH/2,24,DEPTH/2+26);
+camera.lookAt(WIDTH/2,0,DEPTH/2);
 let renderer;
 try{renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});}
 catch(error){
@@ -65,9 +65,9 @@ renderer.toneMappingExposure = 1.45;
 viewport.appendChild(renderer.domElement);
 const hemi = new THREE.HemisphereLight(0xc4e5ff,0x59442d,2.2); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffe7c4,3.4);
-sun.position.set(14,34,14);sun.castShadow=true;
-sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-36;sun.shadow.camera.right=36;
-sun.shadow.camera.top=36;sun.shadow.camera.bottom=-36;sun.shadow.bias=-.0005;scene.add(sun);
+sun.position.set(WIDTH*.33,45,DEPTH*.38);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-WIDTH*.78;sun.shadow.camera.right=WIDTH*.78;
+sun.shadow.camera.top=WIDTH*.78;sun.shadow.camera.bottom=-WIDTH*.78;sun.shadow.bias=-.0005;scene.add(sun);
 const mat=(c,rough=.7,metal=0)=>new THREE.MeshStandardMaterial({color:c,roughness:rough,metalness:metal});
 // Locally generated material maps: no copied artwork or network asset requests.
 function surfaceTexture(kind){
@@ -97,11 +97,11 @@ function cylinder(r,h,material,x,y,z,parent=scene,r2=r){
   m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
 }
 // Original-looking miniature household setting; all geometry is newly modeled.
-const desk=box(48,1,32,wood,24,-.58,16);
-const grid = new THREE.GridHelper(48,24,0x7b6651,0x937559);
-grid.position.set(24,-.064,16);grid.material.transparent=true;grid.material.opacity=.19;scene.add(grid);
-box(49,1.6,.65,steel,24,.50,-.2); box(49,1.6,.65,steel,24,.50,32.2);
-box(.65,1.6,33,steel,-.2,.50,16); box(.65,1.6,33,steel,48.2,.50,16);
+const desk=box(WIDTH,1,DEPTH,wood,WIDTH/2,-.58,DEPTH/2);
+const grid = new THREE.GridHelper(WIDTH,Math.round(WIDTH/2),0x7b6651,0x937559);
+grid.position.set(WIDTH/2,-.064,DEPTH/2);grid.material.transparent=true;grid.material.opacity=.19;scene.add(grid);
+box(WIDTH+1,2,.85,steel,WIDTH/2,.50,-.3); box(WIDTH+1,2,.85,steel,WIDTH/2,.50,DEPTH+.3);
+box(.85,2,DEPTH+1,steel,-.3,.50,DEPTH/2); box(.85,2,DEPTH+1,steel,WIDTH+.3,.50,DEPTH/2);
 const levelGroup=new THREE.Group();scene.add(levelGroup);
 const squareMaterials=[mat(0xe2d6bb),mat(0x576978)];
 const circuitFloor=mat(0x417d70,.5,.2);circuitFloor.map=surfaceTexture('circuit');
@@ -133,14 +133,14 @@ function buildLevel(mapId,obstacles){
   grid.visible=mapId==='desk';
   if(mapId==='chess'){
     for(let col=0;col<8;col++)for(let row=0;row<8;row++){
-      const tile=box(5.95,.08,3.95,squareMaterials[(col+row)%2],3+col*6,.01,2+row*4,levelGroup);
+      const tile=box(WIDTH/8-.05,.08,DEPTH/8-.05,squareMaterials[(col+row)%2],(col+.5)*WIDTH/8,.01,(row+.5)*DEPTH/8,levelGroup);
       tile.castShadow=false;
     }
   } else if(mapId==='circuit'){
     const trace=mat(0x44b9a4,.45,.3);
     for(let k=0;k<10;k++){
-      box(46,.035,.045,trace,24,.015,1.4+k*3.2,levelGroup).castShadow=false;
-      box(.045,.035,30,trace,2.4+k*4.8,.016,16,levelGroup).castShadow=false;
+      box(WIDTH-2*MAP_SCALE,.035,.06,trace,WIDTH/2,.015,(1.4+k*3.2)*MAP_SCALE,levelGroup).castShadow=false;
+      box(.06,.035,DEPTH-2*MAP_SCALE,trace,(2.4+k*4.8)*MAP_SCALE,.016,DEPTH/2,levelGroup).castShadow=false;
     }
   }
   for(const o of obstacles){
@@ -197,9 +197,9 @@ function buildLevel(mapId,obstacles){
   }
 }
 buildLevel('desk',OBSTACLES);
-const roomFloor=box(130,1,130,mat(0x182d3b),24,-5,16);roomFloor.receiveShadow=false;
+const roomFloor=box(Math.max(WIDTH,DEPTH)+40,1,Math.max(WIDTH,DEPTH)+40,mat(0x182d3b),WIDTH/2,-5,DEPTH/2);roomFloor.receiveShadow=false;
 for(let i=0;i<16;i++){
-  const x=(i%8)*7+3,z=(i<8)?-2:34;
+  const x=(i%8)*WIDTH/8+WIDTH/16,z=(i<8)?-2:DEPTH+2;
   const led=new THREE.PointLight(i%2?0x7baaff:0xffd6a0,.4,6);
   led.position.set(x,.5,z);scene.add(led);
 }
@@ -263,7 +263,7 @@ window.addEventListener('keydown',event=>{
 renderBindings();
 let fireHeld=false, itemQueue=0, abilityQueue=false, mouseX=innerWidth*.5,mouseY=innerHeight*.53, selectedWeapon=0;
 const raycaster=new THREE.Raycaster(), ground=new THREE.Plane(new THREE.Vector3(0,1,0),-.2), cursor=new THREE.Vector3();
-const cameraTarget=new THREE.Vector3(24,0,16);
+const cameraTarget=new THREE.Vector3(WIDTH/2,0,DEPTH/2);
 const cameraRaycaster=new THREE.Raycaster();
 let cameraMode=4; // The first-person view is the default.
 let fpsYaw=0,firstPersonModel=null,firstPersonKind=null;
@@ -424,7 +424,7 @@ function handleEvents(events){
     }
     if(e.type==='repair')pulseRing(0x60e2a9,e.x,e.z,.9);
     if(e.type==='boost')pulseRing(0xffdb58,e.x,e.z,.68);
-    if(e.type==='flagScore')pulseRing(e.team===0?0xff655d:0x65a9fc,e.x||24,e.z||16,1.4);
+    if(e.type==='flagScore')pulseRing(e.team===0?0xff655d:0x65a9fc,e.x||WIDTH/2,e.z||DEPTH/2,1.4);
     if(e.type==='respawn')pulseRing(0x8be4ff,e.x,e.z,1.1);
     if(e.type==='hit'&&e.id==='player'){
       el('statusText').textContent='受到攻擊！';
@@ -499,17 +499,19 @@ function aimYaw(){
 function tick(dt){
   const dx=paused?0:Number(keyboard.has(bindings.right))-Number(keyboard.has(bindings.left));
   const dz=paused?0:Number(keyboard.has(bindings.backward))-Number(keyboard.has(bindings.forward));
+  const moveX=cameraMode===4?Math.cos(fpsYaw)*dx+Math.sin(fpsYaw)*dz:dx;
+  const moveZ=cameraMode===4?-Math.sin(fpsYaw)*dx+Math.cos(fpsYaw)*dz:dz;
   if(online){
     if(spectating)return;
     networkAccumulator+=dt;
     if(networkAccumulator>=.05){
       networkAccumulator=0;
-      online.send({type:'INPUT',seq:++networkSeq,dx,dz,aimYaw:aimYaw(),fire:!paused&&fireHeld,
+      online.send({type:'INPUT',seq:++networkSeq,dx:moveX,dz:moveZ,aimYaw:aimYaw(),fire:!paused&&fireHeld,
         weapon:weaponKeys[selectedWeapon],item:itemQueue,ability:abilityQueue});
       itemQueue=0;abilityQueue=false;
     }
   }else{
-    const events=match.update(dt,{dx,dz,aimYaw:aimYaw(),fire:fireHeld,item:itemQueue,ability:abilityQueue});
+    const events=match.update(dt,{dx:moveX,dz:moveZ,aimYaw:aimYaw(),fire:fireHeld,item:itemQueue,ability:abilityQueue});
     itemQueue=0;abilityQueue=false;handleEvents(events);
     if(match.ended)showResult();
   }
