@@ -39,6 +39,15 @@ jobs:
           npx playwright install --with-deps chromium
       - name: 實際啟動網頁並操作遊戲
         run: npm run test:web
+      - name: 八種坦克與三張地圖視覺截圖（候選驗收素材）
+        run: node scripts/web-visual.cjs
+      - name: 保存坦克四方向、三圖雙解析度截圖
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xtank-art-candidate-evidence
+          path: visual-results/
+          if-no-files-found: warn
       - name: 留存測試截圖
         if: always()
         uses: actions/upload-artifact@v4
