@@ -1,6 +1,7 @@
 import {battleAudio} from './audio.js';
 import {version as appVersion} from '../package.json';
 import {CAMERA_VIEWS,cameraPose} from './camera-presets.js';
+import {frameBudget} from './frame-budget.js';
 import {GRAPHICS_PRESETS,loadGraphicsQuality,saveGraphicsQuality,loadHighContrast,saveHighContrast} from './graphics-settings.js';
 import {DEFAULT_BINDINGS,ACTION_LABELS,isAllowedCode,assignBinding,normalizeBindings,loadBindings,saveBindings,displayCode} from './controls.js';
 import * as THREE from 'three';
@@ -651,16 +652,22 @@ function animate(now){
   requestAnimationFrame(animate);
   const elapsed=Math.max(0,(now-last)/1000||0);
   const dt=Math.min(.06,elapsed);last=now;frameMs=elapsed*1000;
-  // Keep simulation time independent of slow GPU frames. Visual interpolation is bounded separately.
-  if(elapsed>.08)slowFrames+=elapsed;else slowFrames=Math.max(0,slowFrames-elapsed);
+  // Sleeping browser tabs cannot create a backlog of hundreds of input
+  // messages or block the main thread with overdue simulation ticks.
+  if(!document.hidden){
+    if(elapsed>.08)slowFrames+=Math.min(elapsed,.2);else slowFrames=Math.max(0,slowFrames-elapsed);
+  }
   if(!qualityReduced&&slowFrames>2){
     qualityReduced=true;sessionStorage.setItem('xtankLowPower','1');reduceGraphics();
   }
-  if(match&&(!paused||online)){
-    accum+=elapsed;
-    let steps=0;
-    while(accum>=1/60&&steps++<600){tick(1/60);accum-=1/60;if(paused&&!online)break;}
-  }
+  if(match&&(!paused||online)&&!document.hidden){
+    const budget=frameBudget(elapsed,accum);
+    accum=budget.remainder;
+    for(let i=0;i<budget.steps;i++){
+      tick(1/60);
+      if(paused&&!online){accum=0;break;}
+    }
+  }else accum=0;
   viewUpdate(dt);
   if(match&&!el('hud').hidden){hudAccumulator+=dt;if(hudAccumulator>=.1){updateHUD();hudAccumulator=0;}}
   renderer.render(scene,camera);
@@ -1060,8 +1067,20 @@ renderer.domElement.addEventListener('mousemove',e=>{mouseX=e.clientX;mouseY=e.c
 renderer.domElement.addEventListener('mousedown',e=>{if(e.button===0)fireHeld=true;});
 window.addEventListener('mouseup',e=>{if(e.button===0)fireHeld=false;});
 renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
-window.addEventListener('blur',()=>{keyboard.clear();fireHeld=false;itemQueue=0;abilityQueue=false;});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){keyboard.clear();fireHeld=false;itemQueue=0;abilityQueue=false;}});
+function onWindowUnfocused(){
+ keyboard.clear();fireHeld=false;itemQueue=0;abilityQueue=false;
+ // Official games continue on the authority server; only solo play pauses.
+ if(match&&!online&&!paused&&!resultShown){
+  paused=true;el('pauseBadge').hidden=false;
+  el('pauseTitle').textContent='視窗已失焦 · 單機練習暫停中';
+ }
+ accum=0;networkAccumulator=0;last=performance.now();
+}
+window.addEventListener('blur',onWindowUnfocused);
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)onWindowUnfocused();
+ accum=0;networkAccumulator=0;last=performance.now();
+});
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 requestAnimationFrame(animate);
 
