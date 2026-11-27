@@ -4,7 +4,7 @@
   "version": "0.2.2",
   "private": true,
   "type": "module",
-  "description": "Independent X-TANK-inspired playable 3D desktop prototype",
+  "description": "Independent X-TANK-inspired playable 3D browser game",
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
