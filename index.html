@@ -25,7 +25,7 @@
       </div>
       <div class="score" id="scoreText"></div>
       <canvas id="minimap" width="192" height="128" aria-label="戰場小地圖"></canvas>
-      <div class="weapons"><div id="weaponList"></div><div class="controls" id="controlHint">WASD 移動 · 滑鼠瞄準 · 左鍵射擊 · 1–7 換武器 · F1–F6 道具 · E 技能 · P 暫停 · Esc 選單</div></div>
+      <div class="weapons"><div id="weaponList"></div><div id="itemList" aria-label="道具與冷卻"></div><div class="controls" id="controlHint">WASD 移動 · 滑鼠瞄準 · 左鍵射擊 · 1–7 換武器 · F1–F6 道具 · E 技能 · P 暫停 · Esc 選單</div></div>
       <div id="touchControls" aria-label="手機觸控控制">
         <div class="touch-pad" aria-label="方向操作">
           <button data-touch="forward" class="touch-up" type="button" aria-label="前進">▲</button>
@@ -38,6 +38,7 @@
           <button data-touch="ability" type="button">技能</button>
           <button data-touch="fire" class="touch-fire" type="button">射擊</button>
           <button data-touch="pause" type="button">暫停</button>
+          <button data-touch="item1" type="button">修理</button><button data-touch="item2" type="button">加速</button><button data-touch="item3" type="button">護盾</button><button data-touch="item4" type="button">雷達</button><button data-touch="item5" type="button">煙霧</button><button data-touch="item6" type="button">團隊修復</button>
         </div>
       </div>
     </section>
@@ -81,6 +82,7 @@
         </div>
         <button id="startButton" class="primary" type="button">立即開始 · 免費單機對戰 ▶</button>
         <p class="web-play-note">不需登入或安裝。電腦用 WASD／滑鼠；手機使用畫面上的觸控按鍵與拖曳瞄準。</p>
+        <div class="web-audio-display"><label>音量 <input id="masterVolume" type="range" min="0" max="100" value="70"> <span id="volumeValue">70%</span></label><button id="fullscreenMenu" class="secondary" type="button">全螢幕</button></div>
         <section class="map-preview" aria-label="目前選取的戰場預覽">
           <strong id="mapPreviewTitle">巨型書桌</strong>
           <canvas id="mapPreview" width="240" height="160" aria-label="地圖障礙與出生位置預覽"></canvas>
@@ -154,7 +156,7 @@
           </div>
           </div>
         </details>
-        <p class="note">單機 AI 對戰可直接在此網頁遊玩。真人跨網路多人遊戲必須連接獨立的 WSS 伺服器，GitHub Pages 本身不承載遊戲後端。3D 模型為原創佔位素材。</p>
+        <p class="note">單機 AI 對戰可直接在此網頁遊玩。真人跨網路多人遊戲必須連接獨立的 WSS 伺服器，GitHub Pages 本身不承載遊戲後端。3D 模型及材質依可取得原作資料自主重建，仍屬復刻開發版，未完成正式原作對照驗收。</p>
       </div>
     </section>
     <section id="resultMenu" class="overlay" hidden>
@@ -164,7 +166,7 @@
 
       </div>
     </section>
-    <div id="pauseBadge" hidden><p id="pauseTitle">暫停中 · 按 P 繼續</p><button id="resumeButton" class="primary">繼續對戰</button><button id="pauseHomeButton" class="secondary">返回主畫面</button></div>
+    <div id="pauseBadge" hidden><p id="pauseTitle">暫停中 · 按 P 繼續</p><button id="resumeButton" class="primary">繼續對戰</button><button id="fullscreenPause" class="secondary" type="button">全螢幕</button><button id="pauseHomeButton" class="secondary">返回主畫面</button></div>
     <div id="hitMarker" hidden>✕</div>
   </main>
   <script type="module" src="/src/game.js"></script>

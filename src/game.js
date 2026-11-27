@@ -546,6 +546,21 @@ function updateHUD(){
     return '<div class="slot '+(k===p.weapon?'selected':'')+(locked?' locked':'')+'">'+(i+1)+'. '+weaponGlyph[k]+' '+w.name+'<small>'+(locked?'未配裝':'彈量 '+ammo)+'</small></div>';
   }).join('');
   el('weaponList').innerHTML=weapons;
+  const items=[
+   ['✚','修理','repairCooldown',p.repair],
+   ['»','加速','boostCooldown',null],
+   ['◈','護盾','shieldCooldown',p.shieldCells],
+   ['⌖','雷達','radarCooldown',null],
+   ['≋','煙霧','smokeCooldown',null],
+   ['✦','團隊修復','teamRepairCooldown',null]
+  ];
+  const itemList=el('itemList');
+  if(itemList)itemList.innerHTML=items.map(([glyph,name,cooldown,count],i)=>{
+   const remaining=p.itemsRemaining?.[['repair','speed_boost','shield_cell','radar_ping','smoke','team_repair'][i]]??count;
+   const seconds=Math.ceil(p[cooldown]||0);
+   const state=remaining===0?'耗盡':seconds>0?seconds+'秒':'就緒';
+   return '<div class="item-slot '+(remaining===0?'empty':seconds>0?'cooldown':'')+'"><b>'+glyph+'</b> '+displayCode(bindings['item'+(i+1)])+' '+name+'<small>'+state+(remaining===null?'':' · '+remaining)+'</small></div>';
+  }).join('');
   drawMap();
 }
 function drawMap(){
@@ -643,6 +658,24 @@ function animate(now){
   renderer.render(scene,camera);
 }
 window.xtankAudio=battleAudio;
+const volumeSlider=el('masterVolume');
+let initialVolume=.7;
+try{const saved=localStorage.getItem('xtankWebVolume');if(saved!==null&&Number.isFinite(Number(saved)))initialVolume=Math.max(0,Math.min(1,Number(saved)));}catch{}
+if(volumeSlider){
+ volumeSlider.value=String(Math.round(initialVolume*100));battleAudio.setMasterVolume(initialVolume);
+ const updateVolume=()=>{const volume=Number(volumeSlider.value)/100;battleAudio.setMasterVolume(volume);el('volumeValue').textContent=volumeSlider.value+'%';try{localStorage.setItem('xtankWebVolume',String(volume));}catch{}};
+ updateVolume();volumeSlider.addEventListener('input',updateVolume);
+}
+const fullscreenButtons=[el('fullscreenMenu'),el('fullscreenPause')].filter(Boolean);
+for(const button of fullscreenButtons){
+ button.disabled=!document.fullscreenEnabled;
+ button.addEventListener('click',async()=>{
+  try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}
+  catch(error){button.title='無法切換全螢幕：'+error.message;}
+ });
+}
+document.addEventListener('fullscreenchange',()=>{for(const button of fullscreenButtons)button.textContent=document.fullscreenElement?'退出全螢幕':'全螢幕';});
+
 document.addEventListener('pointerdown',()=>battleAudio.unlock(),{passive:true});
 document.addEventListener('keydown',()=>battleAudio.unlock(),{passive:true});
 el('startButton').addEventListener('click',start);
@@ -955,7 +988,7 @@ el('hostServerButton').addEventListener('click',async()=>{
 });
 window.addEventListener('keydown',e=>{
   if(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable="true"]'))return;
-  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
+  if(match&&!resultShown&&(Object.values(bindings).includes(e.code)||e.code==='Escape'))e.preventDefault();
   if(e.repeat&&(e.code==='Escape'||e.code===bindings.pause||e.code===bindings.ability||
     Object.keys(bindings).some(action=>(action.startsWith('item')||action==='camera')&&bindings[action]===e.code)))return;
   keyboard.add(e.code);
@@ -991,6 +1024,7 @@ for(const button of document.querySelectorAll('[data-touch]')){
   if(['forward','backward','left','right'].includes(action))keyboard.add(bindings[action]);
   if(action==='fire')fireHeld=true;
   if(action==='ability')abilityQueue=true;
+  if(/^item[1-6]$/.test(action))itemQueue=Number(action.slice(4));
   if(action==='weapon'){
    for(let i=1;i<=weaponKeys.length;i++){
     const n=(selectedWeapon+i)%weaponKeys.length;
@@ -1018,7 +1052,8 @@ renderer.domElement.addEventListener('mousemove',e=>{mouseX=e.clientX;mouseY=e.c
 renderer.domElement.addEventListener('mousedown',e=>{if(e.button===0)fireHeld=true;});
 window.addEventListener('mouseup',e=>{if(e.button===0)fireHeld=false;});
 renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
-window.addEventListener('blur',()=>{keyboard.clear();fireHeld=false;});
+window.addEventListener('blur',()=>{keyboard.clear();fireHeld=false;itemQueue=0;abilityQueue=false;});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){keyboard.clear();fireHeld=false;itemQueue=0;abilityQueue=false;}});
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 requestAnimationFrame(animate);
 

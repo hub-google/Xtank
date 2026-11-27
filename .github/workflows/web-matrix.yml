@@ -2,7 +2,7 @@ name: X-TANK 網頁 72 組開局驗證
 on:
   push:
     branches: [main]
-    paths: ['src/**', 'index.html', 'scripts/web-matrix.cjs', '.github/workflows/web-matrix.yml']
+    paths: ['src/**', 'index.html', 'scripts/web-matrix.cjs', 'scripts/web-natural.cjs', '.github/workflows/web-matrix.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,3 +35,30 @@ jobs:
         with:
           name: browser-matrix-${{ matrix.mode }}
           path: matrix-results/
+
+  natural-match:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [FFA, TDM, FLAG_HOLD]
+        map: [desk, chess, circuit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm run build:web
+      - run: |
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+      - run: node scripts/web-natural.cjs "${{ matrix.mode }}" "${{ matrix.map }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: natural-match-${{ matrix.mode }}-${{ matrix.map }}
+          path: natural-results/
