@@ -1,6 +1,7 @@
 import {battleAudio} from './audio.js';
 import {version as appVersion} from '../package.json';
 import {CAMERA_VIEWS,cameraPose} from './camera-presets.js';
+import {readPracticeGear} from './guest-gear.js';
 import {frameBudget} from './frame-budget.js';
 import {GRAPHICS_PRESETS,loadGraphicsQuality,saveGraphicsQuality,loadHighContrast,saveHighContrast} from './graphics-settings.js';
 import {DEFAULT_BINDINGS,ACTION_LABELS,isAllowedCode,assignBinding,normalizeBindings,loadBindings,saveBindings,displayCode} from './controls.js';
@@ -365,9 +366,12 @@ function start(){
     clearModels();
     match=new Game({mode:el('modeSelect').value,selectedTank:el('tankSelect').value,mapId:el('mapSelect').value,seed:Date.now()>>>0});
     buildLevel(match.mapId,match.obstacles);
-    for(const t of match.tanks)models.set(t.id,tankModel(t));
+    const practice=readPracticeGear(window.localStorage);
+     match.tanks[0].weapon=practice.weapon;
+     match.tanks[0].itemsRemaining=Object.fromEntries(Object.entries(practice.items).map(([id,on])=>[id,on?999:0]));
+     for(const t of match.tanks)models.set(t.id,tankModel(t));
     cameraMode=4;fpsYaw=0;refreshFirstPersonModel(match.tanks[0].kind);showCameraMode();
-   resultShown=false;accum=0;keyboard.clear();fireHeld=false;itemQueue=0;abilityQueue=false;selectedWeapon=0;
+   resultShown=false;accum=0;keyboard.clear();fireHeld=false;itemQueue=0;abilityQueue=false;selectedWeapon=Math.max(0,weaponKeys.indexOf(match.tanks[0].weapon));
     el('startMenu').hidden=true;el('resultMenu').hidden=true;el('hud').hidden=false;el('pauseBadge').hidden=true;
     camera.position.set(match.tanks[0].x,1.2,match.tanks[0].z+.8);cameraTarget.set(match.tanks[0].x,1.2,match.tanks[0].z-15);
     viewUpdate(0);renderer.render(scene,camera);
@@ -1126,7 +1130,7 @@ handleEvents=function(events){
  return qaHandle(events);
 };
 Object.defineProperty(window,'xtankDiagnostics',{value:()=>JSON.parse(JSON.stringify({
- now:performance.now()/1000,gpuRenderer,softwareGPU,frameMs,viewport:{width:innerWidth,height:innerHeight},qualityReduced,graphics:{quality:graphicsQuality,pixelRatio:renderer.getPixelRatio(),shadows:renderer.shadowMap.enabled,highContrast},paused,online:!!online,networkSlot,networkRoomId,
+ now:performance.now()/1000,gpuRenderer,softwareGPU,frameMs,viewport:{width:innerWidth,height:innerHeight},view:{mode:cameraMode,name:CAMERA_VIEWS[cameraMode].name},mapBounds:{width:WIDTH,depth:DEPTH},qualityReduced,graphics:{quality:graphicsQuality,pixelRatio:renderer.getPixelRatio(),shadows:renderer.shadowMap.enabled,highContrast},paused,online:!!online,networkSlot,networkRoomId,
  match:match?{mode:match.mode,mapId:match.mapId,time:match.time,tick:match.tick,ended:match.ended,
  tanks:match.tanks,projectiles:match.projectiles,scores:match.scores,flag:match.flag,
  smokes:match.smokes,repairFields:match.repairFields}:null,

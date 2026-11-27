@@ -1,6 +1,8 @@
 import './account.css';
 import {mountGaragePreview} from './garage-preview.js';
 import {loadBindings} from './controls.js';
+import {TANKS} from './simulation.js';
+import {GUEST_ITEMS,GUEST_WEAPONS,readPracticeGear,savePracticeGear} from './guest-gear.js';
 import {parseRecoveryCallback,validateRecoveryPasswords} from './auth-recovery.js';
 
 const URL='https://fanffwnhkxpfhttylntw.supabase.co';
@@ -33,9 +35,9 @@ try{session=JSON.parse(localStorage.getItem(storeKey)||'null')}catch{session=nul
 const launch=$('#startMenu .panel');
 if(!launch)throw Error('Missing start menu for account hub');
 const open=document.createElement('button');
-open.id='xtankAccountOpen';open.type='button';open.textContent='玩家帳號／機庫／商店';
-open.className='secondary';
-launch.insertBefore(open,launch.querySelector('.online-box'));
+open.id='xtankAccountOpen';open.type='button';open.textContent='登入／帳號';
+open.className='hub-login';
+(launch.querySelector('#hubNav')||launch).appendChild(open);
 const overlay=document.createElement('div');
 overlay.id='xtankAccountOverlay';
 overlay.className='xtank-account-layer';
@@ -57,7 +59,11 @@ const hide=()=>{
  overlay.hidden=true;msg('');
  if(recovery){recovery=null;}
 };
-open.addEventListener('click',show);
+open.addEventListener('click',()=>{tab='home';show();});
+for(const [id,destination] of [['hubGarageButton','garage'],['hubEquipmentButton','inventory'],['hubShopButton','shop']]){
+ const button=$('#'+id);if(!button)throw Error('Missing navigation '+id);
+ button.addEventListener('click',()=>{tab=destination;show()});
+}
 $('#xtankAccountClose').addEventListener('click',hide);
 overlay.addEventListener('click',e=>{if(e.target===overlay)hide()});
 window.addEventListener('keydown',e=>{if(e.code==='Escape'&&!overlay.hidden){hide();e.stopPropagation()}} ,true);
@@ -262,11 +268,36 @@ function recoveryView(){
   });
  });
 }
+function guestPanel(){
+ const gear=readPracticeGear(window.localStorage);
+ const nav='<nav class="xtank-account-nav"><button data-guest-tab="garage">機庫選車</button><button data-guest-tab="inventory">練習裝備</button><button data-guest-tab="shop">軍火商城</button><button data-guest-tab="home">正式登入</button></nav>';
+ if(tab==='garage'){
+  content.innerHTML=nav+'<section class="xtank-account-panel"><h2>八款坦克 · 練習機庫</h2><p>選擇後會套用下一場單機對戰。可拖曳旋轉預覽；正式升級需登入。</p><div id="xtankGaragePreview" class="xtank-garage-preview" role="group" aria-label="坦克 3D 模型預覽"></div><div class="xtank-card-grid">'+
+   Object.entries(TANKS).map(([id,v])=>'<article><h3>'+id+'-TANK</h3><p>生命 '+v.hp+'／護盾 '+v.shield+'／速度 '+v.speed+'</p><p>技能 '+v.ability+'</p><button type="button" data-guest-tank="'+id+'">選用 '+id+'-TANK</button></article>').join('')+'</div></section>';
+  try{disposeGaragePreview=mountGaragePreview($('#xtankGaragePreview'),$('#tankSelect').value,kind=>{$('#tankSelect').value=kind;msg('已選擇 '+kind+'-TANK')})}
+  catch(error){$('#xtankGaragePreview').textContent='此裝置無法啟動預覽：'+error.message}
+  content.querySelectorAll('[data-guest-tank]').forEach(b=>b.addEventListener('click',()=>{$('#tankSelect').value=b.dataset.guestTank;draw();msg('已選用 '+b.dataset.guestTank+'-TANK')}));
+ }else if(tab==='inventory'){
+  content.innerHTML=nav+'<section class="xtank-account-panel"><h2>武器／道具練習配裝</h2><p>本機儲存，直接套用下一場練習；不代表正式帳號庫存。</p><form id="xtankGuestGearForm"><label>主要出戰武器<select name="weapon">'+
+  GUEST_WEAPONS.map(([id,name])=>'<option value="'+id+'" '+(gear.weapon===id?'selected':'')+'>'+name+'</option>').join('')+
+  '</select></label><h3>六種快捷道具</h3><div class="xtank-guest-items">'+
+  GUEST_ITEMS.map(([id,name],i)=>'<label><input type="checkbox" name="item_'+id+'" '+(gear.items[id]?'checked':'')+'> F'+(i+1)+' '+name+'</label>').join('')+
+  '</div><button type="submit">儲存練習配裝</button></form><p>正式七格配裝、背包數量與交易紀錄，登入後由伺服器讀取。</p></section>';
+  $('#xtankGuestGearForm').addEventListener('submit',event=>{event.preventDefault();const f=event.currentTarget;const items=Object.fromEntries(GUEST_ITEMS.map(([id])=>[id,f.elements['item_'+id].checked]));const saved=savePracticeGear(window.localStorage,{weapon:f.elements.weapon.value,items});msg('已儲存 '+GUEST_WEAPONS.find(([id])=>id===saved.weapon)[1]+'；下場對戰生效')});
+ }else{
+  content.innerHTML=nav+'<section id="xtankGuestShop" class="xtank-account-panel"><h2>軍火商城</h2><p>可先查看單機可試用的武器與道具。正式價格、購買金幣扣款與背包入庫需要登入，由伺服器完成，不提供假購買。</p><div class="xtank-card-grid">'+
+  [...GUEST_WEAPONS.map(([id,name])=>[id,name,'武器']),...GUEST_ITEMS.map(([id,name])=>[id,name,'道具'])].map(([id,name,category])=>'<article><h3>'+name+'</h3><p>'+category+' · '+id+'</p><p>正式售價：登入後查看</p></article>').join('')+
+  '</div><button id="xtankGuestShopLogin" type="button">登入／註冊以使用正式商城</button><button id="xtankGuestEquipmentOpen" type="button">回練習裝備</button></section>';
+  $('#xtankGuestShopLogin').addEventListener('click',()=>{tab='home';draw()});
+  $('#xtankGuestEquipmentOpen').addEventListener('click',()=>{tab='inventory';draw()});
+ }
+ content.querySelectorAll('[data-guest-tab]').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.guestTab;draw()}));
+}
 function draw(){
  if(disposeGaragePreview){disposeGaragePreview();disposeGaragePreview=null;}
  if(overlay.hidden)return;
  if(recovery){recoveryView();return;}
- if(!session?.access_token){authView();return}
+ if(!session?.access_token){if(['garage','inventory','shop'].includes(tab))guestPanel();else authView();return}
  if(!dashboard||!catalog){
   content.innerHTML='<p>玩家資料尚未同步，請重新讀取；不會因暫時網路錯誤而刪除登入憑證。</p>'+
    '<button type="button" id="xtankReloadProfile">重新讀取帳號</button>'+

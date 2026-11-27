@@ -80,7 +80,12 @@
             <option value="circuit">電路板戰場</option>
           </select></label>
         </div>
-        <button id="startButton" class="primary" type="button">立即開始 · 免費單機對戰 ▶</button>
+        <nav id="hubNav" class="hub-nav" aria-label="遊戲主要功能">
+          <button id="hubGarageButton" type="button">機庫 · 選車</button>
+          <button id="hubEquipmentButton" type="button">背包 · 裝備</button>
+          <button id="hubShopButton" type="button">軍火商城</button>
+        </nav>
+        <button id="startButton" class="primary" type="button">立即開始 · 第一人稱坦克對戰</button>
         <p class="web-play-note">不需登入或安裝。預設第一人稱：點擊戰場鎖定滑鼠瞄準；WASD 移動、Space／左鍵射擊、P／Esc 暫停、C 切換鏡頭。</p>
         <div class="web-audio-display"><label>音量 <input id="masterVolume" type="range" min="0" max="100" value="70"> <span id="volumeValue">70%</span></label><button id="fullscreenMenu" class="secondary" type="button">全螢幕</button></div>
         <section class="map-preview" aria-label="目前選取的戰場預覽">
