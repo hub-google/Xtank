@@ -8,6 +8,13 @@ const tanks=['X','D','M','R','H','A','O','S'];
 const maps=['desk','chess','circuit'];
 const output='visual-results';
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+// Software WebGL can stall screenshot capture; retry only timeouts, never assertions.
+async function capture(target, options){
+ for(let attempt=1;attempt<=2;attempt++){
+  try{return await target.screenshot({...options,timeout:60000});}
+  catch(error){if(error.name!=='TimeoutError'||attempt===2)throw error;console.warn('Retry screenshot:',options.path);}
+ }
+}
 async function main(){
  fs.mkdirSync(output,{recursive:true});
  const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4173','--strictPort','--base','/Xtank/'],{stdio:'ignore'});
@@ -38,7 +45,7 @@ async function main(){
     }
     await delay(110);
     const name='tank-'+tank+'-'+directions[index]+'.png';
-    await page.locator('#xtankGaragePreview').screenshot({path:output+'/'+name,timeout:15000});
+    await capture(page.locator('#xtankGaragePreview'),{path:output+'/'+name,timeout:15000});
     manifest.vehicles.push({tank,view:directions[index],file:name});
    }
   }
@@ -50,12 +57,12 @@ async function main(){
     await page.waitForFunction(()=>typeof window.xtankDiagnostics==='function');
     await page.selectOption('#graphicsQuality','balanced');
     await page.selectOption('#mapSelect',mapId);
-    await page.screenshot({path:output+'/lobby-'+mapId+'-'+width+'.png',timeout:20000});
+    await capture(page,{path:output+'/lobby-'+mapId+'-'+width+'.png',timeout:20000});
     await page.locator('#startButton').click();
     await page.waitForFunction(()=>window.xtankDiagnostics()?.match?.tick>.2,null,{timeout:45000});
     const state=await page.evaluate(()=>window.xtankDiagnostics());
     if(state.match.mapId!==mapId||state.view.mode!==4)throw Error('Wrong battle map or camera '+mapId);
-    await page.screenshot({path:output+'/battle-'+mapId+'-'+width+'.png',timeout:25000});
+    await capture(page,{path:output+'/battle-'+mapId+'-'+width+'.png',timeout:25000});
     manifest.maps.push({mapId,width,height,mode:state.view.name,bounds:state.mapBounds});
    }
   }
