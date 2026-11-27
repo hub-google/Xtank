@@ -1,6 +1,6 @@
 import {battleAudio} from './audio.js';
 import {version as appVersion} from '../package.json';
-import {CAMERA_VIEWS,cameraPose} from './camera-presets.js';
+import {CAMERA_VIEWS,cameraPose,normalizeAimYaw} from './camera-presets.js';
 import {readPracticeGear} from './guest-gear.js';
 import {frameBudget} from './frame-budget.js';
 import {GRAPHICS_PRESETS,loadGraphicsQuality,saveGraphicsQuality,loadHighContrast,saveHighContrast} from './graphics-settings.js';
@@ -284,7 +284,7 @@ function showCameraMode(){
 }
 function cycleCamera(){
  cameraMode=(cameraMode+1)%CAMERA_VIEWS.length;
- if(cameraMode===4)fpsYaw=match?.tanks?.[0]?.aimYaw||fpsYaw;
+ if(cameraMode===4)fpsYaw=normalizeAimYaw(match?.tanks?.[0]?.aimYaw??fpsYaw);
  showCameraMode();
 }
 function updateFollowCamera(player,dt){
@@ -492,7 +492,7 @@ function viewUpdate(dt){
 }
 function aimYaw(){
   const reticle=el('aimReticle');if(reticle){reticle.style.left=cameraMode===4?'50%':mouseX+'px';reticle.style.top=cameraMode===4?'50%':mouseY+'px';}
-  if(cameraMode===4)return fpsYaw;
+  if(cameraMode===4)return normalizeAimYaw(fpsYaw);
   const r=renderer.domElement.getBoundingClientRect();
   const x=((mouseX-r.left)/r.width)*2-1,y=-((mouseY-r.top)/r.height)*2+1;
   raycaster.setFromCamera(new THREE.Vector2(x,y),camera);
@@ -1096,7 +1096,7 @@ renderer.domElement.addEventListener('pointermove',event=>{
  if(event.pointerType==='touch'&&event.buttons){mouseX=event.clientX;mouseY=event.clientY;}
 });
 renderer.domElement.addEventListener('mousemove',event=>{
- if(cameraMode===4&&match&&!paused)fpsYaw-=Math.max(-150,Math.min(150,event.movementX||0))*.0026;
+ if(cameraMode===4&&match&&!paused)fpsYaw=normalizeAimYaw(fpsYaw-Math.max(-150,Math.min(150,event.movementX||0))*.0026);
  mouseX=event.clientX;mouseY=event.clientY;
 });
 renderer.domElement.addEventListener('click',()=>{
