@@ -66,3 +66,33 @@
 #xtankRoomSettings input,#xtankRoomSettings select{width:100%;padding:7px;border:1px solid #70849a;border-radius:6px;background:#12283d;color:white}
 #xtankRoomSettings button{grid-column:1/-1}
 #startupWarning:not([hidden]){position:fixed;top:78px;left:50%;transform:translateX(-50%);z-index:120;width:min(92vw,650px);padding:18px 22px;background:#301e29;color:#fff2e0;border:2px solid #f3b571;border-radius:12px;font-size:15px;line-height:1.6;box-shadow:0 12px 36px #000b}
+
+/* Browser-first launch and responsive touchscreen play. */
+.web-play-note{margin:8px 0 18px;font-size:12px;line-height:1.6;color:#bde5f6}
+.online-box>summary{cursor:pointer;list-style:none;padding:12px;color:#f7d67e;font-weight:800;border:1px solid #476078;border-radius:10px;background:#172b40}
+.online-box>summary::-webkit-details-marker{display:none}
+.online-box>summary:before{content:"＋";margin-right:9px}
+.online-box[open]>summary:before{content:"－"}
+.online-box>summary small{font-size:11px;color:#a8bed3;font-weight:500}
+.online-content{padding-top:12px}
+#hostServerButton[hidden]{display:none!important}
+#touchControls{display:none}
+#viewport canvas{touch-action:none}
+@media (pointer:coarse){
+  #touchControls{display:flex;position:absolute;left:0;right:0;bottom:0;align-items:flex-end;justify-content:space-between;gap:10px;padding:10px 12px 14px;pointer-events:none;z-index:3}
+  #touchControls button{pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;background:#142b49df;color:#fff;border:1px solid #8db4d8;border-radius:12px;font-weight:800;min-width:48px;min-height:48px;box-shadow:0 3px 8px #0008}
+  #touchControls button:active,#touchControls button.pressed{background:#c9a33d;color:#0a1625}
+  .touch-pad{display:grid;grid-template:repeat(3,50px)/repeat(3,50px);gap:3px;pointer-events:none}
+  .touch-pad button{pointer-events:auto}
+  .touch-up{grid-area:1/2}.touch-left{grid-area:2/1}.touch-down{grid-area:3/2}.touch-right{grid-area:2/3}
+  .touch-actions{display:grid;grid-template-columns:repeat(2,minmax(55px,1fr));gap:7px;pointer-events:none}
+  .touch-actions button{padding:6px 8px;font-size:12px}
+  .touch-actions .touch-fire{background:#ce9030;color:#14233b;font-size:17px;min-height:68px}
+  .weapons{bottom:175px;width:70vw}.weapons .slot{padding:4px 6px;min-width:58px;font-size:10px}
+  .weapons .slot small{font-size:9px}.controls{display:none}
+  #minimap{top:9px;right:9px;width:105px;height:70px}
+  .stats{top:9px;left:9px;width:128px;padding:8px;font-size:10px}
+  .stat-label{font-size:10px;margin:3px 0}.meter{height:6px}
+  .score{top:8px;font-size:11px;padding:5px 8px;max-width:34vw;overflow:hidden;text-overflow:ellipsis}
+  .panel{padding:18px;width:min(540px,96vw)}
+}

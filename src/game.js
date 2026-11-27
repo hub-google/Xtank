@@ -837,13 +837,19 @@ const officialWss=String(import.meta.env.VITE_XTANK_PUBLIC_WSS_URL||'').trim();
 if(/^wss:\/\/[^\s/]+(?:\/[^\s]*)?$/.test(officialWss)){
   el('serverAddress').value=officialWss;
   el('networkStatus').textContent='官方多人伺服器已設定，可登入並連線。';
+}else{
+  el('networkStatus').textContent='單機 AI 現在可直接遊玩。多人需要有效的 WSS 遊戲主機；目前尚無公共多人主機。';
 }
+if(!window.xtankHost)el('hostServerButton').hidden=true;
 async function establishNetwork(action){
- const accessToken=window.xtankAccount?.getAccessToken?await window.xtankAccount.getAccessToken().catch(()=>null):null;
+  const address=el('serverAddress').value.trim();
+  if(!address){onlineStatus('目前尚未設定多人伺服器；請先輸入 wss:// 遊戲主機網址，單機模式可直接開始。');return;}
+  if(location.protocol==='https:'&&!address.startsWith('wss://')){onlineStatus('HTTPS 網站只能連接安全的 wss:// 遊戲主機。');return;}
+  const accessToken=window.xtankAccount?.getAccessToken?await window.xtankAccount.getAccessToken().catch(()=>null):null;
  spectating=false;online?.close();match=null;paused=true;networkSlot=null;
  online=new OnlineConnection(onlineMessage,onlineStatus,()=>window.xtankAccount?.getAccessToken?.());
  try{
-  online.open(el('serverAddress').value.trim(),{
+  online.open(address,{
     type:action,name:el('playerName').value.trim()||'Player',roomName:el('roomName').value.trim(),ruleClass:el('ruleClass').value,accessToken,
     tank:el('tankSelect').value,mode:el('modeSelect').value,mapId:el('mapSelect').value,
     roomId:el('roomCode').value.trim().toUpperCase(),password:el('roomPassword').value
@@ -926,6 +932,45 @@ window.addEventListener('keydown',e=>{
   if(e.code===bindings.fire)fireHeld=true;
 });
 window.addEventListener('keyup',e=>{keyboard.delete(e.code);if(e.code===bindings.fire)fireHeld=false;});
+
+/* Touch buttons update the same keyboard and fire state as desktop inputs. */
+for(const button of document.querySelectorAll('[data-touch]')){
+ const action=button.dataset.touch;
+ const release=()=>{
+  button.classList.remove('pressed');
+  if(['forward','backward','left','right'].includes(action))keyboard.delete(bindings[action]);
+  if(action==='fire')fireHeld=false;
+ };
+ button.addEventListener('pointerdown',event=>{
+  if(!match)return;
+  event.preventDefault();button.setPointerCapture?.(event.pointerId);
+  button.classList.add('pressed');
+  if(['forward','backward','left','right'].includes(action))keyboard.add(bindings[action]);
+  if(action==='fire')fireHeld=true;
+  if(action==='ability')abilityQueue=true;
+  if(action==='weapon'){
+   for(let i=1;i<=weaponKeys.length;i++){
+    const n=(selectedWeapon+i)%weaponKeys.length;
+    if(!officialWeaponAllowlist||officialWeaponAllowlist.has(weaponKeys[n])){
+     selectedWeapon=n;if(match.tanks[0])match.tanks[0].weapon=weaponKeys[n];break;
+    }
+   }
+  }
+  if(action==='pause'&&!resultShown){
+   paused=!paused;el('pauseBadge').hidden=!paused;fireHeld=false;
+   if(paused)el('pauseTitle').textContent=online?'選單 · 連線對局持續進行':'暫停中';
+  }
+ });
+ button.addEventListener('pointerup',release);
+ button.addEventListener('pointercancel',release);
+ button.addEventListener('lostpointercapture',release);
+}
+renderer.domElement.addEventListener('pointerdown',event=>{
+ if(event.pointerType==='touch'){mouseX=event.clientX;mouseY=event.clientY;}
+});
+renderer.domElement.addEventListener('pointermove',event=>{
+ if(event.pointerType==='touch'&&event.buttons){mouseX=event.clientX;mouseY=event.clientY;}
+});
 renderer.domElement.addEventListener('mousemove',e=>{mouseX=e.clientX;mouseY=e.clientY;});
 renderer.domElement.addEventListener('mousedown',e=>{if(e.button===0)fireHeld=true;});
 window.addEventListener('mouseup',e=>{if(e.button===0)fireHeld=false;});

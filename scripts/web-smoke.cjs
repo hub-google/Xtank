@@ -1,0 +1,35 @@
+const {spawn}=require('node:child_process');
+const fs=require('node:fs');
+const {chromium}=require('playwright');
+(async()=>{
+ fs.mkdirSync('test-results',{recursive:true});
+ const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4173','--strictPort'],{stdio:['ignore','pipe','pipe']});
+ let logs='';server.stdout.on('data',x=>logs+=x);server.stderr.on('data',x=>logs+=x);
+ let browser;
+ try{
+  const url='http://127.0.0.1:4173/Xtank/';
+  for(let i=0;i<60;i++){
+   if(server.exitCode!==null)throw Error('Vite exited: '+logs);
+   try{if((await fetch(url)).ok)break;}catch{}
+   if(i===59)throw Error('Preview not ready: '+logs);
+   await new Promise(resolve=>setTimeout(resolve,300));
+  }
+  browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl','--disable-dev-shm-usage']});
+  const page=await browser.newPage({viewport:{width:1280,height:800}});
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  const response=await page.goto(url,{waitUntil:'networkidle',timeout:45000});
+  if(response.status()!==200)throw Error('Page status '+response.status());
+  await page.locator('#startButton').click();
+  await page.waitForFunction(()=>window.xtankDiagnostics?.().match?.tick>30,null,{timeout:30000});
+  const before=await page.evaluate(()=>window.xtankDiagnostics().match.tanks.find(t=>t.id==='player'));
+  await page.keyboard.down('w');await page.waitForTimeout(900);await page.keyboard.up('w');
+  const after=await page.evaluate(()=>window.xtankDiagnostics().match.tanks.find(t=>t.id==='player'));
+  if(Math.hypot(after.x-before.x,after.z-before.z)<.3)throw Error('WASD did not move tank');
+  await page.keyboard.down('Space');await page.waitForTimeout(900);await page.keyboard.up('Space');
+  await page.waitForFunction(()=>window.xtankDiagnostics().events.some(e=>e.type==='fire'),null,{timeout:15000});
+  await page.screenshot({path:'test-results/web-battle.png',fullPage:true});
+  if(errors.length)throw Error('Browser errors: '+errors.join(' | '));
+  console.log('PASS: site loaded; WebGL tank combat started, moved and fired.');
+ }catch(error){console.error(error);process.exitCode=1;}
+ finally{if(browser)await browser.close();server.kill('SIGTERM');}
+})().catch(error=>{console.error(error);process.exitCode=1;});

@@ -1,0 +1,59 @@
+name: 發布 X-TANK 網頁試玩
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', 'src/**', 'package.json', 'scripts/web-smoke.cjs', '.github/workflows/pages.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: xtank-pages
+  cancel-in-progress: false
+jobs:
+  build-and-deploy:
+    name: 編譯、瀏覽器試玩測試並發布 Pages
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 取得專案
+        uses: actions/checkout@v4
+      - name: 安裝 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 安裝遊戲相依套件
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+        run: npm install --no-audit --no-fund
+      - name: 單元測試
+        run: npm test
+      - name: 建置網頁
+        run: npm run build:web
+      - name: 安裝測試用 Chromium
+        run: |
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+      - name: 實際啟動網頁並操作遊戲
+        run: npm run test:web
+      - name: 留存測試截圖
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xtank-web-play-test
+          path: test-results/
+          if-no-files-found: ignore
+      - name: 啟用及設定 GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - name: 上傳網站
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - name: 發布網頁
+        id: deployment
+        uses: actions/deploy-pages@v4
