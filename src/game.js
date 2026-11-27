@@ -265,10 +265,26 @@ let fireHeld=false, itemQueue=0, abilityQueue=false, mouseX=innerWidth*.5,mouseY
 const raycaster=new THREE.Raycaster(), ground=new THREE.Plane(new THREE.Vector3(0,1,0),-.2), cursor=new THREE.Vector3();
 const cameraTarget=new THREE.Vector3(24,0,16);
 const cameraRaycaster=new THREE.Raycaster();
-let cameraMode=-1; // legacy overview is preserved until the player first switches.
+let cameraMode=4; // The first-person view is the default.
+let fpsYaw=0,firstPersonModel=null,firstPersonKind=null;
+scene.add(camera);
+function refreshFirstPersonModel(kind){
+ if(firstPersonKind===kind)return;
+ if(firstPersonModel){camera.remove(firstPersonModel);releaseRenderResources(firstPersonModel);}
+ firstPersonModel=createTankVisual(kind);
+ firstPersonModel.scale.setScalar(.88);firstPersonModel.position.set(0,-1.28,-1.55);
+ firstPersonModel.traverse(object=>{if(object.isMesh){object.castShadow=false;object.receiveShadow=false;}});
+ camera.add(firstPersonModel);firstPersonKind=kind;
+}
+function showCameraMode(){
+ el('cameraModeBadge').textContent='視角 '+(cameraMode+1)+'/5 · '+CAMERA_VIEWS[cameraMode].name+(cameraMode===4?' · 點擊戰場鎖定滑鼠':'');
+ if(firstPersonModel)firstPersonModel.visible=cameraMode===4;
+ document.body.classList.toggle('xtank-first-person',cameraMode===4);
+}
 function cycleCamera(){
  cameraMode=(cameraMode+1)%CAMERA_VIEWS.length;
- el('cameraModeBadge').textContent='視角 '+(cameraMode+1)+'/5 · '+CAMERA_VIEWS[cameraMode].name;
+ if(cameraMode===4)fpsYaw=match?.tanks?.[0]?.aimYaw||fpsYaw;
+ showCameraMode();
 }
 function updateFollowCamera(player,dt){
  if(cameraMode<0){
@@ -277,10 +293,11 @@ function updateFollowCamera(player,dt){
   camera.lookAt(cameraTarget);
   return;
  }
- const pose=cameraPose(player,cameraMode);
+ const pose=cameraPose(cameraMode===4?{...player,aimYaw:fpsYaw}:player,cameraMode);
  const desired=new THREE.Vector3(pose.position.x,pose.position.y,pose.position.z);
  const target=new THREE.Vector3(pose.target.x,pose.target.y,pose.target.z);
  cameraTarget.lerp(target,Math.min(1,dt*5.2));
+ if(cameraMode===4){camera.position.copy(desired);cameraTarget.copy(target);camera.lookAt(target);return;}
  if(cameraMode!==4){
   const direction=desired.clone().sub(cameraTarget);
   const distance=direction.length();
@@ -349,10 +366,10 @@ function start(){
     match=new Game({mode:el('modeSelect').value,selectedTank:el('tankSelect').value,mapId:el('mapSelect').value,seed:Date.now()>>>0});
     buildLevel(match.mapId,match.obstacles);
     for(const t of match.tanks)models.set(t.id,tankModel(t));
-    cameraMode=-1;el('cameraModeBadge').textContent='俯瞰總覽 · C 切換視角';
+    cameraMode=4;fpsYaw=0;refreshFirstPersonModel(match.tanks[0].kind);showCameraMode();
    resultShown=false;accum=0;keyboard.clear();fireHeld=false;itemQueue=0;abilityQueue=false;selectedWeapon=0;
     el('startMenu').hidden=true;el('resultMenu').hidden=true;el('hud').hidden=false;el('pauseBadge').hidden=true;
-    camera.position.set(4,18,31);cameraTarget.set(4,0,13);
+    camera.position.set(match.tanks[0].x,1.2,match.tanks[0].z+.8);cameraTarget.set(match.tanks[0].x,1.2,match.tanks[0].z-15);
     viewUpdate(0);renderer.render(scene,camera);
     last=performance.now();accum=0;paused=false;
     updateHUD();
@@ -366,6 +383,7 @@ function goHome(){
   el('networkLobby').hidden=true;
   paused=true;match=null;clearModels();el('startMenu').hidden=false;el('resultMenu').hidden=true;
   el('hud').hidden=true;el('pauseBadge').hidden=true;el('matchInfo').textContent='未開始';
+  if(document.pointerLockElement)document.exitPointerLock();
 }
 function flash(color, x, z, size=.22){
   const mesh=new THREE.Mesh(new THREE.SphereGeometry(size,8,7),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9}));
@@ -469,7 +487,8 @@ function viewUpdate(dt){
   updateFollowCamera(match.tanks[0],dt);
 }
 function aimYaw(){
-  const reticle=el('aimReticle');if(reticle){reticle.style.left=mouseX+'px';reticle.style.top=mouseY+'px';}
+  const reticle=el('aimReticle');if(reticle){reticle.style.left=cameraMode===4?'50%':mouseX+'px';reticle.style.top=cameraMode===4?'50%':mouseY+'px';}
+  if(cameraMode===4)return fpsYaw;
   const r=renderer.domElement.getBoundingClientRect();
   const x=((mouseX-r.left)/r.width)*2-1,y=-((mouseY-r.top)/r.height)*2+1;
   raycaster.setFromCamera(new THREE.Vector2(x,y),camera);
@@ -498,7 +517,7 @@ function tick(dt){
 function showResult(){
   if(!match||resultShown)return;
   el('pauseBadge').hidden=true;
-  resultShown=true;paused=true;
+  resultShown=true;paused=true;if(document.pointerLockElement)document.exitPointerLock();
   const info=match.summary();
   const own=match.tanks.find(t=>t.id==='player');
   el('resultTitle').textContent=spectating?'觀戰結束':info.title;
@@ -525,6 +544,7 @@ function timeFmt(t){const seconds=Math.ceil(t);return String(Math.floor(seconds/
 function updateHUD(){
   if(!match||!match.tanks.length)return;
   const p=match.tanks[0];
+  if(firstPersonKind!==p.kind)refreshFirstPersonModel(p.kind);
   el('hpText').textContent=Math.ceil(p.hp)+'/'+p.maxHp;
   el('shieldText').textContent=Math.ceil(p.shield)+'/'+p.maxShield;
   el('hpBar').style.width=(100*p.hp/p.maxHp)+'%';
@@ -889,6 +909,7 @@ function onlineMessage(msg){
    officialWeaponAllowlist=msg.official&&Array.isArray(msg.allowedWeapons)?new Set(msg.allowedWeapons):null;
   clearModels();
   match=new Game({mode:msg.mode||el('modeSelect').value,selectedTank:el('tankSelect').value,mapId:msg.mapId||'desk'});
+  cameraMode=4;fpsYaw=0;refreshFirstPersonModel(el('tankSelect').value);showCameraMode();
   buildLevel(match.mapId,match.obstacles);
   // Rendering uses snapshots; never run a second combat simulation in this client.
   match.tanks=[];match.projectiles=[];
@@ -913,6 +934,7 @@ function onlineMessage(msg){
   match.scores=msg.score;match.target=msg.target;match.ended=msg.ended;
   match.flag={...msg.flag,holder:msg.flag.holder?alias(msg.flag.holder):null};
   const tanks=msg.tanks.map(t=>({...t,id:alias(t.id)}));
+  const me=tanks.find(t=>t.id==='player');if(me&&firstPersonKind!==me.kind)refreshFirstPersonModel(me.kind);
   tanks.sort((a,b)=>Number(b.id==='player')-Number(a.id==='player'));
   match.tanks=tanks;
   match.projectiles=msg.projectiles.map(b=>({...b,owner:alias(b.owner)}));
@@ -1007,8 +1029,8 @@ window.addEventListener('keydown',e=>{
   if(e.repeat&&(e.code==='Escape'||e.code===bindings.pause||e.code===bindings.ability||
     Object.keys(bindings).some(action=>(action.startsWith('item')||action==='camera')&&bindings[action]===e.code)))return;
   keyboard.add(e.code);
-  if(e.code===bindings.pause&&match&&!resultShown){paused=!paused;el('pauseBadge').hidden=!paused;fireHeld=false;}
-  if(e.code==='Escape'&&match&&!resultShown){paused=!paused;el('pauseBadge').hidden=!paused;fireHeld=false;keyboard.clear();itemQueue=0;abilityQueue=false;el('pauseTitle').textContent=online?'選單 · 連線對局持續進行':`暫停中 · 按 ${displayCode(bindings.pause)} 繼續`;}
+  if(e.code===bindings.pause&&match&&!resultShown){paused=!paused;el('pauseBadge').hidden=!paused;fireHeld=false;if(paused&&document.pointerLockElement)document.exitPointerLock();}
+  if(e.code==='Escape'&&match&&!resultShown){if(document.pointerLockElement)document.exitPointerLock();paused=!paused;el('pauseBadge').hidden=!paused;fireHeld=false;keyboard.clear();itemQueue=0;abilityQueue=false;el('pauseTitle').textContent=online?'選單 · 連線對局持續進行':`暫停中 · 按 ${displayCode(bindings.pause)} 繼續`;}
   if(!match||paused)return;
   if(e.code===bindings.camera)cycleCamera();
   for(let index=1;index<=7;index++)if(e.code===bindings['weapon'+index]){
@@ -1063,7 +1085,15 @@ renderer.domElement.addEventListener('pointerdown',event=>{
 renderer.domElement.addEventListener('pointermove',event=>{
  if(event.pointerType==='touch'&&event.buttons){mouseX=event.clientX;mouseY=event.clientY;}
 });
-renderer.domElement.addEventListener('mousemove',e=>{mouseX=e.clientX;mouseY=e.clientY;});
+renderer.domElement.addEventListener('mousemove',event=>{
+ if(cameraMode===4&&match&&!paused)fpsYaw-=Math.max(-150,Math.min(150,event.movementX||0))*.0026;
+ mouseX=event.clientX;mouseY=event.clientY;
+});
+renderer.domElement.addEventListener('click',()=>{
+ if(match&&!paused&&cameraMode===4&&document.pointerLockElement!==renderer.domElement){
+  try{renderer.domElement.requestPointerLock?.()?.catch?.(()=>{});}catch{}
+ }
+});
 renderer.domElement.addEventListener('mousedown',e=>{if(e.button===0)fireHeld=true;});
 window.addEventListener('mouseup',e=>{if(e.button===0)fireHeld=false;});
 renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
