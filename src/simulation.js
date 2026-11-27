@@ -85,7 +85,7 @@ export class Game {
     if(!MAPS[mapId])throw Error('invalid map');
     this.mapId=mapId;this.obstacles=MAPS[mapId].obstacles;
     this.mode=mode;this.rng=seeded(seed);this.time=mode==='FFA'?300:480;this.tick=0;this.ended=false;
-    this.events=[];this.projectiles=[];this.smokes=[];this.repairFields=[];this.scores=[0,0];this.humanIds=null;this.collisionTimes=new Map();this.nextBullet=0;this.target=mode==='FFA'?12:mode==='TDM'?30:5;
+    this.events=[];this.projectiles=[];this.smokes=[];this.repairFields=[];this.scores=[0,0];this.humanIds=null;this.collisionTimes=new Map();this.damageContributors=new Map();this.nextBullet=0;this.target=mode==='FFA'?12:mode==='TDM'?30:5;
     const kinds=['X','D','M','R','H','A','O','S'];
     this.tanks=[tank('player',selectedTank,RED,4,13)];
     if(mode==='FFA'){
@@ -102,6 +102,17 @@ export class Game {
   }
   blocked(x,z,r=RADIUS){return blocked(x,z,r,this.obstacles);}
   isWalkable(x,z,r=RADIUS){return isWalkable(x,z,r,this.obstacles);}
+  // Keep blast and guidance occlusion consistent with the collision geometry.
+  lineClear(x1,z1,x2,z2,{allowImpactOrigin=false}={}){
+    const distance=Math.hypot(x2-x1,z2-z1),steps=Math.max(1,Math.ceil(distance/.12));
+    let exited=!allowImpactOrigin||!this.blocked(x1,z1,.02);
+    for(let i=1;i<=steps;i++){
+      const t=i/steps,obstructed=this.blocked(x1+(x2-x1)*t,z1+(z2-z1)*t,.02);
+      if(obstructed){if(exited||t*distance>.32)return false;}
+      else exited=true;
+    }
+    return exited;
+  }
   spawnFlag(){
     const valid=FLAG_SPAWNS.filter(([x,z])=>this.isWalkable(x,z,.8));
     if(!valid.length)throw Error('flag map has no valid spawn');
@@ -176,12 +187,24 @@ export class Game {
     if(source&&weapon&&weapon!=='collision')damage*=1+.02*(source.upgrades?.attack||0);
     if(t.abilityTime>0&&TANKS[t.kind].ability==='defense')damage*=.75;
     damage*=Math.max(.5,1-.015*(t.upgrades?.defense||0));
+    const hpBefore=t.hp;
     const absorb=Math.min(t.shield,damage);
     t.shield-=absorb;t.hp=Math.max(0,t.hp-(damage-absorb));t.lastDamage=this.tick;
-    if(source)source.damage+=damage;
-    this.events.push({type:'hit',x:t.x,z:t.z,id:t.id,damage,owner,weapon});
+    if(source&&source.id!==t.id){
+      source.damage+=absorb+hpBefore-t.hp;
+      if(!this.damageContributors.has(t.id))this.damageContributors.set(t.id,new Set());
+      this.damageContributors.get(t.id).add(source.id);
+    }
+    this.events.push({type:'hit',x:t.x,z:t.z,id:t.id,damage:absorb+hpBefore-t.hp,shieldDamage:absorb,hpDamage:hpBefore-t.hp,owner,weapon});
     if(t.hp<=0){
       t.alive=false;t.respawn=4;t.deaths++;
+      // P assist rule: another enemy who damaged this target during this life.
+      if(source&&source.id!==t.id)for(const id of this.damageContributors.get(t.id)||[]){
+        const helper=this.tanks.find(v=>v.id===id);
+        if(helper&&id!==source.id&&id!==t.id&&(this.mode==='FFA'||helper.team===source.team))helper.assists++;
+      }
+      this.damageContributors.delete(t.id);
+      for(const b of this.projectiles)if(b.owner===t.id&&b.kind==='mine')b.expireAt=Math.min(b.expireAt??Infinity,this.tick+5);
       if(source&&source.id!==t.id){source.kills++;source.score++;if(this.mode==='FFA'){if(source.score>=this.target)this.ended=true;}
         else if(this.mode==='TDM'){this.scores[source.team]++;if(this.scores[source.team]>=this.target)this.ended=true;}}
       if(this.flag.holder===t.id){this.flag.holder=null;this.flag.respawn=3;this.flag.holdTime=0;this.flag.x=t.x;this.flag.z=t.z;}
@@ -193,7 +216,7 @@ export class Game {
     if(w.splash>0){
       for(const t of this.tanks){
         const d=Math.hypot(t.x-b.x,t.z-b.z);
-        if(t.alive&&t.id!==b.directHit&&d<w.splash+RADIUS)this.hit(t,w.damage*clamp(1-d/(w.splash+RADIUS),.2,1),b.owner,b.kind);
+        if(t.alive&&t.id!==b.directHit&&d<w.splash+RADIUS&&this.lineClear(b.x,b.z,t.x,t.z,{allowImpactOrigin:true}))this.hit(t,w.damage*clamp(1-d/(w.splash+RADIUS),.2,1),b.owner,b.kind);
       }
     }
   }
@@ -206,6 +229,7 @@ export class Game {
     });
     if(!spots.length){t.respawn=.25;return;}
     [t.x,t.z]=spots[0];
+    this.damageContributors.delete(t.id);t.vx=0;t.vz=0;
     t.hp=t.maxHp;t.shield=t.maxShield;t.alive=true;t.respawn=0;t.cooldown=.8;t.boostTime=0;t.abilityTime=0;t.ammo={chemical:18,ion_missile:8,mine:5};
     // Repair/shield charges are per-life caps. Official matches additionally
     // obey the actual reserved inventory left from all previous lives.
@@ -244,7 +268,7 @@ export class Game {
       t.smokeCooldown=35;this.smokes.push({id:++this.nextBullet,x:t.x,z:t.z,time:6,team:t.team,radius:5});
       this.events.push({type:'smoke',id:t.id,x:t.x,z:t.z});consumed();return true;
     }
-    if(index===6&&t.teamRepairCooldown<=0){
+    if(index===6&&t.teamRepairCooldown<=0&&!this.repairFields.some(f=>f.time>0&&(this.mode==='FFA'?f.owner===t.id:f.team===t.team))){
       t.teamRepairCooldown=60;
       this.repairFields.push({id:++this.nextBullet,x:t.x,z:t.z,time:5,team:t.team,owner:t.id,radius:7});
       this.events.push({type:'teamRepair',id:t.id,x:t.x,z:t.z});consumed();return true;
@@ -315,7 +339,7 @@ export class Game {
       const w=WEAPONS[b.kind];
       b.age=(b.age||0)+dt;
       if(w.mine){
-        if(b.age>15){b.alive=false;continue;}
+        if(b.age>15||(b.expireAt!==undefined&&this.tick>=b.expireAt)){b.alive=false;continue;}
         if(b.age>.8&&this.tanks.some(t=>t.alive&&t.id!==b.owner&&(this.mode==='FFA'||t.team!==b.team)
           &&Math.hypot(t.x-b.x,t.z-b.z)<1.25)){
           b.alive=false;this.detonate(b);
@@ -325,7 +349,7 @@ export class Game {
       if(w.homing){
         const enemies=this.tanks.filter(t=>t.alive&&t.id!==b.owner&&(this.mode==='FFA'||t.team!==b.team));
         enemies.sort((a,c)=>Math.hypot(a.x-b.x,a.z-b.z)-Math.hypot(c.x-b.x,c.z-b.z));
-        const target=enemies[0];
+        const target=enemies.find(t=>!(t.kind==='S'&&t.abilityTime>0)&&this.lineClear(b.x,b.z,t.x,t.z)&&!this.smokes.some(z=>Math.hypot(t.x-z.x,t.z-z.z)<z.radius));
         if(target&&Math.hypot(target.x-b.x,target.z-b.z)<24){
           const wanted=Math.atan2(target.z-b.z,target.x-b.x);
           const current=Math.atan2(b.vz,b.vx);

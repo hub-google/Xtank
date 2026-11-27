@@ -1,6 +1,7 @@
 import './account.css';
 import {mountGaragePreview} from './garage-preview.js';
 import {loadBindings} from './controls.js';
+import {parseRecoveryCallback,validateRecoveryPasswords} from './auth-recovery.js';
 
 const URL='https://fanffwnhkxpfhttylntw.supabase.co';
 const KEY='sb_publishable_fsrieSLUXlq-_WDpPY9K_w_eO-dN_jT';
@@ -26,6 +27,8 @@ function clearPendingPurchase(playerId,offerId,key){
 }
 const $=(selector,root=document)=>root.querySelector(selector);
 let session=null, dashboard=null, catalog=null, tab='home',busy=false,rankMode='FFA';
+let recovery=parseRecoveryCallback(window.location.hash);
+if(recovery)history.replaceState(null,'',location.pathname+location.search);
 try{session=JSON.parse(localStorage.getItem(storeKey)||'null')}catch{session=null}
 const launch=$('#startMenu .panel');
 if(!launch)throw Error('Missing start menu for account hub');
@@ -52,6 +55,7 @@ const show=()=>{overlay.hidden=false;draw()};
 const hide=()=>{
  if(disposeGaragePreview){disposeGaragePreview();disposeGaragePreview=null;}
  overlay.hidden=true;msg('');
+ if(recovery){recovery=null;}
 };
 open.addEventListener('click',show);
 $('#xtankAccountClose').addEventListener('click',hide);
@@ -152,7 +156,7 @@ function authView(){
  $('#xtankRecoverPassword').addEventListener('click',()=>run(async()=>{
   const email=$('#xtankAuthForm input[name=email]').value.trim();
   if(!email||!email.includes('@'))throw Error('請先輸入電子郵件');
-  await rest('/auth/v1/recover',{body:{email}});
+  await rest('/auth/v1/recover?redirect_to='+encodeURIComponent(location.origin+location.pathname),{body:{email}});
   msg('若帳號存在，密碼重設郵件已寄出。');
  }));
  $('#xtankAuthForm').addEventListener('submit',e=>{
@@ -242,9 +246,26 @@ function panel(){
  <form id="xtankChangePassword"><label>新密碼（至少 8 字）<input name="password" type="password" required minlength="8" autocomplete="new-password"></label><button type="submit">變更密碼</button></form>`;
  return '';
 }
+function recoveryView(){
+ content.innerHTML='<div class="xtank-auth"><h2>設定新密碼</h2><p>提交成功前不會變更原本密碼。</p><form id="xtankRecoveryForm"><label>新密碼<input name="password" type="password" autocomplete="new-password" minlength="8" required></label><label>確認新密碼<input name="confirmation" type="password" autocomplete="new-password" minlength="8" required></label><button type="submit">更新密碼</button></form><button type="button" id="xtankCancelRecovery">取消並返回登入</button></div>';
+ if(recovery.error){msg(recovery.error);$('#xtankRecoveryForm').hidden=true;}
+ $('#xtankCancelRecovery').onclick=()=>{recovery=null;draw();msg('已取消密碼重設。');};
+ $('#xtankRecoveryForm').addEventListener('submit',event=>{
+  event.preventDefault();
+  const form=event.currentTarget;
+  run(async()=>{
+   const token=recovery?.token;
+   if(!token)throw Error('重設連結無效，請重新寄信');
+   const password=validateRecoveryPasswords(form.elements.password.value,form.elements.confirmation.value);
+   await rest('/auth/v1/user',{method:'PUT',token,body:{password}});
+   recovery=null;saveSession(null);dashboard=null;catalog=null;draw();msg('密碼已更新，請用新密碼登入。');
+  });
+ });
+}
 function draw(){
  if(disposeGaragePreview){disposeGaragePreview();disposeGaragePreview=null;}
  if(overlay.hidden)return;
+ if(recovery){recoveryView();return;}
  if(!session?.access_token){authView();return}
  if(!dashboard||!catalog){
   content.innerHTML='<p>玩家資料尚未同步，請重新讀取；不會因暫時網路錯誤而刪除登入憑證。</p>'+
@@ -457,8 +478,9 @@ async function run(fn){
  if(busy)return;busy=true;msg('處理中…');
  try{await fn()}catch(e){msg('操作失敗：'+(e.message||e))}finally{busy=false}
 }
-// Account centre is optional; never block guest gameplay at first launch.
-if(session?.access_token){
+// Only an explicit recovery email callback opens the account centre automatically.
+if(recovery)show();
+else if(session?.access_token){
  getToken().then(()=>rpc('initialize',{})).then(reload).catch(error=>{
   // Network/DB failure is not proof of a revoked Auth session.
   // Keep refresh tokens until the user explicitly switches accounts.

@@ -331,6 +331,7 @@ function makeFlag(){
 }
 makeFlag();
 function clearModels(){
+  clearTimeout(hitMarkerTimer);el('hitMarker').hidden=true;
   for(const m of models.values())removeAndRelease(m);
   for(const m of bulletModels.values())removeAndRelease(m);
   for(const m of zoneModels.values())removeAndRelease(m);
@@ -376,6 +377,7 @@ function pulseRing(color,x,z,radius=.75){
   mesh.rotation.x=-Math.PI/2;mesh.position.set(x,.09,z);scene.add(mesh);
   sparks.push({mesh,life:.42,total:.42});
 }
+let hitMarkerTimer;
 function handleEvents(events){
   for(const e of events){
     battleAudio.event(e,e.id==='player'||e.owner==='player');
@@ -395,7 +397,12 @@ function handleEvents(events){
       pulseRing(0xff923d,e.x,e.z,1.25);
       for(let i=0;i<5;i++){const a=i*Math.PI*2/5;flash(0xff9d3f,e.x+Math.cos(a)*.35,e.z+Math.sin(a)*.35,.20);}
     }
-    if(e.type==='hit')pulseRing(0x66d7ff,e.x,e.z,.62);
+    if(e.type==='hit'){
+      pulseRing(e.hpDamage>0?0xffa260:0x66d7ff,e.x,e.z,.62);
+      if(e.owner==='player'&&e.id!=='player'){
+        const marker=el('hitMarker');marker.hidden=false;clearTimeout(hitMarkerTimer);hitMarkerTimer=setTimeout(()=>{marker.hidden=true},180);
+      }
+    }
     if(e.type==='repair')pulseRing(0x60e2a9,e.x,e.z,.9);
     if(e.type==='boost')pulseRing(0xffdb58,e.x,e.z,.68);
     if(e.type==='flagScore')pulseRing(e.team===0?0xff655d:0x65a9fc,e.x||24,e.z||16,1.4);
@@ -580,6 +587,7 @@ function drawMap(){
     if(!t.alive)continue;
     const enemy=t.id!=='player'&&(match.mode==='FFA'||t.team!==own.team);
     if(enemy&&Math.hypot(t.x-own.x,t.z-own.z)>15&&own.radarTime<=0&&!(own.kind==='A'&&own.abilityTime>0))continue;
+    if(enemy&&t.kind==='S'&&t.abilityTime>0)continue;
     ctx.fillStyle=t.id==='player'?'#ffe46a':match.mode==='FFA'?'#ff7b70':t.team===0?'#ff8b7b':'#77b3fa';
     ctx.beginPath();ctx.arc(t.x*sx,t.z*sz,t.id==='player'?4:2.6,0,2*Math.PI);ctx.fill();
   }
