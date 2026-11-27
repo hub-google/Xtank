@@ -23,14 +23,29 @@ const {chromium}=require('playwright');
   await page.locator('#startButton').click();
   await page.waitForFunction(()=>window.xtankDiagnostics?.().match?.tick>.6,null,{timeout:30000});
   const before=await page.evaluate(()=>window.xtankDiagnostics().match.tanks.find(t=>t.id==='player'));
-  await page.keyboard.down('w');await page.waitForTimeout(900);await page.keyboard.up('w');
+  const startTick=await page.evaluate(()=>window.xtankDiagnostics().match.tick);
+  console.log('Player before movement:',JSON.stringify({before,startTick,paused:await page.evaluate(()=>window.xtankDiagnostics().paused)}));
+  await page.keyboard.down('w');
+  try{
+   // GitHub Actions uses software WebGL; wait for simulated frames, not wall-clock milliseconds.
+   await page.waitForFunction(({x,z})=>{
+     const state=window.xtankDiagnostics?.();const p=state?.match?.tanks.find(t=>t.id==='player');
+     return p && Math.hypot(p.x-x,p.z-z)>.3;
+   },{x:before.x,z:before.z},{timeout:45000});
+  }finally{await page.keyboard.up('w');}
   const after=await page.evaluate(()=>window.xtankDiagnostics().match.tanks.find(t=>t.id==='player'));
-  if(Math.hypot(after.x-before.x,after.z-before.z)<.3)throw Error('WASD did not move tank');
-  await page.keyboard.down('Space');await page.waitForTimeout(900);await page.keyboard.up('Space');
-  await page.waitForFunction(()=>window.xtankDiagnostics().events.some(e=>e.type==='fire'),null,{timeout:15000});
+  console.log('Player moved:',JSON.stringify({before:{x:before.x,z:before.z},after:{x:after.x,z:after.z}}));
+  await page.keyboard.down('Space');
+  try{
+   await page.waitForFunction(()=>window.xtankDiagnostics?.().events.some(e=>e.type==='fire'),null,{timeout:45000});
+  }finally{await page.keyboard.up('Space');}
   await page.screenshot({path:'test-results/web-battle.png',fullPage:true});
   if(errors.length)throw Error('Browser errors: '+errors.join(' | '));
   console.log('PASS: site loaded; WebGL tank combat started, moved and fired.');
- }catch(error){console.error(error);process.exitCode=1;}
+ }catch(error){
+  console.error(error);
+  try{if(browser){const p=browser.contexts()[0]?.pages()[0];if(p){console.error('DIAGNOSTICS',JSON.stringify(await p.evaluate(()=>window.xtankDiagnostics?.()))?.slice(0,2500));await p.screenshot({path:'test-results/web-battle-failure.png'});}}}catch(e){console.error('Screenshot error:',e.message)}
+  process.exitCode=1;
+ }
  finally{if(browser)await browser.close();server.kill('SIGTERM');}
 })().catch(error=>{console.error(error);process.exitCode=1;});
