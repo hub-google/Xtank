@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {TANKS} from './simulation.js';
+import {createTankVisual,disposeTankVisual} from './tank-visuals.js';
 
 // One low-cost 3D renderer per open garage, disposed when the panel changes.
 export function mountGaragePreview(root,initialTank='X',onChoose=()=>{}){
@@ -17,34 +18,12 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{}){
    new THREE.MeshStandardMaterial({color:0x334d62,roughness:.85}));
  floor.position.y=-.06;scene.add(floor);
  const model=new THREE.Group();scene.add(model);
- function createPart(geometry,material,x,y,z){
-  const mesh=new THREE.Mesh(geometry,material);
-  mesh.position.set(x,y,z);model.add(mesh);return mesh;
- }
  function clear(){
-  for(const child of [...model.children]){
-   model.remove(child);
-   child.geometry?.dispose();
-   if(Array.isArray(child.material))child.material.forEach(m=>m.dispose());else child.material?.dispose();
-  }
+  for(const child of [...model.children]){model.remove(child);disposeTankVisual(child);}
  }
  function choose(tank){
-  const kind=Object.hasOwn(TANKS,tank)?tank:'X', spec=TANKS[kind];
-  clear();model.rotation.y=0;
-  const metal=new THREE.MeshStandardMaterial({color:spec.color,roughness:.48,metalness:.36});
-  const dark=new THREE.MeshStandardMaterial({color:0x232c39,roughness:.9});
-  const bright=new THREE.MeshStandardMaterial({color:0xbecedb,roughness:.3,metalness:.6});
-  const width=.98*spec.collision,bodyLength=2*(spec.speed>8?.9:1.08);
-  createPart(new THREE.BoxGeometry(width,.45,bodyLength),metal,0,.48,0);
-  createPart(new THREE.BoxGeometry(width*.75,.37,.72),metal,0,.89,-.16);
-  createPart(new THREE.CylinderGeometry(.16,.16,1.55,12),bright,0,.91,-.95).rotation.x=Math.PI/2;
-  for(const side of [-1,1]){
-   createPart(new THREE.BoxGeometry(.29,.43,bodyLength+.20),dark,side*(width/2+.12),.30,0);
-   for(const z of [-.74,-.25,.25,.74]){
-    createPart(new THREE.CylinderGeometry(.18,.18,.12,12),bright,side*(width/2+.19),.27,z).rotation.z=Math.PI/2;
-   }
-  }
-  // Shared materials remain attached to the meshes until the preview is replaced.
+  const kind=Object.hasOwn(TANKS,tank)?tank:'X';
+  clear();model.rotation.y=0;model.add(createTankVisual(kind));
  }
  // The generated meshes share materials; dispose them only when the entire model is cleared.
  const select=document.createElement('select');

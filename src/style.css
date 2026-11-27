@@ -96,3 +96,10 @@
   .score{top:8px;font-size:11px;padding:5px 8px;max-width:34vw;overflow:hidden;text-overflow:ellipsis}
   .panel{padding:18px;width:min(540px,96vw)}
 }
+
+/* Battle readability and original-inspired tactical framing (P). */
+#aimReticle{position:fixed;width:25px;height:25px;transform:translate(-50%,-50%);border:1.5px solid #ffe79cbb;border-radius:50%;box-shadow:0 0 5px #03070b;pointer-events:none;z-index:5}
+#aimReticle:before,#aimReticle:after{content:"";position:absolute;background:#ffe79c;left:50%;top:50%;transform:translate(-50%,-50%)}
+#aimReticle:before{width:34px;height:1px}#aimReticle:after{width:1px;height:34px}
+@media(pointer:fine){#app:has(#hud:not([hidden])) #viewport canvas{cursor:none}}
+.weapons .slot{background:linear-gradient(160deg,#23374de8,#0a182ae8);font-variant-numeric:tabular-nums}.weapons .slot.selected{border-width:2px}

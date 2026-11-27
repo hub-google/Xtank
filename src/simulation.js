@@ -94,7 +94,7 @@ export class Game {
       for(let i=0;i<count-1;i++){const t=tank('bot'+i,kinds[(i+1)%8],i+1,...points[i]);t.weapon=i===1?'vulcan':'hurricane';this.tanks.push(t);}
     } else {
       let i=0;
-      for(const p of SPAWN_RED.slice(1)){this.tanks.push(tank('bot'+i,kinds[(i+1)%8],RED,...p));i++;}
+      for(const p of SPAWN_RED.filter(([x,z])=>x!==4||z!==13)){this.tanks.push(tank('bot'+i,kinds[(i+1)%8],RED,...p));i++;}
       for(const p of SPAWN_BLUE){this.tanks.push(tank('bot'+i,kinds[(i+1)%8],BLUE,...p));i++;}
     }
     this.flag={x:24,z:4,holder:null,holdTime:0,respawn:0,spawnIndex:0};
@@ -199,12 +199,12 @@ export class Game {
   }
   respawnTank(t){
     const points=this.mode==='FFA'?FFA_SPAWNS:t.team===RED?SPAWN_RED:SPAWN_BLUE;
-    const spots=[...points].filter(([x,z])=>this.isWalkable(x,z));
+    const spots=[...points].filter(([x,z])=>this.isWalkable(x,z)&&this.tanks.every(o=>!o.alive||o.id===t.id||Math.hypot(o.x-x,o.z-z)>=2*RADIUS+.05));
     spots.sort((a,b)=>{
       const dist=p=>Math.min(...this.tanks.filter(o=>o.alive&&o.team!==t.team&&o.id!==t.id).map(o=>Math.hypot(o.x-p[0],o.z-p[1])),99);
       return dist(b)-dist(a);
     });
-    if(!spots.length)return;
+    if(!spots.length){t.respawn=.25;return;}
     [t.x,t.z]=spots[0];
     t.hp=t.maxHp;t.shield=t.maxShield;t.alive=true;t.respawn=0;t.cooldown=.8;t.boostTime=0;t.abilityTime=0;t.ammo={chemical:18,ion_missile:8,mine:5};
     // Repair/shield charges are per-life caps. Official matches additionally

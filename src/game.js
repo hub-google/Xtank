@@ -5,6 +5,7 @@ import {GRAPHICS_PRESETS,loadGraphicsQuality,saveGraphicsQuality,loadHighContras
 import {DEFAULT_BINDINGS,ACTION_LABELS,isAllowedCode,assignBinding,normalizeBindings,loadBindings,saveBindings,displayCode} from './controls.js';
 import * as THREE from 'three';
 import './style.css';
+import {createTankVisual,animateTankVisual} from './tank-visuals.js';
 import {OnlineConnection} from './online.js';
 import {Game, TANKS, WEAPONS, OBSTACLES, MAPS, WIDTH, DEPTH} from './simulation.js';
 
@@ -67,7 +68,24 @@ sun.position.set(14,34,14);sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-36;sun.shadow.camera.right=36;
 sun.shadow.camera.top=36;sun.shadow.camera.bottom=-36;sun.shadow.bias=-.0005;scene.add(sun);
 const mat=(c,rough=.7,metal=0)=>new THREE.MeshStandardMaterial({color:c,roughness:rough,metalness:metal});
-const wood = mat(0x876247);const paper=mat(0xe5dfcc);const bluePaper=mat(0x526784);
+// Locally generated material maps: no copied artwork or network asset requests.
+function surfaceTexture(kind){
+ const c=document.createElement('canvas');c.width=c.height=256;
+ const ctx=c.getContext('2d');let seed=7919;
+ const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ ctx.fillStyle=kind==='wood'?'#c4a17e':kind==='paper'?'#f6f1de':'#8caaa3';ctx.fillRect(0,0,256,256);
+ if(kind==='wood'){
+  for(let i=0;i<190;i++){const y=rand()*256;ctx.strokeStyle=i%3?'rgba(79,43,23,.16)':'rgba(255,232,193,.25)';ctx.lineWidth=.5+rand()*2;ctx.beginPath();ctx.moveTo(0,y);for(let x=0;x<=256;x+=16)ctx.lineTo(x,y+Math.sin(x*.04+i)*2.5);ctx.stroke();}
+ }else if(kind==='paper'){
+  for(let i=0;i<1100;i++){ctx.fillStyle=i%2?'rgba(110,90,65,.08)':'rgba(255,255,255,.20)';ctx.fillRect(rand()*256,rand()*256,1+rand()*2,1);}
+ }else{
+  ctx.strokeStyle='rgba(19,73,64,.28)';ctx.lineWidth=1;for(let i=0;i<256;i+=16){ctx.strokeRect(i,0,1,256);ctx.strokeRect(0,i,256,1);}
+  ctx.fillStyle='rgba(235,215,142,.42)';for(let x=8;x<256;x+=32)for(let y=8;y<256;y+=32){ctx.beginPath();ctx.arc(x,y,1.5,0,Math.PI*2);ctx.fill();}
+ }
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(kind==='wood'?5:3,kind==='wood'?8:3);return t;
+}
+const wood=mat(0xb59476),paper=mat(0xe5dfcc),bluePaper=mat(0x526784);
+wood.map=surfaceTexture('wood');paper.map=surfaceTexture('paper');
 const steel=mat(0x495c6b,.4,.45),pencilMat=mat(0xf0bd48),dark=mat(0x192430);
 function box(w,h,d,material,x,y,z,parent=scene){
   const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
@@ -85,7 +103,7 @@ box(49,1.6,.65,steel,24,.50,-.2); box(49,1.6,.65,steel,24,.50,32.2);
 box(.65,1.6,33,steel,-.2,.50,16); box(.65,1.6,33,steel,48.2,.50,16);
 const levelGroup=new THREE.Group();scene.add(levelGroup);
 const squareMaterials=[mat(0xe2d6bb),mat(0x576978)];
-const circuitFloor=mat(0x214a4b,.5,.2);
+const circuitFloor=mat(0x417d70,.5,.2);circuitFloor.map=surfaceTexture('circuit');
 // Keep materials reused by the static arena and shared projectile definitions alive.
 const permanentMaterials=new Set([wood,paper,bluePaper,steel,pencilMat,dark,...squareMaterials,circuitFloor]);
 function releaseRenderResources(root){
@@ -132,6 +150,7 @@ function buildLevel(mapId,obstacles){
       else material=o.name.includes('notebook')?bluePaper:pencilMat;
       box(o.x2-o.x1,o.height,o.z2-o.z1,material,(o.x1+o.x2)/2,o.height/2,(o.z1+o.z2)/2,levelGroup);
       if(o.name.includes('notebook')){
+        for(let j=1;j<=5;j++)box(o.x2-o.x1-.04,.035,o.z2-o.z1-.03,paper,(o.x1+o.x2)/2,o.height*.22+j*.23,(o.z1+o.z2)/2,levelGroup);
         box(o.x2-o.x1+.2,.08,o.z2-o.z1+.2,paper,(o.x1+o.x2)/2,o.height+.04,(o.z1+o.z2)/2,levelGroup);
         for(let i=0;i<5;i++){
           const strip=box(o.x2-o.x1-1,.018,.015,mat(0xabbdd5),(o.x1+o.x2)/2,o.height+.089,o.z1+.8+i*.7,levelGroup);
@@ -140,6 +159,7 @@ function buildLevel(mapId,obstacles){
       }else if(mapId==='desk'){
         cylinder(.4,o.height+1,mat(0x342c2b),(o.x1+o.x2)/2,o.height/2,(o.z1+o.z2)/2,levelGroup);
       } else if(mapId==='circuit'){
+        for(let i=0;i<5;i++)box((o.x2-o.x1)*.07,.10,(o.z2-o.z1)*.78,steel,o.x1+(i+1)*(o.x2-o.x1)/6,o.height+.05,(o.z1+o.z2)/2,levelGroup);
         for(let i=-2;i<=2;i++){
           box(.12,.25,.38,steel,(o.x1+o.x2)/2+(i*.8),.14,o.z1-.22,levelGroup);
           box(.12,.25,.38,steel,(o.x1+o.x2)/2+(i*.8),.14,o.z2+.22,levelGroup);
@@ -151,11 +171,27 @@ function buildLevel(mapId,obstacles){
       const shade=cylinder(2.0,.8,mat(0xf7deaa),o.x,5.2,o.z,levelGroup,1.2);
       shade.rotation.z=.16;
       const bulb=new THREE.PointLight(0xffd8a7,24,21,2);bulb.position.set(o.x,4.7,o.z);bulb.visible=renderer.shadowMap.enabled;levelGroup.add(bulb);
+    } else if(mapId==='chess'){
+      const light=o.name.includes('white')||o.name.includes('pawn');
+      const m=mat(light?0xe5d3aa:0x2b3541,.40,.12);
+      const pts=[[.99,0],[.99,.10],[.84,.16],[.76,.23],[.50,.29],[.37,.44],[.44,.62],[.58,.69],[.46,.77],[.33,.85],[.12,.95],[0,1]].map(([r,h])=>new THREE.Vector2(r*o.r,h*o.height));
+      const piece=new THREE.Mesh(new THREE.LatheGeometry(pts,24),m);piece.position.set(o.x,0,o.z);piece.castShadow=true;piece.receiveShadow=true;levelGroup.add(piece);
+      if(o.name.includes('king')){
+        box(o.r*.17,o.height*.18,o.r*.15,m,o.x,o.height*.98,o.z,levelGroup);
+        box(o.r*.48,o.height*.055,o.r*.15,m,o.x,o.height*.98,o.z,levelGroup);
+      }
+    } else if(mapId==='desk'){
+      const cup=mat(0xe2dfd7,.28,.05),coffee=mat(0x4a291b,.35);
+      const wall=new THREE.Mesh(new THREE.CylinderGeometry(o.r,o.r*.86,o.height,24,1,true),cup);
+      wall.material.side=THREE.DoubleSide;wall.position.set(o.x,o.height/2,o.z);wall.castShadow=true;wall.receiveShadow=true;levelGroup.add(wall);
+      cylinder(o.r*.88,.07,coffee,o.x,o.height-.20,o.z,levelGroup);
+      const rim=new THREE.Mesh(new THREE.TorusGeometry(o.r*.965,.055,6,28),cup);rim.rotation.x=Math.PI/2;rim.position.set(o.x,o.height,o.z);levelGroup.add(rim);
     } else {
-      const chess=o.name.includes('white')||o.name.includes('pawn');
-      cylinder(o.r,o.height,mapId==='chess'?mat(chess?0xe0cfb6:0x303748):mat(mapId==='circuit'?0x6cbeb3:0xdadadd,.36),
-        o.x,o.height/2,o.z,levelGroup);
-      cylinder(o.r*.82,.08,mat(mapId==='chess'?0xbaa982:0x775a44),o.x,o.height+.045,o.z,levelGroup);
+      const cap=mat(0x476d7a,.3,.65);
+      cylinder(o.r,o.height,cap,o.x,o.height/2,o.z,levelGroup,o.r*.94);
+      cylinder(o.r*.90,.06,steel,o.x,o.height+.025,o.z,levelGroup);
+      box(o.r*1.22,.027,.065,dark,o.x,o.height+.07,o.z,levelGroup);
+      box(.065,.027,o.r*1.22,dark,o.x,o.height+.071,o.z,levelGroup);
     }
   }
 }
@@ -260,39 +296,28 @@ function updateFollowCamera(player,dt){
 }
 const weaponKeys=['hurricane','death_knight','vulcan','plasma','chemical','ion_missile','mine'];
 function tankModel(t){
-  const group=new THREE.Group();
-  const teamGlow = mat(t.team===0?0xf96b62:0x5f9eff,.35,.4);
-  const base=mat(TANKS[t.kind].color,.56,.32);
-  const lower=box(1.75,.43,1.65,steel,0,.25,0,group);
-  box(1.75,.48,1.3,base,0,.64,0,group);
-  box(.34,.48,1.84,dark,-.90,.21,0,group);box(.34,.48,1.84,dark,.90,.21,0,group);
-  for(let i=-1;i<=1;i++){
-    cylinder(.24,.13,mat(0x788492),-.99,.2,i*.50,group).rotation.z=Math.PI/2;
-    cylinder(.24,.13,mat(0x788492),.99,.2,i*.50,group).rotation.z=Math.PI/2;
-  }
-  const turret=new THREE.Group();turret.position.y=.77;group.add(turret);
-  cylinder(t.kind==='D'?.63:.49,.42,base,0,.15,0,turret);
-  const barrel=box(.20,.20,1.35,steel,0,.26,-.85,turret);
-  box(.35,.33,.28,dark,0,.26,-1.5,turret);
-  if(t.kind==='S'){box(.16,.15,1.3,steel,-.29,.26,-.87,turret);box(.16,.15,1.3,steel,.29,.26,-.87,turret);}
-  if(t.kind==='A'){const antenna=cylinder(.055,1.35,mat(0xefe6be),.35,.93,.24,turret);antenna.castShadow=false;}
-  if(t.kind==='O'){box(1.7,.12,.7,mat(0x8bd2f2),0,.04,.0,group);}
-  const teamRing = new THREE.Mesh(new THREE.RingGeometry(.92,1.06,32),new THREE.MeshBasicMaterial({color:t.team===0?0xff655d:0x65a9fc,side:THREE.DoubleSide,transparent:true,opacity:.9}));
+  const group=createTankVisual(t.kind);
+  const teamRing=new THREE.Mesh(new THREE.RingGeometry(.92,1.06,32),new THREE.MeshBasicMaterial({color:t.team===0?0xff655d:0x65a9fc,side:THREE.DoubleSide,transparent:true,opacity:.9}));
   teamRing.rotation.x=-Math.PI/2;teamRing.position.y=.052;group.add(teamRing);
-  // Player has golden tracking cone, bots do not.
   if(t.id==='player'){
-    const point=new THREE.Mesh(new THREE.ConeGeometry(.32,.56,4),new THREE.MeshBasicMaterial({color:0xffde69}));
-    point.position.set(0,2.05,0);point.rotation.z=Math.PI;group.add(point);
+   const point=new THREE.Mesh(new THREE.ConeGeometry(.26,.40,4),new THREE.MeshBasicMaterial({color:0xffde69}));
+   point.position.set(0,1.96,0);point.rotation.z=Math.PI;group.add(point);
   }
-  group.userData={turret,teamRing,lower};
-  group.traverse(c=>{if(c.isMesh)c.castShadow=true;});
-  scene.add(group);return group;
+  group.userData.teamRing=teamRing;scene.add(group);return group;
 }
 const materialBullets={hurricane:mat(0xffbe61,.3,.1),vulcan:mat(0xe9efff,.2,.2),chemical:mat(0x5de8b6,.24,.12),death_knight:mat(0xff5476),plasma:mat(0x82a9ff),ion_missile:mat(0x62fff5),mine:mat(0xc3bb4d)};
 for(const shared of Object.values(materialBullets))permanentMaterials.add(shared);
 function bulletModel(b){
   const radius=WEAPONS[b.kind].radius*1.5;
-  const mesh=new THREE.Mesh(new THREE.SphereGeometry(radius,9,8),materialBullets[b.kind]);
+  const k=b.kind;
+  const geom=k==='mine'?new THREE.CylinderGeometry(.32,.40,.16,12)
+   :k==='vulcan'?new THREE.CapsuleGeometry(.045,.36,3,6)
+   :k==='plasma'?new THREE.SphereGeometry(radius*1.4,12,8)
+   :k==='chemical'?new THREE.IcosahedronGeometry(radius,1)
+   :k==='ion_missile'?new THREE.ConeGeometry(radius*.68,.75,8)
+   :new THREE.CapsuleGeometry(radius*.62,k==='death_knight'?.70:.42,3,8);
+  const mesh=new THREE.Mesh(geom,materialBullets[k]);
+  if(k!=='mine'&&k!=='chemical'&&k!=='plasma')mesh.rotation.x=Math.PI/2;
   mesh.castShadow=false;scene.add(mesh);return mesh;
 }
 function makeFlag(){
@@ -354,7 +379,18 @@ function pulseRing(color,x,z,radius=.75){
 function handleEvents(events){
   for(const e of events){
     battleAudio.event(e,e.id==='player'||e.owner==='player');
-    if(e.type==='fire')flash(e.weapon==='chemical'?0x56ffc7:0xffd16c,e.x,e.z,.15);
+    if(e.type==='fire'){
+      const colors={hurricane:0xffb45b,death_knight:0xff526e,vulcan:0xfff2cc,plasma:0x769cff,chemical:0x56ffc7,ion_missile:0x58eaff,mine:0xf0d44e};
+      const t=match?.tanks.find(t=>t.id===e.owner);
+      const x=e.x-(t?Math.sin(t.aimYaw)*1.0:0),z=e.z-(t?Math.cos(t.aimYaw)*1.0:0);
+      flash(colors[e.weapon]||0xffd16c,x,z,e.weapon==='death_knight'?.28:.17);
+    }
+    if(e.type==='death'){
+      pulseRing(0xff7739,e.x,e.z,1.65);
+      for(let j=0;j<8;j++){const a=j*Math.PI/4;flash(j%2?0xffa13f:0xffe1a0,e.x+Math.cos(a)*.6,e.z+Math.sin(a)*.6,.24);}
+    }
+    if(e.type==='shield'||e.type==='radar'||e.type==='ability'||e.type==='teamRepair')
+      pulseRing(e.type==='radar'?0x72e8ed:e.type==='ability'?0xf9d65d:0x6ba8ff,e.x,e.z,e.type==='radar'?2.8:1.25);
     if(e.type==='explosion'){
       pulseRing(0xff923d,e.x,e.z,1.25);
       for(let i=0;i<5;i++){const a=i*Math.PI*2/5;flash(0xff9d3f,e.x+Math.cos(a)*.35,e.z+Math.sin(a)*.35,.20);}
@@ -382,6 +418,7 @@ function viewUpdate(dt){
     m.visible=t.alive&&!(cameraMode===4&&t.id==='player');m.position.set(t.x,.04,t.z);
     m.rotation.y=t.yaw;
     m.userData.turret.rotation.y=t.aimYaw-t.yaw;
+    animateTankVisual(m,t,dt,performance.now()/1000);
     m.userData.teamRing.material.color.setHex(match.mode==='FFA'?0x78bdff:(t.team===0?0xff655d:0x65a9fc));
     const ownTeam=t.id==='player'||match.mode!=='FFA'&&t.team===match.tanks[0].team;
     if(t.kind==='S'&&t.abilityTime>0&&!ownTeam)m.visible=false;
@@ -391,7 +428,11 @@ function viewUpdate(dt){
   for(const b of match.projectiles){
     let mesh=bulletModels.get(b.id);
     if(!mesh){mesh=bulletModel(b);bulletModels.set(b.id,mesh);}
-    mesh.position.set(b.x,.84,b.z);
+    mesh.position.set(b.x,b.kind==='mine'?.13:.84,b.z);
+    if(b.kind!=='mine'&&b.kind!=='chemical'&&b.kind!=='plasma'&&Number.isFinite(b.vx)&&Number.isFinite(b.vz)){
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(b.vx,0,b.vz).normalize());
+    }
+    if(b.kind==='chemical')mesh.rotation.y+=dt*6;
   }
   const zones=[...(match.smokes||[]).map(z=>({...z,zone:'smoke'})),
     ...(match.repairFields||[]).map(z=>({...z,zone:'repair'}))];
@@ -420,6 +461,7 @@ function viewUpdate(dt){
   updateFollowCamera(match.tanks[0],dt);
 }
 function aimYaw(){
+  const reticle=el('aimReticle');if(reticle){reticle.style.left=mouseX+'px';reticle.style.top=mouseY+'px';}
   const r=renderer.domElement.getBoundingClientRect();
   const x=((mouseX-r.left)/r.width)*2-1,y=-((mouseY-r.top)/r.height)*2+1;
   raycaster.setFromCamera(new THREE.Vector2(x,y),camera);
@@ -497,10 +539,11 @@ function updateHUD(){
    `${displayCode(bindings.item6)} 團隊修復`,
    `${displayCode(bindings.ability)} 技能`
   ].join('　');
-  const weapons=weaponKeys.map((k,i)=>{
+  const weaponGlyph={hurricane:'➤',death_knight:'◆',vulcan:'≋',plasma:'✦',chemical:'◉',ion_missile:'⌁',mine:'⊙'};
+   const weapons=weaponKeys.map((k,i)=>{
     const w=WEAPONS[k],ammo=w.ammo<0?'∞':p.ammo[k]||0;
      const locked=officialWeaponAllowlist&&!officialWeaponAllowlist.has(k);
-    return '<div class="slot '+(k===p.weapon?'selected':'')+(locked?' locked':'')+'">'+(i+1)+'. '+w.name+'<small>'+(locked?'未配裝':'彈量 '+ammo)+'</small></div>';
+    return '<div class="slot '+(k===p.weapon?'selected':'')+(locked?' locked':'')+'">'+(i+1)+'. '+weaponGlyph[k]+' '+w.name+'<small>'+(locked?'未配裝':'彈量 '+ammo)+'</small></div>';
   }).join('');
   el('weaponList').innerHTML=weapons;
   drawMap();

@@ -37,7 +37,7 @@ const {chromium}=require('playwright');
   console.log('Player moved:',JSON.stringify({before:{x:before.x,z:before.z},after:{x:after.x,z:after.z}}));
   await page.keyboard.down('Space');
   try{
-   await page.waitForFunction(()=>window.xtankDiagnostics?.().events.some(e=>e.type==='fire'),null,{timeout:45000});
+   await page.waitForFunction(()=>window.xtankDiagnostics?.().events.some(e=>e.type==='fire'&&e.owner==='player'),null,{timeout:45000});
   }finally{await page.keyboard.up('Space');}
   await page.screenshot({path:'test-results/web-battle.png',fullPage:true});
   if(errors.length)throw Error('Browser errors: '+errors.join(' | '));
