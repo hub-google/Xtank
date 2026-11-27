@@ -2,7 +2,7 @@ name: 發布 X-TANK 網頁試玩
 on:
   push:
     branches: [main]
-    paths: ['index.html', 'src/**', 'package.json', 'scripts/web-smoke.cjs', '.github/workflows/pages.yml']
+    paths: ['index.html', 'src/**', 'package.json', 'scripts/web-smoke.cjs', 'scripts/web-visual.cjs', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
