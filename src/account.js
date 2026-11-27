@@ -457,7 +457,7 @@ async function run(fn){
  if(busy)return;busy=true;msg('處理中…');
  try{await fn()}catch(e){msg('操作失敗：'+(e.message||e))}finally{busy=false}
 }
-show();
+// Account centre is optional; never block guest gameplay at first launch.
 if(session?.access_token){
  getToken().then(()=>rpc('initialize',{})).then(reload).catch(error=>{
   // Network/DB failure is not proof of a revoked Auth session.

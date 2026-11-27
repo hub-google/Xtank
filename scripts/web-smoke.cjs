@@ -19,6 +19,7 @@ const {chromium}=require('playwright');
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   const response=await page.goto(url,{waitUntil:'networkidle',timeout:45000});
   if(response.status()!==200)throw Error('Page status '+response.status());
+  if(!(await page.locator('#xtankAccountOverlay').isHidden()))throw Error('Account overlay blocked anonymous play');
   await page.locator('#startButton').click();
   await page.waitForFunction(()=>window.xtankDiagnostics?.().match?.tick>.6,null,{timeout:30000});
   const before=await page.evaluate(()=>window.xtankDiagnostics().match.tanks.find(t=>t.id==='player'));
