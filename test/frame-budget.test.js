@@ -23,3 +23,27 @@ test('invalid elapsed and parameters cannot emit unexpected input',()=>{
  assert.equal(frameBudget(Infinity,0).steps,0);
  assert.throws(()=>frameBudget(1,0,{frequency:0}));
 });
+
+test('browser clock keeps match time at 20 Hz when software rendering runs at 5 FPS',()=>{
+ let remainder=0,steps=0,elapsed=0;
+ for(let i=0;i<300;i++){
+  const budget=frameBudget(.2,remainder,{frequency:20,maxSteps:6});
+  steps+=budget.steps;remainder=budget.remainder;elapsed+=.2;
+ }
+ assert.equal(steps,1200);
+ assert.ok(Math.abs(steps/20-elapsed)<1e-8);
+});
+test('browser clock preserves fixed time at 12 FPS with mixed inter-frame steps',()=>{
+ let remainder=0,steps=0;
+ for(let i=0;i<120;i++){
+  const budget=frameBudget(1/12,remainder,{frequency:20,maxSteps:6});
+  steps+=budget.steps;remainder=budget.remainder;
+ }
+ assert.equal(steps,200);
+ assert.ok(remainder<.05);
+});
+test('20 Hz browser clock caps long wake-up after suspension',()=>{
+ const result=frameBudget(300,0,{frequency:20,maxSteps:6});
+ assert.equal(result.steps,6);
+ assert.ok(result.skipped>299);
+});

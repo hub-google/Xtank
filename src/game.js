@@ -687,10 +687,14 @@ function animate(now){
     qualityReduced=true;sessionStorage.setItem('xtankLowPower','1');reduceGraphics();
   }
   if(match&&(!paused||online)&&!document.hidden){
-    const budget=frameBudget(elapsed,accum);
+    // This is the same authoritative 20 Hz interval used by the game host.
+    // Six allowed catch-up steps cover 300 ms, rather than 100 ms at 60 Hz.
+    // This avoids half-speed matches on weak GPUs while still discarding
+    // minutes of work after a suspended/background tab.
+    const budget=frameBudget(elapsed,accum,{frequency:20,maxSteps:6});
     accum=budget.remainder;
     for(let i=0;i<budget.steps;i++){
-      tick(1/60);
+      tick(1/20);
       if(paused&&!online){accum=0;break;}
     }
   }else accum=0;
