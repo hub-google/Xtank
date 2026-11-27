@@ -28,7 +28,7 @@ function clearPendingPurchase(playerId,offerId,key){
  if(pending[id]===key){delete pending[id];localStorage.setItem(purchaseKey,JSON.stringify(pending));}
 }
 const $=(selector,root=document)=>root.querySelector(selector);
-let session=null, dashboard=null, catalog=null, tab='home',busy=false,rankMode='FFA';
+let session=null, dashboard=null, catalog=null, tab='home',busy=false,rankMode='FFA',afterLoginTab=null;
 let recovery=parseRecoveryCallback(window.location.hash);
 if(recovery)history.replaceState(null,'',location.pathname+location.search);
 try{session=JSON.parse(localStorage.getItem(storeKey)||'null')}catch{session=null}
@@ -100,6 +100,7 @@ async function signIn(email,password,signup=false){
  saveSession({...data,expires_at:Math.floor(Date.now()/1000)+(data.expires_in||3600)});
  await rpc('initialize',{});
  await reload();
+ if(afterLoginTab){tab=afterLoginTab;afterLoginTab=null;draw();}
  msg('登入成功，玩家資料已同步。');
 }
 async function reload(){
@@ -288,7 +289,7 @@ function guestPanel(){
   content.innerHTML=nav+'<section id="xtankGuestShop" class="xtank-account-panel"><h2>軍火商城</h2><p>可先查看單機可試用的武器與道具。正式價格、購買金幣扣款與背包入庫需要登入，由伺服器完成，不提供假購買。</p><div class="xtank-card-grid">'+
   [...GUEST_WEAPONS.map(([id,name])=>[id,name,'武器']),...GUEST_ITEMS.map(([id,name])=>[id,name,'道具'])].map(([id,name,category])=>'<article><h3>'+name+'</h3><p>'+category+' · '+id+'</p><p>正式售價：登入後查看</p></article>').join('')+
   '</div><button id="xtankGuestShopLogin" type="button">登入／註冊以使用正式商城</button><button id="xtankGuestEquipmentOpen" type="button">回練習裝備</button></section>';
-  $('#xtankGuestShopLogin').addEventListener('click',()=>{tab='home';draw()});
+  $('#xtankGuestShopLogin').addEventListener('click',()=>{afterLoginTab='shop';tab='home';draw()});
   $('#xtankGuestEquipmentOpen').addEventListener('click',()=>{tab='inventory';draw()});
  }
  content.querySelectorAll('[data-guest-tab]').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.guestTab;draw()}));

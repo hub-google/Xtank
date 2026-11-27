@@ -32,6 +32,8 @@ const {chromium}=require('playwright');
   await page.locator('#hubShopButton').click();
   await page.locator('#xtankGuestShop').waitFor({state:'visible'});
   await page.screenshot({path:'test-results/shop-preview.png'});
+  await page.locator('#xtankGuestShopLogin').click();
+  await page.locator('#xtankAuthForm').waitFor({state:'visible'});
   await page.locator('#xtankAccountClose').click();
   await page.locator('#startButton').click();
   await page.waitForFunction(()=>window.xtankDiagnostics?.().match?.tick>.6,null,{timeout:30000});
