@@ -1,4 +1,5 @@
 // Headless, deterministic rules core. All numbers are prototype proposals, not original game data.
+import {planGroundRoute,walkableSegment} from './navigation.js';
 export const MAP_SCALE = 1.75; // Enlarged playable arena (P), not verified original dimensions.
 export const WIDTH = 48*MAP_SCALE, DEPTH = 32*MAP_SCALE, RADIUS = .7;
 const enlarge=o=>o.type==='box'?{...o,x1:o.x1*MAP_SCALE,x2:o.x2*MAP_SCALE,z1:o.z1*MAP_SCALE,z2:o.z2*MAP_SCALE,height:o.height*MAP_SCALE}:{...o,x:o.x*MAP_SCALE,z:o.z*MAP_SCALE,r:o.r*MAP_SCALE,height:o.height*MAP_SCALE};
@@ -232,7 +233,7 @@ export class Game {
     });
     if(!spots.length){t.respawn=.25;return;}
     [t.x,t.z]=spots[0];
-    this.damageContributors.delete(t.id);t.vx=0;t.vz=0;
+    this.damageContributors.delete(t.id);t.vx=0;t.vz=0;t.aiRoute=null;t.aiGoalX=null;t.aiGoalZ=null;
     t.hp=t.maxHp;t.shield=t.maxShield;t.alive=true;t.respawn=0;t.cooldown=.8;t.boostTime=0;t.abilityTime=0;t.ammo={chemical:18,ion_missile:8,mine:5};
     // Repair/shield charges are per-life caps. Official matches additionally
     // obey the actual reserved inventory left from all previous lives.
@@ -295,7 +296,14 @@ export class Game {
       const holder=this.tanks.find(x=>x.id===this.flag.holder);
       if(holder&&holder.team!==t.team){gx=holder.x;gz=holder.z;}
     }
-    if(t.aiThink<=0){t.aiThink=.5+this.rng()*.7;t.aiStrafe=this.rng()>.5?1:-1;}
+    if(t.aiThink<=0||!Array.isArray(t.aiRoute)||Math.hypot(gx-(t.aiGoalX??gx),gz-(t.aiGoalZ??gz))>3){
+      t.aiThink=.7+this.rng()*.7;t.aiStrafe=this.rng()>.5?1:-1;
+      t.aiGoalX=gx;t.aiGoalZ=gz;
+      const clear=(x,z)=>this.isWalkable(x,z,RADIUS+.08);
+      t.aiRoute=planGroundRoute({x:t.x,z:t.z},{x:gx,z:gz},{width:WIDTH,depth:DEPTH,walkable:clear});
+    }
+    while(t.aiRoute?.length&&Math.hypot(t.x-t.aiRoute[0].x,t.z-t.aiRoute[0].z)<1.15)t.aiRoute.shift();
+    if(t.aiRoute?.length){gx=t.aiRoute[0].x;gz=t.aiRoute[0].z;}
     const dx=gx-t.x,dz=gz-t.z,d=Math.hypot(dx,dz);
     let vx=d>4?dx:dx*.1-dz*t.aiStrafe*.7;
     let vz=d>4?dz:dz*.1+dx*t.aiStrafe*.7;
