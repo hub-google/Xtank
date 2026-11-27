@@ -45,18 +45,25 @@ async function main(){
     await page.screenshot({path:'feature-results/camera-'+(i+1)+'.png'});
    });
   }
+  // Each item needs a fresh, living player; a previous five-minute bot match
+  // is not a valid input state for further item checks.
   for(const [key,event] of [['F2','boost'],['F4','radar'],['F5','smoke'],['F6','teamRepair']]){
    await check('item-'+event,async()=>{
+    await start();
     await page.keyboard.press(key);
     await wait(type=>window.xtankDiagnostics().events.some(e=>e.type===type&&e.id==='player'),event);
     await page.screenshot({path:'feature-results/item-'+event+'.png'});
    });
   }
-  // These two consumables intentionally cannot be used at full HP/shield.
-  // Wait for a genuine enemy hit, not injected game state.
+  // Healing and shields require actual damage: drive toward the other team;
+  // do not change HP/shield from Playwright or diagnostic state.
   for(const [key,field,max,event] of [['F3','shield','maxShield','shield'],['F1','hp','maxHp','repair']]){
    await check('item-'+event,async()=>{
-    await wait(({field,max})=>{const t=window.xtankDiagnostics().match.tanks[0];return t.alive&&t[field]<t[max]}, {field,max});
+    await start('S');
+    await page.keyboard.down('d');
+    try{
+     await page.waitForFunction(({field,max})=>{const t=window.xtankDiagnostics()?.match?.tanks?.[0];return t&&t.alive&&t[field]<t[max]}, {field,max},{timeout:120000});
+    }finally{await page.keyboard.up('d');}
     await page.keyboard.press(key);
     await wait(type=>window.xtankDiagnostics().events.some(e=>e.type===type&&e.id==='player'),event);
     await page.screenshot({path:'feature-results/item-'+event+'.png'});
@@ -72,7 +79,7 @@ async function main(){
    });
   }
   await check('password-recovery-ui-local-only',async()=>{
-   await page.goto(url+'#type=recovery&access_token=a.b.c',{waitUntil:'domcontentloaded'});
+   await page.goto(url+'?qa_recovery=1#type=recovery&access_token=a.b.c',{waitUntil:'domcontentloaded'});
    await page.locator('#xtankRecoveryForm').waitFor({state:'visible'});
    const state=await page.evaluate(()=>({hash:location.hash,session:localStorage.getItem('xtank_auth_session_v1')}));
    if(state.hash||state.session?.includes('a.b.c'))throw Error('Recovery token retained in URL or storage');
