@@ -1,0 +1,87 @@
+const {spawn}=require('node:child_process');
+const fs=require('node:fs');
+const {chromium}=require('playwright');
+const result=[];fs.mkdirSync('feature-results',{recursive:true});
+async function main(){
+ const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4173','--strictPort','--base','/Xtank/'],{stdio:'ignore'});
+ let browser;
+ const url='http://127.0.0.1:4173/Xtank/';
+ try{
+  for(let i=0;;i++){try{if((await fetch(url)).ok)break}catch{}if(i===59)throw Error('Preview unavailable');await new Promise(r=>setTimeout(r,300))}
+  browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl','--disable-dev-shm-usage']});
+  const page=await browser.newPage({viewport:{width:1366,height:768}});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const wait=(fn,arg=null)=>page.waitForFunction(fn,arg,{timeout:45000});
+  const start=async(kind='X')=>{
+   await page.goto(url,{waitUntil:'domcontentloaded'});
+   await wait(()=>typeof window.xtankDiagnostics==='function');
+   await page.selectOption('#graphicsQuality','low');
+   await page.selectOption('#tankSelect',kind);
+   await page.locator('#startButton').click();
+   await wait(()=>window.xtankDiagnostics()?.match?.tick>.25);
+  };
+  async function check(id,fn){
+   try{await fn();result.push({id,status:'PASS'});console.log('PASS',id)}
+   catch(e){result.push({id,status:'FAIL',error:String(e)});console.error('FAIL',id,String(e));try{await page.screenshot({path:'feature-results/'+id+'-failure.png',timeout:5000})}catch{}}
+   fs.writeFileSync('feature-results/results.json',JSON.stringify(result,null,2));
+  }
+  await start();
+  const weapons=['hurricane','death_knight','vulcan','plasma','chemical','ion_missile','mine'];
+  for(let i=0;i<weapons.length;i++){
+   const weapon=weapons[i];
+   await check('weapon-'+weapon,async()=>{
+    await page.keyboard.press(String(i+1));
+    await wait(k=>window.xtankDiagnostics().match.tanks[0].weapon===k,weapon);
+    await page.keyboard.down('Space');
+    try{await wait(k=>window.xtankDiagnostics().events.some(e=>e.type==='fire'&&e.owner==='player'&&e.weapon===k),weapon)}
+    finally{await page.keyboard.up('Space')}
+    await page.screenshot({path:'feature-results/weapon-'+weapon+'.png'});
+   });
+  }
+  for(let i=0;i<5;i++){
+   await check('camera-'+(i+1),async()=>{
+    await page.keyboard.press('c');
+    await wait(i=>document.getElementById('cameraModeBadge').textContent.includes('視角 '+i+'/5'),i+1);
+    await page.screenshot({path:'feature-results/camera-'+(i+1)+'.png'});
+   });
+  }
+  for(const [key,event] of [['F2','boost'],['F4','radar'],['F5','smoke'],['F6','teamRepair']]){
+   await check('item-'+event,async()=>{
+    await page.keyboard.press(key);
+    await wait(type=>window.xtankDiagnostics().events.some(e=>e.type===type&&e.id==='player'),event);
+    await page.screenshot({path:'feature-results/item-'+event+'.png'});
+   });
+  }
+  // These two consumables intentionally cannot be used at full HP/shield.
+  // Wait for a genuine enemy hit, not injected game state.
+  for(const [key,field,max,event] of [['F3','shield','maxShield','shield'],['F1','hp','maxHp','repair']]){
+   await check('item-'+event,async()=>{
+    await wait(({field,max})=>{const t=window.xtankDiagnostics().match.tanks[0];return t.alive&&t[field]<t[max]}, {field,max});
+    await page.keyboard.press(key);
+    await wait(type=>window.xtankDiagnostics().events.some(e=>e.type===type&&e.id==='player'),event);
+    await page.screenshot({path:'feature-results/item-'+event+'.png'});
+   });
+  }
+  for(const [tank,ability] of [['X','nitro'],['D','accel'],['R','defense'],['A','radar'],['S','invisible']]){
+   await check('ability-'+ability,async()=>{
+    await start(tank);await page.keyboard.press('e');
+    await wait(()=>window.xtankDiagnostics().events.some(e=>e.type==='ability'&&e.id==='player'));
+    const p=await page.evaluate(()=>window.xtankDiagnostics().match.tanks[0]);
+    if(p.abilityTime<=0||p.abilityCooldown<=0||p.hp>=p.maxHp)throw Error('Ability state not applied');
+    await page.screenshot({path:'feature-results/ability-'+ability+'.png'});
+   });
+  }
+  await check('password-recovery-ui-local-only',async()=>{
+   await page.goto(url+'#type=recovery&access_token=a.b.c',{waitUntil:'domcontentloaded'});
+   await page.locator('#xtankRecoveryForm').waitFor({state:'visible'});
+   const state=await page.evaluate(()=>({hash:location.hash,session:localStorage.getItem('xtank_auth_session_v1')}));
+   if(state.hash||state.session?.includes('a.b.c'))throw Error('Recovery token retained in URL or storage');
+   await page.locator('#xtankCancelRecovery').click();
+   await page.locator('#xtankAuthForm').waitFor({state:'visible'});
+  });
+  if(errors.length)result.push({id:'uncaught-browser-errors',status:'FAIL',error:errors.join(' | ')});
+  fs.writeFileSync('feature-results/results.json',JSON.stringify(result,null,2));
+  if(result.some(x=>x.status!=='PASS'))process.exitCode=1;
+ }finally{if(browser)await browser.close();server.kill('SIGTERM')}
+}
+main().catch(e=>{console.error(e);process.exitCode=1});
