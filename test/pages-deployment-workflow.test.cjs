@@ -24,7 +24,9 @@ test('Pages deploy waits for the uploaded artifact to become visible, without sk
   const deploy = workflow.split(/^  deploy:\s*$/m)[1];
   assert.match(deploy, /needs: build-and-test/);
   assert.match(deploy, /actions\/runs\/\$\{RUN_ID\}\/artifacts/);
-  assert.match(deploy, /select\(\.name == "github-pages"/);
+  assert.match(deploy, /ARTIFACT_NAME/);
+  assert.match(workflow, /name: github-pages-\$\{\{ github\.run_attempt \}\}/);
+  assert.match(deploy, /artifact_name: github-pages-\$\{\{ github\.run_attempt \}\}/);
   assert.match(deploy, /exit 1/);
   assert.match(workflow, /uses: actions\/upload-pages-artifact@v3/);
   assert.match(workflow, /if: always\(\)/);
@@ -37,4 +39,12 @@ test('out-of-order GitHub push events cannot deploy a stale commit',()=>{
  assert.match(deploy, /git diff --quiet/);
  assert.match(deploy, /if: steps\.freshness\.outputs\.current == 'true'/);
  assert.match(deploy, /Skipping stale Pages artifact/);
+});
+
+test('Pages retries use a separate artifact from prior run attempts',()=>{
+ const build=workflow.split(/^  deploy:\s*$/m)[0];
+ const deploy=workflow.split(/^  deploy:\s*$/m)[1];
+ assert.match(build, /name: github-pages-\$\{\{ github\.run_attempt \}\}/);
+ assert.match(deploy, /artifact_name: github-pages-\$\{\{ github\.run_attempt \}\}/);
+ assert.match(deploy, /ARTIFACT_NAME/);
 });
