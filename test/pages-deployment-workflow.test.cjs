@@ -29,3 +29,11 @@ test('Pages deploy waits for the uploaded artifact to become visible, without sk
   assert.match(workflow, /uses: actions\/upload-pages-artifact@v3/);
   assert.match(workflow, /if: always\(\)/);
 });
+
+test('out-of-order GitHub push events cannot deploy a stale commit',()=>{
+ assert.match(workflow, /group: xtank-pages-\$\{\{ github\.sha \}\}/);
+ const deploy=workflow.split(/^  deploy:\s*$/m)[1];
+ assert.match(deploy, /git\/ref\/heads\/main/);
+ assert.match(deploy, /if: steps\.freshness\.outputs\.current == 'true'/);
+ assert.match(deploy, /Skipping outdated Pages deployment/);
+});
