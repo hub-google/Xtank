@@ -80,7 +80,8 @@ test('spectator reconnects by re-subscribing to the live room, not by invalid pl
  c._connect(true);
  const next=FakeSocket.instances[1];next.emit('open');
  await new Promise(resolve=>setImmediate(resolve));
- assert.deepEqual(next.sent[0],{type:'SPECTATE',roomId:'A1B2C3',accessToken:undefined});
+ assert.deepEqual(next.sent[0],{type:'SPECTATE',roomId:'A1B2C3'});
+ assert.equal(next.sent[0].accessToken,undefined,'LAN spectator must not send an auth header');
  c.close();
 });
 test('official spectator refreshes identity before restoring the view',async t=>{
