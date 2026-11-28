@@ -9,6 +9,7 @@ import {DEFAULT_BINDINGS,ACTION_LABELS,isAllowedCode,assignBinding,normalizeBind
 import * as THREE from 'three';
 import './style.css';
 import {createTankVisual,animateTankVisual} from './tank-visuals.js';
+import {placeFirstPersonModel} from './cockpit-framing.js';
 import {OnlineConnection} from './online.js';
 import {Game, TANKS, WEAPONS, OBSTACLES, MAPS, WIDTH, DEPTH, MAP_SCALE} from './simulation.js';
 
@@ -285,7 +286,7 @@ function refreshFirstPersonModel(kind){
  if(firstPersonKind===kind)return;
  if(firstPersonModel){camera.remove(firstPersonModel);releaseRenderResources(firstPersonModel);}
  firstPersonModel=createTankVisual(kind);
- firstPersonModel.scale.setScalar(.88);firstPersonModel.position.set(0,-1.28,-1.55);
+ placeFirstPersonModel(firstPersonModel);
  firstPersonModel.traverse(object=>{if(object.isMesh){object.castShadow=false;object.receiveShadow=false;}});
  camera.add(firstPersonModel);firstPersonKind=kind;
 }
