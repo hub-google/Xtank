@@ -7,7 +7,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: xtank-pages
+  # Per-commit identity prevents out-of-order push events from cancelling newer QA.
+  group: xtank-pages-${{ github.sha }}
   cancel-in-progress: false
 jobs:
   build-and-test:
@@ -74,7 +75,21 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: 確認此 Run 仍為 main 最新版本
+        id: freshness
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          latest_sha="$(gh api "repos/${REPOSITORY}/git/ref/heads/main" --jq '.object.sha')"
+          if [ "$latest_sha" = "$GITHUB_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping outdated Pages deployment (${GITHUB_SHA}); current main is ${latest_sha}"
+          fi
       - name: 等待 Pages Artifact 在 Actions API 可見
+        if: steps.freshness.outputs.current == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
@@ -93,5 +108,6 @@ jobs:
           echo "::error::Pages artifact is not visible after upload; refusing to deploy unverified files"
           exit 1
       - name: 發布網頁
+        if: steps.freshness.outputs.current == 'true'
         id: deployment
         uses: actions/deploy-pages@v4
