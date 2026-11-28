@@ -79,7 +79,11 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
     response=await page.reload({waitUntil:'domcontentloaded',timeout:60000});
     // Firefox may return null for a successful reload navigation. Verify the
     // reinitialized game and a fresh HTTP 200 independently, never skip reload.
-    if(response&&response.status()!==200)throw Error('Reload returned HTTP '+response.status());
+    // Conditional Firefox reloads may validly return HTTP 304 when the cached
+    // application document is reused. Still require initialized UI and a separate
+    // unconditional HTTP 200 below, so this is not a skipped reload assertion.
+    if(response&&![200,304].includes(response.status()))
+      throw Error('Reload returned HTTP '+response.status());
     await page.waitForFunction(()=>typeof window.xtankDiagnostics==='function',null,{timeout:60000});
     await page.locator('#startButton').waitFor({state:'visible',timeout:30000});
     if(await page.evaluate(()=>window.location.pathname)!=='/Xtank/')throw Error('Reload left the app route');
