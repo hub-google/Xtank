@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {TANKS} from './simulation.js';
 import {createTankVisual,disposeTankVisual} from './tank-visuals.js';
+import {garageCameraDistance} from './garage-framing.js';
 
 // One low-cost 3D renderer per open garage, disposed when the panel changes.
 export function mountGaragePreview(root,initialTank='X',onChoose=()=>{}){
@@ -8,7 +9,8 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{}){
  const scene=new THREE.Scene();
  scene.background=new THREE.Color(0x142d46);
  const camera=new THREE.PerspectiveCamera(40,1.8,.1,100);
- camera.position.set(5,3.5,7.5);camera.lookAt(0,.55,0);
+ const cameraDirection=new THREE.Vector3(3,2.4,4.6).normalize();
+ const sphere=new THREE.Sphere();
  const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
  root.appendChild(renderer.domElement);
@@ -18,12 +20,21 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{}){
    new THREE.MeshStandardMaterial({color:0x334d62,roughness:.85}));
  floor.position.y=-.06;scene.add(floor);
  const model=new THREE.Group();scene.add(model);
+ function previewHeight(width){return Math.max(220,Math.min(320,Math.round(width*.42)));}
+ function frameModel(width,height){
+  new THREE.Box3().setFromObject(model).getBoundingSphere(sphere);
+  camera.aspect=width/height;camera.updateProjectionMatrix();
+  const distance=garageCameraDistance(Math.max(.1,sphere.radius),camera.fov,camera.aspect);
+  camera.position.copy(sphere.center).addScaledVector(cameraDirection,distance);
+  camera.lookAt(sphere.center);
+ }
  function clear(){
   for(const child of [...model.children]){model.remove(child);disposeTankVisual(child);}
  }
  function choose(tank){
   const kind=Object.hasOwn(TANKS,tank)?tank:'X';
   clear();model.rotation.y=0;model.add(createTankVisual(kind));
+  const width=Math.max(180,Math.round(root.clientWidth||480));frameModel(width,previewHeight(width));
  }
  // The generated meshes share materials; dispose them only when the entire model is cleared.
  const select=document.createElement('select');
@@ -44,9 +55,9 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{}){
  function draw(){
   if(disposed)return;
   const width=Math.max(180,Math.round(root.clientWidth||480));
-  const height=220;
+  const height=previewHeight(width);
   if(renderer.domElement.width!==Math.round(width*renderer.getPixelRatio())||renderer.domElement.height!==Math.round(height*renderer.getPixelRatio())){
-   renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();
+   renderer.setSize(width,height,false);frameModel(width,height);
   }
   if(root.isConnected&&root.offsetParent!==null){
    if(pointerX===null)model.rotation.y+=.006;
