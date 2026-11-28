@@ -1,0 +1,31 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const workflow = fs.readFileSync(path.resolve(__dirname, '../.github/workflows/pages.yml'), 'utf8');
+
+test('Pages publish is a separate job gated by successful build, unit, browser and visual QA', () => {
+  assert.match(workflow, /^  build-and-test:\s*$/m);
+  assert.match(workflow, /^  deploy:\s*$/m);
+  assert.match(workflow, /^    needs: build-and-test\s*$/m);
+  assert.match(workflow, /run: npm test/);
+  assert.match(workflow, /run: npm run build:web/);
+  assert.match(workflow, /run: npm run test:web/);
+  assert.match(workflow, /run: node scripts\/web-visual\.cjs/);
+  const deploy = workflow.split(/^  deploy:\s*$/m)[1];
+  assert.ok(deploy, 'deployment job must exist');
+  assert.match(deploy, /uses: actions\/deploy-pages@v4/);
+  assert.doesNotMatch(workflow.split(/^  deploy:\s*$/m)[0], /uses: actions\/deploy-pages@v4/);
+});
+
+test('Pages deploy waits for the uploaded artifact to become visible, without skipping QA', () => {
+  const deploy = workflow.split(/^  deploy:\s*$/m)[1];
+  assert.match(deploy, /needs: build-and-test/);
+  assert.match(deploy, /actions\/runs\/\$\{RUN_ID\}\/artifacts/);
+  assert.match(deploy, /select\(\.name == "github-pages"/);
+  assert.match(deploy, /exit 1/);
+  assert.match(workflow, /uses: actions\/upload-pages-artifact@v3/);
+  assert.match(workflow, /if: always\(\)/);
+});
