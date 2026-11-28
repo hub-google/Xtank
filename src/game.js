@@ -454,6 +454,10 @@ function viewUpdate(dt){
   for(const s of sparks){s.life-=dt;s.mesh.material.opacity=Math.max(0,s.life/s.total);s.mesh.scale.setScalar(1+(1-s.life/s.total)*2);}
   for(let i=sparks.length-1;i>=0;i--){if(sparks[i].life<=0){removeAndRelease(sparks[i].mesh);sparks.splice(i,1);}}
   if(!match||!match.tanks.length)return;
+  // First-person cockpit is animated using the same weapon cooldown as the outside model.
+  const playerTank=match.tanks[0];
+  if(firstPersonModel&&firstPersonKind===playerTank.kind)
+    animateTankVisual(firstPersonModel,playerTank,dt,performance.now()/1000);
   for(const t of match.tanks){
     let m=models.get(t.id);
     if(!m){m=tankModel(t);models.set(t.id,m);}

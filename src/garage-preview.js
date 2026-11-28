@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {TANKS} from './simulation.js';
-import {createTankVisual,disposeTankVisual} from './tank-visuals.js';
+import {createTankVisual,disposeTankVisual,animateTankVisual} from './tank-visuals.js';
 import {garageCameraDistance} from './garage-framing.js';
 
 // One low-cost 3D renderer per open garage, disposed when the panel changes.
@@ -20,6 +20,8 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{}){
    new THREE.MeshStandardMaterial({color:0x334d62,roughness:.85}));
  floor.position.y=-.06;scene.add(floor);
  const model=new THREE.Group();scene.add(model);
+ let displayedTank=null;
+ const idleTankState={vx:0,vz:0,cooldown:0,x:0};
  function previewHeight(width){return Math.max(220,Math.min(320,Math.round(width*.42)));}
  function frameModel(width,height){
   new THREE.Box3().setFromObject(model).getBoundingSphere(sphere);
@@ -30,10 +32,11 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{}){
  }
  function clear(){
   for(const child of [...model.children]){model.remove(child);disposeTankVisual(child);}
+  displayedTank=null;
  }
  function choose(tank){
   const kind=Object.hasOwn(TANKS,tank)?tank:'X';
-  clear();model.rotation.y=0;model.add(createTankVisual(kind));
+  clear();model.rotation.y=0;displayedTank=createTankVisual(kind);model.add(displayedTank);
   const width=Math.max(180,Math.round(root.clientWidth||480));frameModel(width,previewHeight(width));
  }
  // The generated meshes share materials; dispose them only when the entire model is cleared.
@@ -44,7 +47,7 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{}){
  }
  root.prepend(select);select.value=Object.hasOwn(TANKS,initialTank)?initialTank:'X';
  select.addEventListener('change',()=>{choose(select.value);onChoose(select.value)});
- let pointerX=null,frameId=0,disposed=false;
+ let pointerX=null,frameId=0,disposed=false,lastFrameSeconds=performance.now()/1000;
  const onDown=e=>{pointerX=e.clientX;renderer.domElement.setPointerCapture(e.pointerId)};
  const onMove=e=>{if(pointerX===null)return;model.rotation.y+=(e.clientX-pointerX)*.012;pointerX=e.clientX};
  const onUp=()=>{pointerX=null};
@@ -59,10 +62,13 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{}){
   if(renderer.domElement.width!==Math.round(width*renderer.getPixelRatio())||renderer.domElement.height!==Math.round(height*renderer.getPixelRatio())){
    renderer.setSize(width,height,false);frameModel(width,height);
   }
+  const now=performance.now()/1000;
   if(root.isConnected&&root.offsetParent!==null){
    if(pointerX===null)model.rotation.y+=.006;
+   if(displayedTank)animateTankVisual(displayedTank,idleTankState,Math.min(.05,Math.max(0,now-lastFrameSeconds)),now);
    renderer.render(scene,camera);
   }
+  lastFrameSeconds=now;
   frameId=requestAnimationFrame(draw);
  }
  choose(select.value);draw();

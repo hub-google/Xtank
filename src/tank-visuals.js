@@ -44,6 +44,7 @@ export function createTankVisual(kind){
  const light=paint(0x96e7ff,.25,.28,0x278fe9),warm=paint(0xe9972a,.3,.4,0xe87724);
  const white=paint(0xe2e6dc,.48,.43),black=paint(0x1c222b,.32,.55),wheels=[],treads=[],barrels=[];
  const hover=kind==='X'||kind==='A'||kind==='O';
+ let radar=null; // A-TANK moving sensor: self-made P-design, not confirmed historical motion.
  function track(x,length,width=.29){
   box(body,black,width,.31,length,x,.23,0);
   for(let i=0;i<4;i++){
@@ -73,6 +74,12 @@ export function createTankVisual(kind){
   }
   turret.position.set(0,.81,0);cyl(turret,armor,.28,.41,.21,0,.08,0,9);
   cyl(turret,white,.16,.26,.27,0,.32,0,12);cyl(turret,metal,.10,.16,.08,0,.49,0,12);barrel(0,.09,-.19,.52,black,.06);
+  // The silver crown is historically visible; rotation and asymmetric scanner are P.
+  radar=new THREE.Group();radar.name='A-radar-scanner-P';radar.position.set(0,.58,0);turret.add(radar);
+  box(radar,white,.48,.055,.07,0,.02,0);
+  box(radar,metal,.095,.045,.29,0,.02,0);
+  cyl(radar,metal,.075,.10,.05,0,.045,0,12);
+  box(radar,light,.08,.065,.10,.23,.055,0);
  }else if(kind==='H'){
   // Red fast vehicle with long paired nose runners and silver central shield.
   hull(body,edge,w*.83,l*.9,.24,.49,'hunter');
@@ -135,7 +142,7 @@ export function createTankVisual(kind){
   box(turret,white,.24,.30,.68,0,.31,.03);
   for(const side of [-1,1])barrel(side*.34,.25,-.26,.73,black,.125);
  }else{hull(body,armor,w,l,h,.65,shape);turret.position.y=.68;barrel(0,.15,-.23,gun);}
- Object.assign(root.userData,{body,turret,wheels,treads,barrels,hover,kind});
+ Object.assign(root.userData,{body,turret,wheels,treads,barrels,radar,hover,kind});
  return root;
 }
 export function animateTankVisual(root,t,dt,time){
