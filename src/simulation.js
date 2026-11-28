@@ -291,10 +291,29 @@ export class Game {
     enemies.sort((a,b)=>Math.hypot(a.x-t.x,a.z-t.z)-Math.hypot(b.x-t.x,b.z-t.z));
     let target=enemies[0];
     let gx=target.x,gz=target.z;
-    if(this.mode==='FLAG_HOLD'&&!this.flag.holder){gx=this.flag.x;gz=this.flag.z;}
-    else if(this.mode==='FLAG_HOLD'&&this.flag.holder&&this.flag.holder!==t.id){
-      const holder=this.tanks.find(x=>x.id===this.flag.holder);
-      if(holder&&holder.team!==t.team){gx=holder.x;gz=holder.z;}
+    if(this.mode==='FLAG_HOLD'){
+      const holder=this.tanks.find(v=>v.alive&&v.id===this.flag.holder);
+      if(!holder){
+        // When the flag is free, converge on its actual position, not a kill.
+        gx=this.flag.x;gz=this.flag.z;
+      }else if(holder.id===t.id){
+        // A flag carrier must SURVIVE fifteen seconds. Do not charge toward
+        // the nearest enemy as an ordinary deathmatch bot would do.
+        const safeX=t.team===RED?WIDTH*.18:WIDTH*.82;
+        gx=t.team===RED?Math.min(t.x,safeX):Math.max(t.x,safeX);
+        gz=clamp(t.z,DEPTH*.24,DEPTH*.76);
+      }else if(holder.team!==t.team){
+        // The opposing carrier becomes the objective until the flag drops.
+        gx=holder.x;gz=holder.z;
+      }else{
+        // Escort allied carrier from a few metres ahead instead of chasing
+        // the enemy across the arena and leaving the flag unprotected.
+        const vx=target.x-holder.x,vz=target.z-holder.z;
+        const dist=Math.hypot(vx,vz)||1;
+        gx=holder.x+vx/dist*Math.min(4,dist);
+        gz=holder.z+vz/dist*Math.min(4,dist);
+        if(!this.isWalkable(gx,gz)){gx=holder.x;gz=holder.z;}
+      }
     }
     if(t.aiThink<=0||!Array.isArray(t.aiRoute)||Math.hypot(gx-(t.aiGoalX??gx),gz-(t.aiGoalZ??gz))>3){
       t.aiThink=.7+this.rng()*.7;t.aiStrafe=this.rng()>.5?1:-1;
@@ -312,7 +331,11 @@ export class Game {
     const a=Math.atan2(-(target.x-t.x),-(target.z-t.z));
     t.aimYaw=a;
     const targetInSmoke=this.smokes.some(s=>s.time>0&&Math.hypot(target.x-s.x,target.z-s.z)<s.radius);
-    if(Math.hypot(target.x-t.x,target.z-t.z)<27&&this.rng()<(targetInSmoke?.13:.70))this.fire(t);
+    // Never waste AI ammunition on a target hidden behind solid map cover.
+    // Homing and human shots obey the same authoritative line-of-sight map.
+    if(Math.hypot(target.x-t.x,target.z-t.z)<Math.min(27,WEAPONS[t.weapon]?.range||27)
+      &&this.lineClear(t.x,t.z,target.x,target.z)
+      &&this.rng()<(targetInSmoke?.13:.70))this.fire(t);
     if(t.hp<t.maxHp*.4&&t.repair>0)this.useItem(t,1);
     if(this.mode==='FLAG_HOLD'&&this.flag.holder===t.id&&!t.boostTime)this.useItem(t,2);
   }
