@@ -28,7 +28,8 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
       await delay(300);
     }
     browser=await engines[engine].launch({
-      headless:true,
+      // Headed Firefox under Xvfb exposes software GLX on otherwise GPU-less CI runners.
+      headless:!(engine==='firefox'&&process.env.XTANK_FIREFOX_HEADED==='1'),
       ...(engine==='firefox'?{firefoxUserPrefs:{
         'webgl.force-enabled':true,
         'webgl.disable-fail-if-major-performance-caveat':true,
