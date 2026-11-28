@@ -410,7 +410,7 @@ function start(){
      match.tanks[0].itemsRemaining=Object.fromEntries(Object.entries(practice.items).map(([id,on])=>[id,on?999:0]));
      for(const t of match.tanks)models.set(t.id,tankModel(t));
     cameraMode=4;needsSpawnAim=false;
-    fpsYaw=headingToward(match.tanks[0].x,match.tanks[0].z,WIDTH/2,DEPTH/2);
+    fpsYaw=headingToward(match.tanks[0].x,match.tanks[0].z,WIDTH/2,DEPTH*.36);
     refreshFirstPersonModel(match.tanks[0].kind);showCameraMode();
    resultShown=false;accum=0;keyboard.clear();fireHeld=false;fireQueued=false;itemQueue=0;abilityQueue=false;selectedWeapon=Math.max(0,weaponKeys.indexOf(match.tanks[0].weapon));
     el('startMenu').hidden=true;el('resultMenu').hidden=true;el('hud').hidden=false;el('pauseBadge').hidden=true;
@@ -991,7 +991,7 @@ function onlineMessage(msg){
   match.flag={...msg.flag,holder:msg.flag.holder?alias(msg.flag.holder):null};
   const tanks=msg.tanks.map(t=>({...t,id:alias(t.id)}));
   const me=tanks.find(t=>t.id==='player');
-   if(me&&needsSpawnAim){fpsYaw=headingToward(me.x,me.z,WIDTH/2,DEPTH/2);needsSpawnAim=false;}
+   if(me&&needsSpawnAim){fpsYaw=headingToward(me.x,me.z,WIDTH/2,DEPTH*.36);needsSpawnAim=false;}
    if(me&&firstPersonKind!==me.kind)refreshFirstPersonModel(me.kind);
   tanks.sort((a,b)=>Number(b.id==='player')-Number(a.id==='player'));
   match.tanks=tanks;
