@@ -2,7 +2,7 @@ name: 發布 X-TANK 網頁試玩
 on:
   push:
     branches: [main]
-    paths: ['index.html', 'src/**', 'package.json', 'scripts/web-smoke.cjs', 'scripts/web-visual.cjs', 'test/pages-deployment-workflow.test.cjs', '.github/workflows/pages.yml']
+    paths: ['index.html', 'src/**', 'package.json', 'vite.config.js', 'scripts/**', 'test/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -75,18 +75,20 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: 確認此 Run 仍為 main 最新版本
+      - name: 取得部署版本與 main 歷史
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: 確認沒有更新的網站程式或測試
         id: freshness
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPOSITORY: ${{ github.repository }}
         run: |
-          latest_sha="$(gh api "repos/${REPOSITORY}/git/ref/heads/main" --jq '.object.sha')"
-          if [ "$latest_sha" = "$GITHUB_SHA" ]; then
+          git fetch --no-tags origin main --quiet
+          if git merge-base --is-ancestor "$GITHUB_SHA" origin/main &&
+             git diff --quiet "$GITHUB_SHA" origin/main -- index.html src/ package.json vite.config.js scripts/ test/ .github/workflows/pages.yml; then
             echo "current=true" >> "$GITHUB_OUTPUT"
           else
             echo "current=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Skipping outdated Pages deployment (${GITHUB_SHA}); current main is ${latest_sha}"
+            echo "::notice::Skipping stale Pages artifact: game code or QA changed after ${GITHUB_SHA}"
           fi
       - name: 等待 Pages Artifact 在 Actions API 可見
         if: steps.freshness.outputs.current == 'true'
