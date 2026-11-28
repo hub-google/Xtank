@@ -87,6 +87,24 @@ async function main(){
    if(!(await spectator.locator('#battleChat').isHidden()))throw Error('spectator has active combat chat controls');
    await spectator.screenshot({path:path.join(out,'spectator.png'),timeout:25000});
   });
+  await check('spectator-recovers-after-authority-websocket-disconnect',async()=>{
+   const room=host.rooms.get(roomId);
+   const oldSocket=[...room.spectators][0];
+   if(!oldSocket)throw Error('missing spectator websocket');
+   const oldTick=await spectator.evaluate(()=>window.xtankDiagnostics().networkFrames.at(-1).tick);
+   // Simulate a true server-side socket loss, without modifying the client.
+   oldSocket.terminate();
+   await spectator.waitForFunction(previous=>{
+    const d=window.xtankDiagnostics?.();
+    return d?.online&&d?.networkFrames?.at(-1)?.tick>previous+1&&
+      document.getElementById('networkStatus')?.textContent?.includes('觀戰');
+   },oldTick,{timeout:20000});
+   if(room.spectators.size!==1||[...room.spectators][0]===oldSocket)
+    throw Error('spectator not re-subscribed to original room');
+   if([...room.people.values()].filter(p=>p.ws).length!==2)
+    throw Error('spectator recovery allocated a player seat');
+   await spectator.screenshot({path:path.join(out,'spectator-reconnected.png'),timeout:25000});
+  });
   if(report.errors.length)throw Error('uncaught browser errors: '+report.errors.join('; '));
   report.status='PASS';
  }catch(error){report.errors.push(String(error));console.error(error);process.exitCode=1}
