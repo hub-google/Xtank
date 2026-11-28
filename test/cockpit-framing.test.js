@@ -8,9 +8,10 @@ test('all eight first-person tank models clear the crosshair with real mesh boun
  for(const kind of Object.keys(TANK_VISUALS)){
   const model=placeFirstPersonModel(createTankVisual(kind));
   let bounds=new THREE.Box3().setFromObject(model);
-  assert.ok(bounds.max.y<=-.365,kind+' blocks the center sightline: '+bounds.max.y);
+  assert.ok(bounds.max.y<=-.49,kind+' blocks the center sightline: '+bounds.max.y);
   assert.ok(bounds.max.y>-.9,kind+' disappeared below the sightline');
-  assert.equal(model.position.z,-1.55);
+  assert.equal(model.position.z,-1.95);
+  assert.equal(model.scale.x,.68,'cockpit model should be small enough to leave the battlefield visible');
   // Hover idle animation can lift the upper chassis but must not obstruct aim.
   animateTankVisual(model,{vx:0,vz:0,cooldown:0,x:0},.05,Math.PI/10);
   bounds=new THREE.Box3().setFromObject(model);

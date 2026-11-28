@@ -3,7 +3,8 @@ import * as THREE from 'three';
 // Frame the first-person tank using real model geometry, not a fixed y-offset.
 // Meshes stay below the sightline even for tall designs such as the A sensor.
 // Purely visual; never changes the tank's simulated collider or authority.
-export function placeFirstPersonModel(model,{scale=.88,distance=1.55,topClearance=.37}={}){
+// Keep the tank nose recognizable without obscuring the entire battlefield.
+export function placeFirstPersonModel(model,{scale=.68,distance=1.95,topClearance=.50}={}){
  if(!model?.isObject3D)throw new TypeError('Expected tank Object3D');
  if(!Number.isFinite(scale)||scale<=0||!Number.isFinite(distance)||distance<=0||
     !Number.isFinite(topClearance)||topClearance<=0)throw new RangeError('Invalid cockpit framing');
