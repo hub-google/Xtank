@@ -1161,7 +1161,9 @@ renderer.domElement.addEventListener('mousemove',event=>{
    fpsYaw=normalizeAimYaw(fpsYaw-Math.max(-150,Math.min(150,event.movementX||0))*.0026);
  mouseX=event.clientX;mouseY=event.clientY;
 });
-renderer.domElement.addEventListener('click',()=>{
+renderer.domElement.addEventListener('click',event=>{
+ // Touchscreen gestures must never trigger desktop mouse pointer lock.
+ if(event.pointerType==='touch'||event.sourceCapabilities?.firesTouchEvents)return;
  if(match&&!paused&&cameraMode===4&&document.pointerLockElement!==renderer.domElement){
   try{renderer.domElement.requestPointerLock?.()?.catch?.(()=>{});}catch{}
  }

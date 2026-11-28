@@ -91,8 +91,27 @@ const {chromium}=require('playwright');
   const afterAim=await mobile.evaluate(()=>window.xtankDiagnostics().view.yaw);
   const turn=Math.atan2(Math.sin(afterAim-beforeAim),Math.cos(afterAim-beforeAim));
   if(Math.abs(turn)<.25)throw Error('Touch camera swipe did not rotate first-person view: '+JSON.stringify({beforeAim,afterAim}));
+  await mobile.evaluate(()=>{
+   const target=document.querySelector('[data-touch="fire"]');
+   window.__xtankMobileTapEvents=[];
+   for(const name of ['pointerdown','pointerup','click'])target.addEventListener(name,e=>{
+    window.__xtankMobileTapEvents.push({name,at:performance.now(),pointerType:e.pointerType||null});
+   });
+  });
   await mobile.locator('[data-touch="fire"]').tap();
-  await mobile.waitForFunction(()=>window.xtankDiagnostics()?.events?.some(e=>e.type==='fire'&&e.owner==='player'),null,{timeout:25000});
+  try{
+   await mobile.waitForFunction(()=>window.xtankDiagnostics()?.events?.some(e=>e.type==='fire'&&e.owner==='player'),null,{timeout:12000});
+  }catch(error){
+   const state=await mobile.evaluate(()=>{
+    const d=window.xtankDiagnostics();
+    return {tapEvents:window.__xtankMobileTapEvents,paused:d.paused,firstPerson:d.view,
+     matchTick:d.match?.tick,player:d.match?.tanks?.[0],fireEvents:d.events.filter(e=>e.type==='fire').slice(-10),
+     errors:d.events.filter(e=>e.type==='death'&&e.id==='player').slice(-5)};
+   });
+   console.error('MOBILE_FIRE_DEBUG',JSON.stringify(state).slice(0,3200));
+   await mobile.screenshot({path:'test-results/mobile-fire-failure.png'});
+   throw error;
+  }
   if(mobileErrors.length)throw Error('Mobile JS exceptions: '+mobileErrors.join(' | '));
   await mobile.screenshot({path:'test-results/mobile-touch-aim.png'});
   await mobileContext.close();
