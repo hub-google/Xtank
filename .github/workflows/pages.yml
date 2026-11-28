@@ -2,22 +2,20 @@ name: 發布 X-TANK 網頁試玩
 on:
   push:
     branches: [main]
-    paths: ['index.html', 'src/**', 'package.json', 'scripts/web-smoke.cjs', 'scripts/web-visual.cjs', '.github/workflows/pages.yml']
+    paths: ['index.html', 'src/**', 'package.json', 'scripts/web-smoke.cjs', 'scripts/web-visual.cjs', 'test/pages-deployment-workflow.test.cjs', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
   group: xtank-pages
   cancel-in-progress: false
 jobs:
-  build-and-deploy:
-    name: 編譯、瀏覽器試玩測試並發布 Pages
+  build-and-test:
+    name: 編譯、瀏覽器試玩與視覺驗收
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: write
     steps:
       - name: 取得專案
         uses: actions/checkout@v4
@@ -63,6 +61,37 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+  deploy:
+    name: 確認網站成品可見並發布 Pages
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 等待 Pages Artifact 在 Actions API 可見
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          for attempt in $(seq 1 18); do
+            count="$(gh api "repos/${REPOSITORY}/actions/runs/${RUN_ID}/artifacts?per_page=100" --jq '[.artifacts[] | select(.name == "github-pages" and .expired == false)] | length' 2>/dev/null || echo 0)"
+            if [ "$count" -ge 1 ]; then
+              echo "Pages artifact is visible; allowing propagation before deployment"
+              sleep 5
+              exit 0
+            fi
+            echo "Waiting for Pages artifact visibility (attempt ${attempt}/18)"
+            sleep 10
+          done
+          echo "::error::Pages artifact is not visible after upload; refusing to deploy unverified files"
+          exit 1
       - name: 發布網頁
         id: deployment
         uses: actions/deploy-pages@v4
