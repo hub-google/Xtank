@@ -67,7 +67,36 @@ const {chromium}=require('playwright');
   }finally{await page.keyboard.up('Space');}
   await page.screenshot({path:'test-results/web-battle.png',fullPage:true});
   if(errors.length)throw Error('Browser errors: '+errors.join(' | '));
-  console.log('PASS: site loaded; WebGL tank combat started, moved and fired.');
+  const mobileContext=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+  const mobile=await mobileContext.newPage();
+  const mobileErrors=[];mobile.on('pageerror',error=>mobileErrors.push(error.message));
+  await mobile.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
+  await mobile.waitForFunction(()=>typeof window.xtankDiagnostics==='function');
+  await mobile.locator('#graphicsQuality').selectOption('low');
+  await mobile.locator('#startButton').click();
+  await mobile.waitForFunction(()=>window.xtankDiagnostics()?.match?.tick>.4,null,{timeout:45000});
+  if(await mobile.locator('#touchControls').isHidden())throw Error('Mobile controls hidden on touchscreen');
+  const beforeAim=await mobile.evaluate(()=>window.xtankDiagnostics().view.yaw);
+  const canvas=await mobile.locator('#viewport canvas').boundingBox();
+  if(!canvas)throw Error('Missing mobile WebGL canvas');
+  const x=canvas.x+canvas.width*.5,y=canvas.y+canvas.height*.52;
+  const cdp=await mobileContext.newCDPSession(mobile);
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});
+  try{
+   for(let i=1;i<=6;i++){
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+i*20,y,id:1}]});
+    await mobile.waitForTimeout(35);
+   }
+  }finally{await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
+  const afterAim=await mobile.evaluate(()=>window.xtankDiagnostics().view.yaw);
+  const turn=Math.atan2(Math.sin(afterAim-beforeAim),Math.cos(afterAim-beforeAim));
+  if(Math.abs(turn)<.25)throw Error('Touch camera swipe did not rotate first-person view: '+JSON.stringify({beforeAim,afterAim}));
+  await mobile.locator('[data-touch="fire"]').tap();
+  await mobile.waitForFunction(()=>window.xtankDiagnostics()?.events?.some(e=>e.type==='fire'&&e.owner==='player'),null,{timeout:25000});
+  if(mobileErrors.length)throw Error('Mobile JS exceptions: '+mobileErrors.join(' | '));
+  await mobile.screenshot({path:'test-results/mobile-touch-aim.png'});
+  await mobileContext.close();
+  console.log('PASS: desktop WebGL game and mobile first-person touch turning/fire.');
  }catch(error){
   console.error(error);
   try{if(browser){const p=browser.contexts()[0]?.pages()[0];if(p){console.error('DIAGNOSTICS',JSON.stringify(await p.evaluate(()=>window.xtankDiagnostics?.()))?.slice(0,2500));await p.screenshot({path:'test-results/web-battle-failure.png'});}}}catch(e){console.error('Screenshot error:',e.message)}
