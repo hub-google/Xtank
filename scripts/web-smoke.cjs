@@ -76,6 +76,8 @@ const {chromium}=require('playwright');
   await mobile.locator('#startButton').click();
   await mobile.waitForFunction(()=>window.xtankDiagnostics()?.match?.tick>.4,null,{timeout:45000});
   if(await mobile.locator('#touchControls').isHidden())throw Error('Mobile controls hidden on touchscreen');
+  const shownSlots=await mobile.locator('#weaponList .slot:visible').count();
+  if(shownSlots!==1)throw Error('Portrait HUD obstructs battlefield with '+shownSlots+' weapon cards');
   const beforeAim=await mobile.evaluate(()=>window.xtankDiagnostics().view.yaw);
   const canvas=await mobile.locator('#viewport canvas').boundingBox();
   if(!canvas)throw Error('Missing mobile WebGL canvas');
