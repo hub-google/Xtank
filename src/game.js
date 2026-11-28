@@ -2,6 +2,7 @@ import {battleAudio} from './audio.js';
 import {version as appVersion} from '../package.json';
 import {CAMERA_VIEWS,cameraPose,normalizeAimYaw,headingToward} from './camera-presets.js';
 import {TouchLookTracker} from './touch-look.js';
+import {createArenaBackdrop} from './world-environment.js';
 import {readPracticeGear} from './guest-gear.js';
 import {chessBoardTiles} from './map-geometry.js';
 import {frameBudget} from './frame-budget.js';
@@ -49,7 +50,8 @@ drawMapPreview();
 const viewport = el('viewport');
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x12253e);
-scene.fog = new THREE.Fog(0x12253e, 50, 98);
+// Widen the fog range to match the 84×56 arena so distant opponents remain visible.
+scene.fog = new THREE.Fog(0x31475e, 72, 160);
 const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, .08, 170);
 camera.position.set(WIDTH/2,24,DEPTH/2+26);
 camera.lookAt(WIDTH/2,0,DEPTH/2);
@@ -137,6 +139,9 @@ function buildLevel(mapId,obstacles){
   // Disposing geometry alone leaks WebGL programs/materials over repeated matches.
   releaseRenderResources(levelGroup);
   levelGroup.clear();
+  levelGroup.add(createArenaBackdrop(mapId,WIDTH,DEPTH));
+  scene.background=new THREE.Color(mapId==='circuit'?0x193447:mapId==='chess'?0x28384e:0x31465e);
+  scene.fog.color.copy(scene.background);
   desk.material=mapId==='chess'?squareMaterials[0]:mapId==='circuit'?circuitFloor:wood;
   grid.visible=mapId==='desk';
   if(mapId==='chess'){
