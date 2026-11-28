@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {CAMERA_VIEWS,cameraPose,normalizeAimYaw} from '../src/camera-presets.js';
+import {CAMERA_VIEWS,cameraPose,normalizeAimYaw,headingToward} from '../src/camera-presets.js';
 test('five distinct camera positions, including a first-person forward view',()=>{
  const player={x:24,z:16,yaw:0,aimYaw:0};
  assert.equal(CAMERA_VIEWS.length,5);
@@ -31,4 +31,18 @@ test('first-person camera stays inside the tank collision envelope',()=>{
  const p=cameraPose({x:20,z:20,yaw:0,aimYaw:Math.PI*.5},4);
  assert.ok(Math.hypot(p.position.x-20,p.position.z-20)<.65);
  assert.ok(p.target.x<20,'camera faces its aim forward');
+});
+
+test('all four team-side spawns initially face the populated interior',()=>{
+ const center={x:42,z:28};
+ for(const [x,z] of [[7,22.75],[7,10.5],[77,22.75],[77,45.5]]){
+  const yaw=headingToward(x,z,center.x,center.z);
+  const towardX=-Math.sin(yaw),towardZ=-Math.cos(yaw);
+  assert.ok(towardX*(center.x-x)+towardZ*(center.z-z)>0,'should not face perimeter');
+  assert.ok(yaw>=-Math.PI&&yaw<=Math.PI);
+ }
+});
+test('heading calculation refuses non-finite positions and avoids NaN at center',()=>{
+ assert.equal(headingToward(42,28,42,28),0);
+ assert.throws(()=>headingToward(NaN,28,42,28),/INVALID_HEADING_TARGET/);
 });

@@ -3,6 +3,14 @@ export function normalizeAimYaw(angle){
  if(!Number.isFinite(angle))return 0;
  return Math.atan2(Math.sin(angle),Math.cos(angle));
 }
+// Aim from the actual spawn at the populated arena, not out toward a bare wall.
+// Both first-person clients and the authoritative combat core share the yaw
+// convention: forward is (-sin(yaw), -cos(yaw)).
+export function headingToward(x,z,targetX,targetZ){
+ if(![x,z,targetX,targetZ].every(Number.isFinite))throw Error('INVALID_HEADING_TARGET');
+ if(Math.hypot(x-targetX,z-targetZ)<1e-5)return 0;
+ return normalizeAimYaw(Math.atan2(-(targetX-x),-(targetZ-z)));
+}
 // Five freely authored camera layouts (not claims about the original game's naming).
 export const CAMERA_VIEWS=Object.freeze([
  Object.freeze({name:'近距第三人稱',distance:5,height:2}),

@@ -1,6 +1,6 @@
 import {battleAudio} from './audio.js';
 import {version as appVersion} from '../package.json';
-import {CAMERA_VIEWS,cameraPose,normalizeAimYaw} from './camera-presets.js';
+import {CAMERA_VIEWS,cameraPose,normalizeAimYaw,headingToward} from './camera-presets.js';
 import {readPracticeGear} from './guest-gear.js';
 import {chessBoardTiles} from './map-geometry.js';
 import {frameBudget} from './frame-budget.js';
@@ -280,7 +280,7 @@ const raycaster=new THREE.Raycaster(), ground=new THREE.Plane(new THREE.Vector3(
 const cameraTarget=new THREE.Vector3(WIDTH/2,0,DEPTH/2);
 const cameraRaycaster=new THREE.Raycaster();
 let cameraMode=4; // The first-person view is the default.
-let fpsYaw=0,firstPersonModel=null,firstPersonKind=null;
+let fpsYaw=0,firstPersonModel=null,firstPersonKind=null,needsSpawnAim=false;
 scene.add(camera);
 function refreshFirstPersonModel(kind){
  if(firstPersonKind===kind)return;
@@ -383,7 +383,9 @@ function start(){
      match.tanks[0].weapon=practice.weapon;
      match.tanks[0].itemsRemaining=Object.fromEntries(Object.entries(practice.items).map(([id,on])=>[id,on?999:0]));
      for(const t of match.tanks)models.set(t.id,tankModel(t));
-    cameraMode=4;fpsYaw=0;refreshFirstPersonModel(match.tanks[0].kind);showCameraMode();
+    cameraMode=4;needsSpawnAim=false;
+    fpsYaw=headingToward(match.tanks[0].x,match.tanks[0].z,WIDTH/2,DEPTH/2);
+    refreshFirstPersonModel(match.tanks[0].kind);showCameraMode();
    resultShown=false;accum=0;keyboard.clear();fireHeld=false;itemQueue=0;abilityQueue=false;selectedWeapon=Math.max(0,weaponKeys.indexOf(match.tanks[0].weapon));
     el('startMenu').hidden=true;el('resultMenu').hidden=true;el('hud').hidden=false;el('pauseBadge').hidden=true;
     camera.position.set(match.tanks[0].x,1.2,match.tanks[0].z+.8);cameraTarget.set(match.tanks[0].x,1.2,match.tanks[0].z-15);
@@ -936,7 +938,8 @@ function onlineMessage(msg){
    officialWeaponAllowlist=msg.official&&Array.isArray(msg.allowedWeapons)?new Set(msg.allowedWeapons):null;
   clearModels();
   match=new Game({mode:msg.mode||el('modeSelect').value,selectedTank:el('tankSelect').value,mapId:msg.mapId||'desk'});
-  cameraMode=4;fpsYaw=0;refreshFirstPersonModel(el('tankSelect').value);showCameraMode();
+  cameraMode=4;needsSpawnAim=true;fpsYaw=0;
+   refreshFirstPersonModel(el('tankSelect').value);showCameraMode();
   buildLevel(match.mapId,match.obstacles);
   // Rendering uses snapshots; never run a second combat simulation in this client.
   match.tanks=[];match.projectiles=[];
@@ -961,7 +964,9 @@ function onlineMessage(msg){
   match.scores=msg.score;match.target=msg.target;match.ended=msg.ended;
   match.flag={...msg.flag,holder:msg.flag.holder?alias(msg.flag.holder):null};
   const tanks=msg.tanks.map(t=>({...t,id:alias(t.id)}));
-  const me=tanks.find(t=>t.id==='player');if(me&&firstPersonKind!==me.kind)refreshFirstPersonModel(me.kind);
+  const me=tanks.find(t=>t.id==='player');
+   if(me&&needsSpawnAim){fpsYaw=headingToward(me.x,me.z,WIDTH/2,DEPTH/2);needsSpawnAim=false;}
+   if(me&&firstPersonKind!==me.kind)refreshFirstPersonModel(me.kind);
   tanks.sort((a,b)=>Number(b.id==='player')-Number(a.id==='player'));
   match.tanks=tanks;
   match.projectiles=msg.projectiles.map(b=>({...b,owner:alias(b.owner)}));
