@@ -1,6 +1,7 @@
 import {battleAudio} from './audio.js';
 import {version as appVersion} from '../package.json';
 import {CAMERA_VIEWS,cameraPose,normalizeAimYaw,headingToward} from './camera-presets.js';
+import {TouchLookTracker} from './touch-look.js';
 import {readPracticeGear} from './guest-gear.js';
 import {chessBoardTiles} from './map-geometry.js';
 import {frameBudget} from './frame-budget.js';
@@ -281,6 +282,7 @@ const cameraTarget=new THREE.Vector3(WIDTH/2,0,DEPTH/2);
 const cameraRaycaster=new THREE.Raycaster();
 let cameraMode=4; // The first-person view is the default.
 let fpsYaw=0,firstPersonModel=null,firstPersonKind=null,needsSpawnAim=false;
+const touchLook=new TouchLookTracker();let lastTouchLookAt=0;
 scene.add(camera);
 function refreshFirstPersonModel(kind){
  if(firstPersonKind===kind)return;
@@ -1112,13 +1114,27 @@ for(const button of document.querySelectorAll('[data-touch]')){
  button.addEventListener('lostpointercapture',release);
 }
 renderer.domElement.addEventListener('pointerdown',event=>{
- if(event.pointerType==='touch'){mouseX=event.clientX;mouseY=event.clientY;}
+ if(event.pointerType==='touch'){
+  mouseX=event.clientX;mouseY=event.clientY;
+  if(cameraMode===4&&match&&!paused&&touchLook.begin(event.pointerId,event.clientX)){
+   lastTouchLookAt=performance.now();
+   event.preventDefault();
+  }
+ }
 });
 renderer.domElement.addEventListener('pointermove',event=>{
- if(event.pointerType==='touch'&&event.buttons){mouseX=event.clientX;mouseY=event.clientY;}
+ if(event.pointerType!=='touch'||!event.buttons)return;
+ mouseX=event.clientX;mouseY=event.clientY;
+ if(cameraMode===4&&match&&!paused){
+  const delta=touchLook.move(event.pointerId,event.clientX);
+  if(delta){fpsYaw=normalizeAimYaw(fpsYaw-delta*.006);lastTouchLookAt=performance.now();}
+ }
 });
+renderer.domElement.addEventListener('pointerup',event=>{if(event.pointerType==='touch')touchLook.end(event.pointerId);});
+renderer.domElement.addEventListener('pointercancel',event=>{if(event.pointerType==='touch')touchLook.end(event.pointerId);});
 renderer.domElement.addEventListener('mousemove',event=>{
- if(cameraMode===4&&match&&!paused)fpsYaw=normalizeAimYaw(fpsYaw-Math.max(-150,Math.min(150,event.movementX||0))*.0026);
+ if(cameraMode===4&&match&&!paused&&performance.now()-lastTouchLookAt>300)
+   fpsYaw=normalizeAimYaw(fpsYaw-Math.max(-150,Math.min(150,event.movementX||0))*.0026);
  mouseX=event.clientX;mouseY=event.clientY;
 });
 renderer.domElement.addEventListener('click',()=>{
@@ -1130,7 +1146,7 @@ renderer.domElement.addEventListener('mousedown',e=>{if(e.button===0)fireHeld=tr
 window.addEventListener('mouseup',e=>{if(e.button===0)fireHeld=false;});
 renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
 function onWindowUnfocused(){
- keyboard.clear();fireHeld=false;itemQueue=0;abilityQueue=false;
+ keyboard.clear();fireHeld=false;itemQueue=0;abilityQueue=false;touchLook.reset();
  // Official games continue on the authority server; only solo play pauses.
  if(match&&!online&&!paused&&!resultShown){
   paused=true;el('pauseBadge').hidden=false;
@@ -1156,7 +1172,7 @@ handleEvents=function(events){
  return qaHandle(events);
 };
 Object.defineProperty(window,'xtankDiagnostics',{value:()=>JSON.parse(JSON.stringify({
- now:performance.now()/1000,gpuRenderer,softwareGPU,frameMs,viewport:{width:innerWidth,height:innerHeight},view:{mode:cameraMode,name:CAMERA_VIEWS[cameraMode].name},mapBounds:{width:WIDTH,depth:DEPTH},qualityReduced,graphics:{quality:graphicsQuality,pixelRatio:renderer.getPixelRatio(),shadows:renderer.shadowMap.enabled,highContrast},paused,online:!!online,networkSlot,networkRoomId,
+ now:performance.now()/1000,gpuRenderer,softwareGPU,frameMs,viewport:{width:innerWidth,height:innerHeight},view:{mode:cameraMode,name:CAMERA_VIEWS[cameraMode].name,yaw:fpsYaw},mapBounds:{width:WIDTH,depth:DEPTH},qualityReduced,graphics:{quality:graphicsQuality,pixelRatio:renderer.getPixelRatio(),shadows:renderer.shadowMap.enabled,highContrast},paused,online:!!online,networkSlot,networkRoomId,
  match:match?{mode:match.mode,mapId:match.mapId,time:match.time,tick:match.tick,ended:match.ended,
  tanks:match.tanks,projectiles:match.projectiles,scores:match.scores,flag:match.flag,
  smokes:match.smokes,repairFields:match.repairFields}:null,
