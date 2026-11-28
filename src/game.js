@@ -294,13 +294,13 @@ window.addEventListener('keydown',event=>{
  if(event.code==='Escape'){waitingForBinding=null;renderBindings();return}
  if(!isAllowedCode(event.code))return;
  bindings=assignBinding(bindings,waitingForBinding,event.code);
- waitingForBinding=null;keyboard.clear();fireHeld=false;
+ waitingForBinding=null;keyboard.clear();fireHeld=false;fireQueued=false;
  try{saveBindings(window.localStorage,bindings)}catch{}
  persistBindings();
  renderBindings();
 },true);
 renderBindings();
-let fireHeld=false, itemQueue=0, abilityQueue=false, mouseX=innerWidth*.5,mouseY=innerHeight*.53, selectedWeapon=0;
+let fireHeld=false, fireQueued=false, itemQueue=0, abilityQueue=false, mouseX=innerWidth*.5,mouseY=innerHeight*.53, selectedWeapon=0;
 const raycaster=new THREE.Raycaster(), ground=new THREE.Plane(new THREE.Vector3(0,1,0),-.2), cursor=new THREE.Vector3();
 const cameraTarget=new THREE.Vector3(WIDTH/2,0,DEPTH/2);
 const cameraRaycaster=new THREE.Raycaster();
@@ -412,7 +412,7 @@ function start(){
     cameraMode=4;needsSpawnAim=false;
     fpsYaw=headingToward(match.tanks[0].x,match.tanks[0].z,WIDTH/2,DEPTH/2);
     refreshFirstPersonModel(match.tanks[0].kind);showCameraMode();
-   resultShown=false;accum=0;keyboard.clear();fireHeld=false;itemQueue=0;abilityQueue=false;selectedWeapon=Math.max(0,weaponKeys.indexOf(match.tanks[0].weapon));
+   resultShown=false;accum=0;keyboard.clear();fireHeld=false;fireQueued=false;itemQueue=0;abilityQueue=false;selectedWeapon=Math.max(0,weaponKeys.indexOf(match.tanks[0].weapon));
     el('startMenu').hidden=true;el('resultMenu').hidden=true;el('hud').hidden=false;el('pauseBadge').hidden=true;
     camera.position.set(match.tanks[0].x,1.2,match.tanks[0].z+.8);cameraTarget.set(match.tanks[0].x,1.2,match.tanks[0].z-15);
     viewUpdate(0);renderer.render(scene,camera);
@@ -555,13 +555,13 @@ function tick(dt){
     networkAccumulator+=dt;
     if(networkAccumulator>=.05){
       networkAccumulator=0;
-      online.send({type:'INPUT',seq:++networkSeq,dx:moveX,dz:moveZ,aimYaw:aimYaw(),fire:!paused&&fireHeld,
+      online.send({type:'INPUT',seq:++networkSeq,dx:moveX,dz:moveZ,aimYaw:aimYaw(),fire:!paused&&(fireHeld||fireQueued),
         weapon:weaponKeys[selectedWeapon],item:itemQueue,ability:abilityQueue});
-      itemQueue=0;abilityQueue=false;
+      itemQueue=0;abilityQueue=false;fireQueued=false;
     }
   }else{
-    const events=match.update(dt,{dx:moveX,dz:moveZ,aimYaw:aimYaw(),fire:fireHeld,item:itemQueue,ability:abilityQueue});
-    itemQueue=0;abilityQueue=false;handleEvents(events);
+    const events=match.update(dt,{dx:moveX,dz:moveZ,aimYaw:aimYaw(),fire:fireHeld||fireQueued,item:itemQueue,ability:abilityQueue});
+    itemQueue=0;abilityQueue=false;fireQueued=false;handleEvents(events);
     if(match.ended)showResult();
   }
 }
@@ -709,7 +709,7 @@ document.addEventListener('xtank-player-preferences',event=>{
  if(settings.keybindings&&typeof settings.keybindings==='object'
      &&Object.keys(settings.keybindings).length===Object.keys(DEFAULT_BINDINGS).length){
    bindings=normalizeBindings(settings.keybindings);
-   keyboard.clear();fireHeld=false;waitingForBinding=null;
+   keyboard.clear();fireHeld=false;fireQueued=false;waitingForBinding=null;
    try{saveBindings(window.localStorage,bindings)}catch{}
    renderBindings();
  }
@@ -809,7 +809,7 @@ function onlineMessage(msg){
  if(msg.type==='ROUND_ABORTED'){
   paused=true;resultShown=false;match=null;networkSlot=null;
   officialRound=false;roundSettlementSaved=false;
-  keyboard.clear();fireHeld=false;itemQueue=0;abilityQueue=false;
+  keyboard.clear();fireHeld=false;fireQueued=false;itemQueue=0;abilityQueue=false;
   el('hud').hidden=true;el('battleChat').hidden=true;
   el('resultMenu').hidden=true;el('startMenu').hidden=false;
   el('networkLobby').hidden=false;el('pauseBadge').hidden=true;
@@ -971,7 +971,7 @@ function onlineMessage(msg){
   match.tanks=[];match.projectiles=[];
   match.mode=msg.mode||match.mode;
   paused=false;resultShown=false;accum=0;
-  keyboard.clear();fireHeld=false;itemQueue=0;abilityQueue=false;
+  keyboard.clear();fireHeld=false;fireQueued=false;itemQueue=0;abilityQueue=false;
   selectedWeapon=officialWeaponAllowlist?Math.max(0,weaponKeys.findIndex(k=>officialWeaponAllowlist.has(k))):0;
   el('startMenu').hidden=true;el('resultMenu').hidden=true;el('hud').hidden=false;
   el('battleChat').hidden=spectating;
@@ -1054,9 +1054,9 @@ el('battleChatForm').addEventListener('submit',event=>{
  const input=el('battleChatInput'),text=input.value.trim();
  if(text&&online?.send({type:'CHAT',text}))input.value='';
  input.blur();
- keyboard.clear();fireHeld=false;
+ keyboard.clear();fireHeld=false;fireQueued=false;
 });
-el('battleChatInput').addEventListener('focus',()=>{keyboard.clear();fireHeld=false;});
+el('battleChatInput').addEventListener('focus',()=>{keyboard.clear();fireHeld=false;fireQueued=false;});
 el('battleChatMute').addEventListener('click',()=>online?.send({type:'MODERATE',action:'mute',seconds:300,targetId:el('battleChatTarget').value}));
 el('battleChatUnmute').addEventListener('click',()=>online?.send({type:'MODERATE',action:'mute',seconds:0,targetId:el('battleChatTarget').value}));
 el('battleChatKick').addEventListener('click',()=>{
@@ -1087,8 +1087,8 @@ window.addEventListener('keydown',e=>{
   if(e.repeat&&(e.code==='Escape'||e.code===bindings.pause||e.code===bindings.ability||
     Object.keys(bindings).some(action=>(action.startsWith('item')||action==='camera')&&bindings[action]===e.code)))return;
   keyboard.add(e.code);
-  if(e.code===bindings.pause&&match&&!resultShown){paused=!paused;el('pauseBadge').hidden=!paused;fireHeld=false;if(paused&&document.pointerLockElement)document.exitPointerLock();}
-  if(e.code==='Escape'&&match&&!resultShown){if(document.pointerLockElement)document.exitPointerLock();paused=!paused;el('pauseBadge').hidden=!paused;fireHeld=false;keyboard.clear();itemQueue=0;abilityQueue=false;el('pauseTitle').textContent=online?'選單 · 連線對局持續進行':`暫停中 · 按 ${displayCode(bindings.pause)} 繼續`;}
+  if(e.code===bindings.pause&&match&&!resultShown){paused=!paused;el('pauseBadge').hidden=!paused;fireHeld=false;fireQueued=false;if(paused&&document.pointerLockElement)document.exitPointerLock();}
+  if(e.code==='Escape'&&match&&!resultShown){if(document.pointerLockElement)document.exitPointerLock();paused=!paused;el('pauseBadge').hidden=!paused;fireHeld=false;fireQueued=false;keyboard.clear();itemQueue=0;abilityQueue=false;el('pauseTitle').textContent=online?'選單 · 連線對局持續進行':`暫停中 · 按 ${displayCode(bindings.pause)} 繼續`;}
   if(!match||paused)return;
   if(e.code===bindings.camera)cycleCamera();
   for(let index=1;index<=7;index++)if(e.code===bindings['weapon'+index]){
@@ -1100,7 +1100,7 @@ window.addEventListener('keydown',e=>{
   }
   for(let index=1;index<=6;index++)if(e.code===bindings['item'+index])itemQueue=index;
   if(e.code===bindings.ability)abilityQueue=true;
-  if(e.code===bindings.fire)fireHeld=true;
+  if(e.code===bindings.fire){fireHeld=true;fireQueued=true;}
 });
 window.addEventListener('keyup',e=>{keyboard.delete(e.code);if(e.code===bindings.fire)fireHeld=false;});
 
@@ -1117,7 +1117,7 @@ for(const button of document.querySelectorAll('[data-touch]')){
   event.preventDefault();button.setPointerCapture?.(event.pointerId);
   button.classList.add('pressed');
   if(['forward','backward','left','right'].includes(action))keyboard.add(bindings[action]);
-  if(action==='fire')fireHeld=true;
+  if(action==='fire'&&!paused){fireHeld=true;fireQueued=true;}
   if(action==='ability')abilityQueue=true;
   if(/^item[1-6]$/.test(action))itemQueue=Number(action.slice(4));
   if(action==='weapon'){
@@ -1129,7 +1129,7 @@ for(const button of document.querySelectorAll('[data-touch]')){
    }
   }
   if(action==='pause'&&!resultShown){
-   paused=!paused;el('pauseBadge').hidden=!paused;fireHeld=false;
+   paused=!paused;el('pauseBadge').hidden=!paused;fireHeld=false;fireQueued=false;
    if(paused)el('pauseTitle').textContent=online?'選單 · 連線對局持續進行':'暫停中';
   }
  });
@@ -1166,11 +1166,11 @@ renderer.domElement.addEventListener('click',()=>{
   try{renderer.domElement.requestPointerLock?.()?.catch?.(()=>{});}catch{}
  }
 });
-renderer.domElement.addEventListener('mousedown',e=>{if(e.button===0)fireHeld=true;});
+renderer.domElement.addEventListener('mousedown',e=>{if(e.button===0&&match&&!paused){fireHeld=true;fireQueued=true;}});
 window.addEventListener('mouseup',e=>{if(e.button===0)fireHeld=false;});
 renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
 function onWindowUnfocused(){
- keyboard.clear();fireHeld=false;itemQueue=0;abilityQueue=false;touchLook.reset();
+ keyboard.clear();fireHeld=false;fireQueued=false;itemQueue=0;abilityQueue=false;touchLook.reset();
  // Official games continue on the authority server; only solo play pauses.
  if(match&&!online&&!paused&&!resultShown){
   paused=true;el('pauseBadge').hidden=false;
