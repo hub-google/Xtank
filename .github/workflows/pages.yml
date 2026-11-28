@@ -38,15 +38,6 @@ jobs:
           npx playwright install --with-deps chromium
       - name: 實際啟動網頁並操作遊戲
         run: npm run test:web
-      - name: 八種坦克與三張地圖視覺截圖（候選驗收素材）
-        run: node scripts/web-visual.cjs
-      - name: 保存坦克四方向、三圖雙解析度截圖
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: xtank-art-candidate-evidence
-          path: visual-results/
-          if-no-files-found: warn
       - name: 留存測試截圖
         if: always()
         uses: actions/upload-artifact@v4
@@ -63,6 +54,38 @@ jobs:
         with:
           path: dist
           name: github-pages-${{ github.run_attempt }}
+  visual-qa:
+    name: 八車與三地圖視覺獨立驗收（不阻塞網站發布）
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - name: 取得相同版本
+        uses: actions/checkout@v4
+      - name: 安裝 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 安裝依賴與建置
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+        run: |
+          npm install --no-audit --no-fund
+          npm run build:web
+      - name: 安裝 Chromium
+        run: |
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+      - name: 八種坦克與三張地圖視覺截圖（候選驗收素材）
+        run: node scripts/web-visual.cjs
+      - name: 保存坦克四方向、三圖雙解析度截圖
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xtank-art-candidate-evidence
+          path: visual-results/
+          if-no-files-found: warn
   deploy:
     name: 確認網站成品可見並發布 Pages
     needs: build-and-test
