@@ -7,8 +7,9 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: xtank-matrix
-  cancel-in-progress: true
+  # Retain the newest commit's evidence even when GitHub delivers push events out of order.
+  group: xtank-matrix-${{ github.sha }}
+  cancel-in-progress: false
 jobs:
   browser:
     runs-on: ubuntu-latest
