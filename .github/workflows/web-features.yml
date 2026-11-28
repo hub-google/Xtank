@@ -2,7 +2,7 @@ name: X-TANK 武器道具技能與地圖驗收
 on:
   push:
     branches: [main]
-    paths: ['scripts/web-features.cjs', 'test/map-reachability.test.js', '.github/workflows/web-features.yml']
+    paths: ['src/**', 'index.html', 'package.json', 'scripts/web-features.cjs', 'test/**', '.github/workflows/web-features.yml']
   workflow_dispatch:
 permissions:
   contents: read
