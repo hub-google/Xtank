@@ -1,0 +1,100 @@
+'use strict';
+// Browser-to-browser LAN end-to-end, using the real authoritative 20 Hz server.
+// This is NOT real separate-network human acceptance or an official paid match.
+const {spawn}=require('node:child_process');
+const {chromium}=require('playwright');
+const {createHost}=require('../server/host.cjs');
+const fs=require('node:fs'),path=require('node:path');
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+const out='multiplayer-results';
+async function main(){
+ fs.mkdirSync(out,{recursive:true});
+ const report={scope:'3 isolated Chromium contexts + real localhost WebSocket authority (LAN only)',status:'FAIL',checks:[],errors:[]};
+ let browser,host,preview;
+ const clients=[];
+ const check=async(name,fn)=>{await fn();report.checks.push({name,status:'PASS'});console.log('PASS',name)};
+ try{
+  host=await createHost({host:'127.0.0.1',port:0});
+  const wsUrl='ws://127.0.0.1:'+host.port;
+  preview=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4173','--strictPort','--base','/Xtank/'],{stdio:'ignore'});
+  const url='http://127.0.0.1:4173/Xtank/';
+  for(let i=0;;i++){try{if((await fetch(url)).ok)break}catch{}if(i===75)throw Error('preview failed');await delay(200)}
+  browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl','--disable-dev-shm-usage']});
+  async function open(name,tank){
+   const context=await browser.newContext({viewport:{width:1366,height:768}});
+   const page=await context.newPage();
+   clients.push({context,page,name});
+   page.on('pageerror',e=>report.errors.push(name+': '+e.message));
+   await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
+   await page.waitForFunction(()=>typeof window.xtankDiagnostics==='function',null,{timeout:30000});
+   await page.locator('#onlineOptions summary').click();
+   await page.locator('#serverAddress').fill(wsUrl);
+   await page.locator('#playerName').fill(name);
+   await page.locator('#tankSelect').selectOption(tank);
+   await page.locator('#modeSelect').selectOption('FFA');
+   await page.locator('#mapSelect').selectOption('chess');
+   await page.locator('#graphicsQuality').selectOption('low');
+   return page;
+  }
+  const owner=await open('BrowserHost','X');
+  await check('create-room',async()=>{
+   await owner.locator('#makeRoomButton').click();
+   await owner.waitForFunction(()=>document.getElementById('roomCode').value.length===6,null,{timeout:15000});
+   if(await owner.locator('#networkLobby').isHidden())throw Error('owner lobby never appeared');
+  });
+  const roomId=await owner.locator('#roomCode').inputValue();
+  report.roomId=roomId;
+  const guest=await open('BrowserGuest','D');
+  await check('join-from-independent-browser-context',async()=>{
+   await guest.locator('#roomCode').fill(roomId);
+   await guest.locator('#joinRoomButton').click();
+   await guest.waitForFunction(()=>document.getElementById('roomPeople').textContent.includes('BrowserGuest'),null,{timeout:15000});
+   await owner.waitForFunction(()=>document.getElementById('roomPeople').textContent.includes('BrowserGuest'),null,{timeout:15000});
+  });
+  await check('two-real-browser-rendering-authoritative-snapshots',async()=>{
+   await owner.locator('#startNetworkButton').click();
+   for(const page of [owner,guest]){
+    await page.waitForFunction(()=>{const d=window.xtankDiagnostics?.();return d?.online&&d.match?.tick>1&&d.match.tanks.length===8&&d.networkFrames.length>0},null,{timeout:35000});
+    const state=await page.evaluate(()=>window.xtankDiagnostics());
+    if(state.match.mapId!=='chess'||state.view.mode!==4||state.match.tanks[0].id!=='player')throw Error('first-person slot or map not synced');
+   }
+  });
+  await check('remote-player-movement-synchronizes-across-two-visual-clients',async()=>{
+   const before=await owner.evaluate(()=>{const t=window.xtankDiagnostics().match.tanks.find(x=>x.id==='player');return {x:t.x,z:t.z};});
+   await owner.keyboard.down('w');
+   try{
+    await owner.waitForFunction(start=>{const t=window.xtankDiagnostics()?.match?.tanks?.find(x=>x.id==='player');return t&&Math.hypot(t.x-start.x,t.z-start.z)>.45},before,{timeout:15000});
+   }finally{await owner.keyboard.up('w')}
+   const after=await owner.evaluate(()=>{const t=window.xtankDiagnostics().match.tanks.find(x=>x.id==='player');return {x:t.x,z:t.z};});
+   await guest.waitForFunction(p=>window.xtankDiagnostics()?.match?.tanks?.some(t=>t.id!=='player'&&Math.hypot(t.x-p.x,t.z-p.z)<1.5),after,{timeout:10000});
+  });
+  await check('two-browser-live-fire-and-rendered-hud',async()=>{
+   await owner.keyboard.down('Space');
+   try{
+    await owner.waitForFunction(()=>window.xtankDiagnostics().events.some(e=>e.type==='fire'&&e.owner==='player'),null,{timeout:15000});
+   }finally{await owner.keyboard.up('Space')}
+   if(await owner.locator('#hud').isHidden()||await guest.locator('#hud').isHidden())throw Error('battle HUD hidden');
+   await owner.screenshot({path:path.join(out,'host.png'),timeout:25000});
+   await guest.screenshot({path:path.join(out,'guest.png'),timeout:25000});
+  });
+  const spectator=await open('BrowserSpectator','S');
+  await check('third-browser-spectates-without-taking-player-seat',async()=>{
+   await spectator.locator('#roomCode').fill(roomId);
+   await spectator.locator('#spectateRoomButton').click();
+   await spectator.waitForFunction(()=>{const d=window.xtankDiagnostics?.();return d?.online&&d.match?.tick>1&&d.networkFrames.length>0&&d.match.tanks.length===8},null,{timeout:20000});
+   const game=host.rooms.get(roomId);
+   if(!game||game.spectators.size!==1||[...game.people.values()].filter(p=>p.ws).length!==2)throw Error('spectator changed live player count');
+   if(!(await spectator.locator('#battleChat').isHidden()))throw Error('spectator has active combat chat controls');
+   await spectator.screenshot({path:path.join(out,'spectator.png'),timeout:25000});
+  });
+  if(report.errors.length)throw Error('uncaught browser errors: '+report.errors.join('; '));
+  report.status='PASS';
+ }catch(error){report.errors.push(String(error));console.error(error);process.exitCode=1}
+ finally{
+  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(report,null,2));
+  if(browser)await browser.close().catch(()=>{});
+  preview?.kill('SIGTERM');
+  if(host)await host.close();
+ }
+}
+main().catch(error=>{console.error(error);process.exitCode=1});
