@@ -65,3 +65,36 @@ test('invalid official login refresh stops retries and never leaks stale token',
  assert.equal(c.manual,true);
  assert(statuses.some(x=>x.includes('重新登入')));
 });
+
+test('spectator reconnects by re-subscribing to the live room, not by invalid player RESUME',async t=>{
+ const previous=global.WebSocket;global.WebSocket=FakeSocket;FakeSocket.instances=[];
+ t.after(()=>{global.WebSocket=previous});
+ const c=new OnlineConnection(()=>{},()=>{});
+ c.open('ws://127.0.0.1:8787',{type:'SPECTATE',roomId:'A1B2C3'});
+ const first=FakeSocket.instances[0];first.emit('open');
+ await new Promise(resolve=>setImmediate(resolve));
+ first.emit('message',JSON.stringify({type:'JOINED',roomId:'A1B2C3',playerId:null,token:null,spectator:true}));
+ first.emit('close');
+ assert.ok(c.reconnectTimer,'spectator needs a short reconnect window');
+ clearTimeout(c.reconnectTimer);
+ c._connect(true);
+ const next=FakeSocket.instances[1];next.emit('open');
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(next.sent[0],{type:'SPECTATE',roomId:'A1B2C3',accessToken:undefined});
+ c.close();
+});
+test('official spectator refreshes identity before restoring the view',async t=>{
+ const previous=global.WebSocket;global.WebSocket=FakeSocket;FakeSocket.instances=[];
+ t.after(()=>{global.WebSocket=previous});
+ const c=new OnlineConnection(()=>{},()=>{},async()=> 'fresh-spectator-jwt');
+ c.open('wss://game.test',{type:'SPECTATE',roomId:'A1B2C3',accessToken:'expired-jwt'});
+ const first=FakeSocket.instances[0];first.emit('open');
+ await new Promise(resolve=>setImmediate(resolve));
+ first.emit('message',JSON.stringify({type:'JOINED',roomId:'A1B2C3',playerId:null,token:null,spectator:true}));
+ first.emit('close');clearTimeout(c.reconnectTimer);
+ c._connect(true);
+ const next=FakeSocket.instances[1];next.emit('open');
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(next.sent[0],{type:'SPECTATE',roomId:'A1B2C3',accessToken:'fresh-spectator-jwt'});
+ c.close();
+});

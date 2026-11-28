@@ -31,7 +31,13 @@ export class OnlineConnection {
     }
    }
    if(ws!==this.socket||ws.readyState!==WebSocket.OPEN)return;
-   const action=resume?{type:'RESUME',roomId:this.roomId,playerId:this.playerId,token:this.token,accessToken}:this.intent;
+   // Spectators have no playerId/resume token. They must re-SPECTATE their
+   // existing public room; sending RESUME with a null player is invalid.
+   const action=resume
+    ?(this.intent?.type==='SPECTATE'
+      ?{type:'SPECTATE',roomId:this.roomId,accessToken}
+      :{type:'RESUME',roomId:this.roomId,playerId:this.playerId,token:this.token,accessToken})
+    :this.intent;
    this.send(action);this.onStatus(resume?'已連上，恢復房間中…':'伺服器已連接，正在加入房間…');
   });
   ws.addEventListener('message',e=>{
@@ -59,7 +65,7 @@ export class OnlineConnection {
    if(this.manual||this.socket!==ws)return;
    this.onStatus('伺服器斷線，正在嘗試恢復…');
    if(!this.disconnectedAt)this.disconnectedAt=Date.now();
-   if(this.roomId&&this.token&&Date.now()-this.disconnectedAt<29_000){
+   if(this.roomId&&(this.token||this.intent?.type==='SPECTATE')&&Date.now()-this.disconnectedAt<29_000){
     this.reconnectTimer=setTimeout(()=>this._connect(true),1200);
    }else this.onStatus('連線中斷；請重新加入房間');
   });
