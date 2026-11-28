@@ -16,11 +16,10 @@ export function createArenaBackdrop(mapId,width,depth){
  const trim=new THREE.MeshStandardMaterial({color:p.trim,roughness:.45,metalness:.2});
  const shadow=new THREE.MeshStandardMaterial({color:p.shadow,roughness:.85});
  const glow=new THREE.MeshBasicMaterial({color:p.accent});
- const put=(w,h,d,m,x,y,z)=>{
-  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);
-  mesh.position.set(x,y,z);mesh.castShadow=false;mesh.receiveShadow=false;
-  group.add(mesh);return mesh;
- };
+ // Batch similar exterior props into four InstancedMeshes. Hundreds of
+ // separate WebGL draw calls on software GPUs would hurt first-person aiming.
+ const batches=new Map([[solid,[]],[trim,[]],[shadow,[]],[glow,[]]]);
+ const put=(w,h,d,m,x,y,z)=>{batches.get(m).push({w,h,d,x,y,z});};
  // Four distant high walls turn a floating tabletop into an actual room.
  // Every mesh occupies only the outside of the arena's gameplay hitbox.
  const inset=5.2,wallHeight=27;
@@ -58,6 +57,22 @@ export function createArenaBackdrop(mapId,width,depth){
  };
  for(const x of [width*.24,width*.5,width*.76]){
   rack(x,-inset+2.3);rack(x,depth+inset-2.3);
+ }
+ const temporary=new THREE.Object3D();
+ for(const [material,instances] of batches){
+  const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),material,instances.length);
+  mesh.castShadow=false;mesh.receiveShadow=false;
+  for(let i=0;i<instances.length;i++){
+   const v=instances[i];
+   temporary.position.set(v.x,v.y,v.z);
+   temporary.scale.set(v.w,v.h,v.d);
+   temporary.rotation.set(0,0,0);
+   temporary.updateMatrix();
+   mesh.setMatrixAt(i,temporary.matrix);
+  }
+  mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+  mesh.computeBoundingSphere();
+  group.add(mesh);
  }
  return group;
 }
