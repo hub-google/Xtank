@@ -39,6 +39,12 @@ const {chromium}=require('playwright');
   await page.waitForFunction(()=>window.xtankDiagnostics?.().match?.tick>.6,null,{timeout:30000});
   const details=await page.evaluate(()=>window.xtankDiagnostics());
   if(details.view.mode!==4)throw Error('Expected first-person camera by default');
+  // The view must face the active arena, not a bare exterior wall.
+  const pilot=details.match.tanks[0],centerX=details.mapBounds.width/2,centerZ=details.mapBounds.depth/2;
+  const toward=Math.hypot(centerX-pilot.x,centerZ-pilot.z);
+  const forward=(-(centerX-pilot.x)*Math.sin(pilot.aimYaw)-(centerZ-pilot.z)*Math.cos(pilot.aimYaw))/toward;
+  if(toward>1&&forward<.9)throw Error('First-person spawn still faces the empty perimeter: '+forward);
+
   if(details.mapBounds.width<70||details.mapBounds.depth<50)throw Error('Arena is still too small');
   if(details.match.tanks[0].weapon!=='plasma')throw Error('Saved equipment not applied');
   if(details.match.tanks[0].itemsRemaining.smoke!==0)throw Error('Unequipped item still available');
