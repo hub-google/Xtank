@@ -36,5 +36,5 @@ test('out-of-order GitHub push events cannot deploy a stale commit',()=>{
  assert.match(deploy, /git merge-base --is-ancestor/);
  assert.match(deploy, /git diff --quiet/);
  assert.match(deploy, /if: steps\.freshness\.outputs\.current == 'true'/);
- assert.match(deploy, /Skipping outdated Pages deployment/);
+ assert.match(deploy, /Skipping stale Pages artifact/);
 });
