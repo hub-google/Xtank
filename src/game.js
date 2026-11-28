@@ -84,16 +84,29 @@ function surfaceTexture(kind){
  const c=document.createElement('canvas');c.width=c.height=256;
  const ctx=c.getContext('2d');let seed=7919;
  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
- ctx.fillStyle=kind==='wood'?'#c4a17e':kind==='paper'?'#f6f1de':'#8caaa3';ctx.fillRect(0,0,256,256);
+ ctx.fillStyle=kind==='wood'?'#c4a17e':kind==='paper'?'#f6f1de':kind==='cup'?'#f0e7d4':'#8caaa3';ctx.fillRect(0,0,256,256);
  if(kind==='wood'){
   for(let i=0;i<190;i++){const y=rand()*256;ctx.strokeStyle=i%3?'rgba(79,43,23,.16)':'rgba(255,232,193,.25)';ctx.lineWidth=.5+rand()*2;ctx.beginPath();ctx.moveTo(0,y);for(let x=0;x<=256;x+=16)ctx.lineTo(x,y+Math.sin(x*.04+i)*2.5);ctx.stroke();}
  }else if(kind==='paper'){
   for(let i=0;i<1100;i++){ctx.fillStyle=i%2?'rgba(110,90,65,.08)':'rgba(255,255,255,.20)';ctx.fillRect(rand()*256,rand()*256,1+rand()*2,1);}
+ }else if(kind==='cup'){
+  // Distinct self-made ceramic artwork for the huge cup scenery.
+  const band=ctx.createLinearGradient(0,0,256,0);
+  band.addColorStop(0,'#c7c2b8');band.addColorStop(.25,'#f4efe1');
+  band.addColorStop(.62,'#e3dacf');band.addColorStop(1,'#c1b9ac');
+  ctx.fillStyle=band;ctx.fillRect(0,0,256,256);
+  ctx.fillStyle='#466078';ctx.fillRect(0,35,256,14);ctx.fillRect(0,215,256,9);
+  ctx.fillStyle='#d19b52';ctx.fillRect(0,52,256,4);ctx.fillRect(0,202,256,4);
+  ctx.textAlign='center';ctx.fillStyle='#304b61';ctx.font='bold 34px Arial,sans-serif';
+  ctx.fillText('X-TANK',128,131);
+  ctx.font='13px Arial,sans-serif';ctx.fillText('MINI BATTLE COFFEE',128,153);
+  ctx.strokeStyle='rgba(92,73,54,.10)';ctx.lineWidth=1;
+  for(let i=0;i<70;i++){const y=rand()*256;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(256,y+rand()*1.5);ctx.stroke();}
  }else{
   ctx.strokeStyle='rgba(19,73,64,.28)';ctx.lineWidth=1;for(let i=0;i<256;i+=16){ctx.strokeRect(i,0,1,256);ctx.strokeRect(0,i,256,1);}
   ctx.fillStyle='rgba(235,215,142,.42)';for(let x=8;x<256;x+=32)for(let y=8;y<256;y+=32){ctx.beginPath();ctx.arc(x,y,1.5,0,Math.PI*2);ctx.fill();}
  }
- const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(kind==='wood'?5:3,kind==='wood'?8:3);return t;
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(kind==='cup'?1:kind==='wood'?5:3,kind==='cup'?1:kind==='wood'?8:3);return t;
 }
 const wood=mat(0xb59476),paper=mat(0xe5dfcc),bluePaper=mat(0x526784);
 wood.map=surfaceTexture('wood');paper.map=surfaceTexture('paper');
@@ -128,7 +141,12 @@ function releaseRenderResources(root){
     }
   });
   for(const item of geometry)item.dispose();
-  for(const item of materials)item.dispose();
+  for(const item of materials){
+    // Only map-local materials reach this list; permanent shared materials
+    // and their wood/paper textures must remain alive across matches.
+    for(const slot of ['map','normalMap','roughnessMap','emissiveMap'])item[slot]?.dispose?.();
+    item.dispose();
+  }
 }
 function removeAndRelease(root){
   if(!root)return;
@@ -202,7 +220,8 @@ function buildLevel(mapId,obstacles){
         box(o.r*.48,o.height*.055,o.r*.15,m,o.x,o.height*.98,o.z,levelGroup);
       }
     } else if(mapId==='desk'){
-      const cup=mat(0xe2dfd7,.28,.05),coffee=mat(0x4a291b,.35);
+      const cup=mat(0xffffff,.28,.05),coffee=mat(0x4a291b,.35);
+      cup.map=surfaceTexture('cup');
       const wall=new THREE.Mesh(new THREE.CylinderGeometry(o.r,o.r*.86,o.height,24,1,true),cup);
       wall.material.side=THREE.DoubleSide;wall.position.set(o.x,o.height/2,o.z);wall.castShadow=true;wall.receiveShadow=true;levelGroup.add(wall);
       cylinder(o.r*.88,.07,coffee,o.x,o.height-.20,o.z,levelGroup);
