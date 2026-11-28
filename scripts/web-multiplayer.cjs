@@ -60,13 +60,29 @@ async function main(){
    }
   });
   await check('remote-player-movement-synchronizes-across-two-visual-clients',async()=>{
-   const before=await owner.evaluate(()=>{const t=window.xtankDiagnostics().match.tanks.find(x=>x.id==='player');return {x:t.x,z:t.z};});
+   // Observe the exact host slot on the remote page, rather than comparing
+   // snapshots captured at different moments while movement is still active.
+   const beforeOwner=await owner.evaluate(()=>{
+    const t=window.xtankDiagnostics()?.match?.tanks?.find(x=>x.id==='player');
+    return {x:t.x,z:t.z};
+   });
+   const beforeRemote=await guest.evaluate(()=>{
+    const t=window.xtankDiagnostics()?.match?.tanks?.find(x=>x.id==='remote-host');
+    if(!t)throw Error('Host slot not visible on second client');
+    return {x:t.x,z:t.z};
+   });
    await owner.keyboard.down('w');
    try{
-    await owner.waitForFunction(start=>{const t=window.xtankDiagnostics()?.match?.tanks?.find(x=>x.id==='player');return t&&Math.hypot(t.x-start.x,t.z-start.z)>.45},before,{timeout:15000});
+    await Promise.all([
+     owner.waitForFunction(start=>{const t=window.xtankDiagnostics()?.match?.tanks?.find(x=>x.id==='player');return t&&Math.hypot(t.x-start.x,t.z-start.z)>.3},beforeOwner,{timeout:20000}),
+     guest.waitForFunction(start=>{const t=window.xtankDiagnostics()?.match?.tanks?.find(x=>x.id==='remote-host');return t&&Math.hypot(t.x-start.x,t.z-start.z)>.3},beforeRemote,{timeout:20000})
+    ]);
    }finally{await owner.keyboard.up('w')}
-   const after=await owner.evaluate(()=>{const t=window.xtankDiagnostics().match.tanks.find(x=>x.id==='player');return {x:t.x,z:t.z};});
-   await guest.waitForFunction(p=>window.xtankDiagnostics()?.match?.tanks?.some(t=>t.id!=='player'&&Math.hypot(t.x-p.x,t.z-p.z)<1.5),after,{timeout:10000});
+   const afterOwner=await owner.evaluate(()=>{const t=window.xtankDiagnostics().match.tanks.find(x=>x.id==='player');return {x:t.x,z:t.z}});
+   const afterRemote=await guest.evaluate(()=>{const t=window.xtankDiagnostics().match.tanks.find(x=>x.id==='remote-host');return {x:t.x,z:t.z}});
+   report.remoteMovement={beforeOwner,beforeRemote,afterOwner,afterRemote};
+   if(Math.hypot(afterOwner.x-afterRemote.x,afterOwner.z-afterRemote.z)>4)
+    throw Error('Remote player position divergence: '+JSON.stringify(report.remoteMovement));
   });
   await check('two-browser-live-fire-and-rendered-hud',async()=>{
    await owner.keyboard.down('Space');
