@@ -36,6 +36,10 @@ jobs:
           npm install --no-save --no-audit --no-fund playwright
           npx playwright install --with-deps ${{ matrix.engine }}
       - name: 執行原生瀏覽器引擎操作
+        env:
+          # CI runners are GPU-less; request actual software WebGL instead of skipping 3D checks.
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          MOZ_WEBRENDER: '1'
         run: node scripts/web-cross-browser.cjs "${{ matrix.engine }}"
       - name: 保留截圖、操作與錯誤 JSON
         if: always()

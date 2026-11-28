@@ -27,7 +27,14 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
       if(i===59)throw Error('Preview not ready');
       await delay(300);
     }
-    browser=await engines[engine].launch({headless:true});
+    browser=await engines[engine].launch({
+      headless:true,
+      ...(engine==='firefox'?{firefoxUserPrefs:{
+        'webgl.force-enabled':true,
+        'webgl.disable-fail-if-major-performance-caveat':true,
+        'webgl.disabled':false
+      }}:{})
+    });
     result.browserVersion=browser.version();
     page=await browser.newPage({viewport:{width:1366,height:768}});
     page.on('pageerror',e=>result.errors.push(e.message));
