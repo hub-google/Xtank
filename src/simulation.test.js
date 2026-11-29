@@ -23,11 +23,19 @@ test('damage consumes shield first; duplicate kills impossible',()=>{
  g.hit(e,e.shield+20,p.id);assert.equal(e.shield,0);assert.ok(e.hp<e.maxHp);
  g.hit(e,999,p.id);g.hit(e,999,p.id);assert.equal(p.kills,1);assert.equal(e.deaths,1);
 });
-test('flag pickup only one holder and deterministic scoring',()=>{
- const g=new Game({mode:'FLAG_HOLD'});const p=g.tanks[0],b=g.tanks[4];
- p.x=g.flag.x;p.z=g.flag.z;b.x=g.flag.x;b.z=g.flag.z;
- g.update(.02,{});assert.equal(g.flag.holder,'player');
- p.hp=1;g.hit(p,999,b.id);assert.equal(g.flag.holder,null);
+test('a contested flag has exactly one holder and drops when that holder is destroyed',()=>{
+ const g=new Game({mode:'FLAG_HOLD',seed:42}),p=g.tanks[0],b=g.tanks[4];
+ g.obstacles=[];g.humanIds=new Set(g.tanks.map(t=>t.id));
+ for(const t of g.tanks){t.alive=false;t.respawn=100;}
+ Object.assign(p,{x:g.flag.x-1,z:g.flag.z,alive:true});
+ Object.assign(b,{x:g.flag.x+1,z:g.flag.z,alive:true});
+ const events=g.update(.02,{});
+ assert.ok([p.id,b.id].includes(g.flag.holder));
+ assert.equal(events.filter(e=>e.type==='flagPickup').length,1,'a contested flag can have only one owner');
+ const owner=g.tanks.find(t=>t.id===g.flag.holder);
+ const enemy=owner===p?b:p;
+ owner.hp=1;g.hit(owner,999,enemy.id);
+ assert.equal(g.flag.holder,null,'the flag must drop when its actual owner dies');
 });
 test('repair never exceeds maximum hp',()=>{
  const g=new Game();const p=g.tanks[0];p.hp=p.maxHp-8;
