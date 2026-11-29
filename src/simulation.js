@@ -89,7 +89,7 @@ export class Game {
     if(!MAPS[mapId])throw Error('invalid map');
     this.mapId=mapId;this.obstacles=MAPS[mapId].obstacles;
     this.mode=mode;this.rng=seeded(seed);this.time=mode==='FFA'?300:480;this.tick=0;this.ended=false;
-    this.events=[];this.projectiles=[];this.smokes=[];this.repairFields=[];this.scores=[0,0];this.humanIds=null;this.collisionTimes=new Map();this.damageContributors=new Map();this.nextBullet=0;this.target=mode==='FFA'?12:mode==='TDM'?30:5;
+    this.events=[];this.projectiles=[];this.smokes=[];this.repairFields=[];this.scores=[0,0];this.humanIds=null;this.collisionTimes=new Map();this.damageContributors=new Map();this.nextBullet=0;this.updateStep=0;this.target=mode==='FFA'?12:mode==='TDM'?30:5;
     const kinds=['X','D','M','R','H','A','O','S'];
     this.tanks=[tank('player',selectedTank,RED,4*MAP_SCALE,13*MAP_SCALE)];
     if(mode==='FFA'){
@@ -356,7 +356,13 @@ export class Game {
   update(dt,input={},inputsById={}){
     if(this.ended)return [];
     dt=clamp(dt,0,.05);this.events=[];this.tick+=dt;this.time=Math.max(0,this.time-dt);
-    for(const t of this.tanks){
+    // Red tanks are listed before blue in the fixed roster. Updating in that
+    // order every 50 ms gives the later team fresher target positions.
+    // Alternate the authority's actor order each tick without rearranging
+    // the public stable tank slots or changing any class characteristics.
+    const reverseActors=(this.updateStep++%2)===1;
+    for(let actorIndex=0;actorIndex<this.tanks.length;actorIndex++){
+      const t=this.tanks[reverseActors?this.tanks.length-1-actorIndex:actorIndex];
       for(const key of ['cooldown','repairCooldown','boostCooldown','boostTime','shieldCooldown','radarCooldown','radarTime','smokeCooldown','teamRepairCooldown','abilityCooldown','abilityTime']) t[key]=Math.max(0,t[key]-dt);
       if(!t.alive){t.respawn-=dt;if(t.respawn<=0)this.respawnTank(t);continue;}
       // Shield recovery after the last 6s with no damage (prototype).

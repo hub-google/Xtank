@@ -45,21 +45,21 @@ for(const mapId of maps){
    if(!game.ended||steps>9601||!game.tanks.every(t=>Number.isFinite(t.x)&&Number.isFinite(t.z)))
     throw Error('BATTLE_SIMULATION_INCOMPLETE '+mapId+' '+pair+' '+swapped);
    const winner=game.scores[0]===game.scores[1]?'draw':game.scores[0]>game.scores[1]?'red':'blue';
-   const initialRedRoster=swapped?'blue':'red';
-   const originalRosterWin=winner==='draw'?'draw':winner===initialRedRoster?'rosterXDMR':'rosterHAOS';
-   matches.push({mapId,pair,seed,swapped,seconds:Math.round((performance.now()-begin)),winner,originalRosterWin,scores:game.scores,steps,counts});
+   const initialRedSquadSide=swapped?'blue':'red';
+   const initialSquadWin=winner==='draw'?'draw':winner===initialRedSquadSide?'initialRedSquad':'initialBlueSquad';
+   matches.push({mapId,pair,seed,swapped,seconds:Math.round((performance.now()-begin)),winner,initialSquadWin,scores:game.scores,steps,counts});
    console.log('MATCH',JSON.stringify(matches.at(-1)));
   }
  }
 }
 const summary={};
 for(const mapId of maps){
- const rows=matches.filter(m=>m.mapId===mapId),wins={red:0,blue:0,draw:0,rosterXDMR:0,rosterHAOS:0};
- for(const m of rows){wins[m.winner]++;if(m.originalRosterWin!=='draw')wins[m.originalRosterWin]++;}
+ const rows=matches.filter(m=>m.mapId===mapId),wins={red:0,blue:0,draw:0,initialRedSquad:0,initialBlueSquad:0};
+ for(const m of rows){wins[m.winner]++;if(m.initialSquadWin!=='draw')wins[m.initialSquadWin]++;}
  const fraction=(wins.red-wins.blue)/rows.length;
  summary[mapId]={
   games:rows.length,sideWins:{red:wins.red,blue:wins.blue,draw:wins.draw},
-  lineupWins:{X_D_M_R:wins.rosterXDMR,H_A_O_S:wins.rosterHAOS},
+  squadWins:{initialRedSquad:wins.initialRedSquad,initialBlueSquad:wins.initialBlueSquad},
   redMinusBluePercentagePoints:Math.round(fraction*1000)/10,
   totalFlagScores:rows.reduce((n,m)=>n+m.counts.flagScores,0),
   totalFlagPickups:rows.reduce((n,m)=>n+m.counts.picks,0),
