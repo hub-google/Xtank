@@ -58,3 +58,28 @@ test('flag tie uses deterministic seeded choice, not fixed team or array order',
  g.update(.05);
  assert.equal(g.flag.holder,blue.id,'a tie cannot always favor the earlier red roster entry');
 });
+
+test('a single uncontested flag pickup must not consume match RNG',()=>{
+ const g=new Game({mode:'FLAG_HOLD',seed:322});
+ g.obstacles=[];g.humanIds=new Set(g.tanks.map(t=>t.id));
+ for(const v of g.tanks){v.alive=false;v.respawn=100;}
+ const red=g.tanks[0];const x=WIDTH/2,z=DEPTH/2;
+ Object.assign(red,{x,z,alive:true});
+ g.flag={x,z,holder:null,holdTime:0,respawn:0};
+ let calls=0;g.rng=()=>{calls++;return .75;};
+ g.update(.05);
+ assert.equal(g.flag.holder,red.id);
+ assert.equal(calls,0,'uncontested pickup should not alter subsequent bot RNG');
+});
+test('a genuine equal-distance flag contest consumes exactly one deterministic tie breaker',()=>{
+ const g=new Game({mode:'FLAG_HOLD',seed:322});
+ g.obstacles=[];g.humanIds=new Set(g.tanks.map(t=>t.id));
+ for(const v of g.tanks){v.alive=false;v.respawn=100;}
+ const red=g.tanks[0],blue=g.tanks[4],x=WIDTH/2,z=DEPTH/2;
+ Object.assign(red,{x:x-1,z,alive:true});Object.assign(blue,{x:x+1,z,alive:true});
+ g.flag={x,z,holder:null,holdTime:0,respawn:0};
+ let calls=0;g.rng=()=>{calls++;return .95;};
+ g.update(.05);
+ assert.equal(g.flag.holder,blue.id);
+ assert.equal(calls,1);
+});

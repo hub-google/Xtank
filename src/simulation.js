@@ -436,7 +436,9 @@ export class Game {
           .filter(x=>x.distance<1.6).sort((a,b)=>a.distance-b.distance);
         const nearest=candidates[0]?.distance;
         const tied=nearest===undefined?[]:candidates.filter(x=>x.distance-nearest<=.02);
-        const picker=tied.length?tied[Math.floor(this.rng()*tied.length)].tank:null;
+        // Do not consume RNG for a single uncontested picker: otherwise a
+        // scoring change also silently changes every later AI decision.
+        const picker=tied.length>1?tied[Math.floor(this.rng()*tied.length)].tank:(tied[0]?.tank||null);
         if(picker){this.flag.holder=picker.id;this.flag.holdTime=0;this.events.push({type:'flagPickup',id:picker.id});}
       }
     }
