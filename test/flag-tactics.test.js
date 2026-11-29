@@ -33,3 +33,28 @@ test('AI refuses shots through solid cover and shoots after a clear line opens',
  g.ai(shooter,.05);
  assert.equal(g.projectiles.length,1,'bots fire when the obstacle is removed');
 });
+
+test('contested flag is picked by the closer BLUE tank even though RED player appears first in the roster',()=>{
+ const g=new Game({mode:'FLAG_HOLD',seed:101});
+ g.obstacles=[];g.humanIds=new Set(g.tanks.map(t=>t.id));
+ for(const v of g.tanks){v.alive=false;v.respawn=100;}
+ const red=g.tanks[0],blue=g.tanks[4],x=WIDTH/2,z=DEPTH/2;
+ g.flag={x,z,holder:null,holdTime:0,respawn:0};
+ Object.assign(red,{x:x+1.45,z,alive:true});
+ Object.assign(blue,{x:x-.20,z,alive:true});
+ const events=g.update(.05);
+ assert.equal(g.flag.holder,blue.id,'the closer opponent should get the flag');
+ assert.deepEqual(events.filter(e=>e.type==='flagPickup').map(e=>e.id),[blue.id]);
+});
+test('flag tie uses deterministic seeded choice, not fixed team or array order',()=>{
+ const g=new Game({mode:'FLAG_HOLD',seed:2026});
+ g.obstacles=[];g.humanIds=new Set(g.tanks.map(t=>t.id));
+ for(const v of g.tanks){v.alive=false;v.respawn=100;}
+ const red=g.tanks[0],blue=g.tanks[4],x=WIDTH/2,z=DEPTH/2;
+ g.flag={x,z,holder:null,holdTime:0,respawn:0};
+ Object.assign(red,{x:x+1,z,alive:true});
+ Object.assign(blue,{x:x-1,z,alive:true});
+ g.rng=()=>.99;
+ g.update(.05);
+ assert.equal(g.flag.holder,blue.id,'a tie cannot always favor the earlier red roster entry');
+});

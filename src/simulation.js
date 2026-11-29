@@ -413,7 +413,16 @@ export class Game {
           if(this.flag.holdTime>=15){this.scores[h.team]++;h.score++;this.events.push({type:'flagScore',team:h.team});
             if(this.scores[h.team]>=this.target)this.ended=true;else this.spawnFlag();}}
       } else {
-        const picker=this.tanks.find(t=>t.alive&&Math.hypot(t.x-this.flag.x,t.z-this.flag.z)<1.6);
+        // The previous Array.find() always awarded contested flags to the
+        // first tank in the roster even when an opponent was much closer.
+        // Choose closest by physical distance; a near-exact tie is decided
+        // by the match's seeded RNG, not by team/roster iteration order.
+        const candidates=this.tanks.filter(t=>t.alive)
+          .map(t=>({tank:t,distance:Math.hypot(t.x-this.flag.x,t.z-this.flag.z)}))
+          .filter(x=>x.distance<1.6).sort((a,b)=>a.distance-b.distance);
+        const nearest=candidates[0]?.distance;
+        const tied=nearest===undefined?[]:candidates.filter(x=>x.distance-nearest<=.02);
+        const picker=tied.length?tied[Math.floor(this.rng()*tied.length)].tank:null;
         if(picker){this.flag.holder=picker.id;this.flag.holdTime=0;this.events.push({type:'flagPickup',id:picker.id});}
       }
     }
