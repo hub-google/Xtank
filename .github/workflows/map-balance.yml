@@ -1,0 +1,40 @@
+name: X-TANK 持旗戰四對四地圖對調檢測
+on:
+  push:
+    branches: [main]
+    paths: ['src/simulation.js','src/navigation.js','scripts/map-balance.mjs','.github/workflows/map-balance.yml']
+  workflow_dispatch:
+    inputs:
+      seeds:
+        description: '每張地圖成對種子數（50 對 = 100 場）'
+        type: number
+        required: false
+        default: 4
+permissions:
+  contents: read
+jobs:
+  paired-flag-matches:
+    strategy:
+      fail-fast: false
+      matrix:
+        map: [desk, chess, circuit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 安裝與編譯
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+        run: npm install --no-audit --no-fund
+      - name: 不作弊時間的四對四 AI 與出生地互換
+        run: node scripts/map-balance.mjs --map=${{ matrix.map }} --seeds=${{ inputs.seeds || 4 }}
+      - name: 留下每場種子、勝負、旗分及時間證據
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flag-balance-${{ matrix.map }}
+          path: balance-results/
+          if-no-files-found: warn
