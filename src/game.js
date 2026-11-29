@@ -2,6 +2,7 @@ import {battleAudio} from './audio.js';
 import {version as appVersion} from '../package.json';
 import {CAMERA_VIEWS,cameraPose,normalizeAimYaw,headingToward} from './camera-presets.js';
 import {TouchLookTracker} from './touch-look.js';
+import {yawAfterPlayerRespawn} from './respawn-aim.js';
 import {createArenaBackdrop} from './world-environment.js';
 import {readPracticeGear} from './guest-gear.js';
 import {chessBoardTiles} from './map-geometry.js';
@@ -470,7 +471,13 @@ function handleEvents(events){
     if(e.type==='repair')pulseRing(0x60e2a9,e.x,e.z,.9);
     if(e.type==='boost')pulseRing(0xffdb58,e.x,e.z,.68);
     if(e.type==='flagScore')pulseRing(e.team===0?0xff655d:0x65a9fc,e.x||WIDTH/2,e.z||DEPTH/2,1.4);
-    if(e.type==='respawn')pulseRing(0x8be4ff,e.x,e.z,1.1);
+    if(e.type==='respawn'){
+      pulseRing(0x8be4ff,e.x,e.z,1.1);
+      // A player may respawn on the opposite edge from their former position.
+      // Retaining the old first-person heading can face the blank outside wall.
+      // Events already alias the local authoritative slot to "player".
+      fpsYaw=yawAfterPlayerRespawn(e,fpsYaw,{cameraMode,spectating,width:WIDTH,depth:DEPTH});
+    }
     if(e.type==='hit'&&e.id==='player'){
       el('statusText').textContent='受到攻擊！';
     }
