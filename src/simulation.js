@@ -170,7 +170,7 @@ export class Game {
       if(!this.blocked(ax,az)){a.x=ax;a.z=az;}
       if(!this.blocked(bx,bz)){b.x=bx;b.z=bz;}
       const key=[a.id,b.id].sort().join('|');
-      if((this.collisionTimes.get(key)||-100)+.6>this.tick)continue;
+      if((this.collisionTimes.get(key)??-100)+.6>this.tick)continue;
       const speed=Math.hypot(a.vx-b.vx,a.vz-b.vz);
       if(speed<2)continue;
       this.collisionTimes.set(key,this.tick);
