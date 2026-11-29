@@ -27,6 +27,14 @@ for(const mapId of maps){
     }
     game.flag.x=WIDTH-game.flag.x;
     game.flag.z=DEPTH-game.flag.z;
+    // Every later flag re-spawn must also rotate with swapped sides;
+    // mirroring only the first flag made the matched pair incomparable.
+    const ordinarySpawn=game.spawnFlag.bind(game);
+    game.spawnFlag=()=>{
+      ordinarySpawn();
+      game.flag.x=WIDTH-game.flag.x;
+      game.flag.z=DEPTH-game.flag.z;
+    };
    }
    const initialRed=game.tanks.filter(t=>t.team===0).length;
    const initialBlue=game.tanks.filter(t=>t.team===1).length;

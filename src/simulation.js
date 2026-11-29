@@ -88,7 +88,9 @@ export class Game {
     if(!TANKS[selectedTank])throw Error('invalid tank');
     if(!MAPS[mapId])throw Error('invalid map');
     this.mapId=mapId;this.obstacles=MAPS[mapId].obstacles;
-    this.mode=mode;this.rng=seeded(seed);this.time=mode==='FFA'?300:480;this.tick=0;this.ended=false;
+    // Objective spawns must not shift merely because an AI fires or draws a
+    // random tactical decision. Keep a separate deterministic flag sequence.
+    this.mode=mode;this.rng=seeded(seed);this.flagRng=seeded((seed^0x6fa04d31)>>>0);this.time=mode==='FFA'?300:480;this.tick=0;this.ended=false;
     this.events=[];this.projectiles=[];this.smokes=[];this.repairFields=[];this.scores=[0,0];this.humanIds=null;this.collisionTimes=new Map();this.damageContributors=new Map();this.nextBullet=0;this.updateStep=0;this.target=mode==='FFA'?12:mode==='TDM'?30:5;
     const kinds=['X','D','M','R','H','A','O','S'];
     this.tanks=[tank('player',selectedTank,RED,4*MAP_SCALE,13*MAP_SCALE)];
@@ -134,7 +136,7 @@ export class Game {
   spawnFlag(){
     const valid=FLAG_SPAWNS.filter(([x,z])=>this.isWalkable(x,z,.8));
     if(!valid.length)throw Error('flag map has no valid spawn');
-    this.flag.spawnIndex=Math.floor(this.rng()*valid.length);
+    this.flag.spawnIndex=Math.floor(this.flagRng()*valid.length);
     [this.flag.x,this.flag.z]=valid[this.flag.spawnIndex];
     this.flag.holder=null;this.flag.holdTime=0;this.flag.respawn=0;
   }
