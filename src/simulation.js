@@ -97,9 +97,23 @@ export class Game {
       const count=Math.max(2,Math.min(8,Number.isInteger(size)?size:4));
       for(let i=0;i<count-1;i++){const t=tank('bot'+i,kinds[(i+1)%8],i+1,...points[i]);t.weapon=i===1?'vulcan':'hurricane';this.tanks.push(t);}
     } else {
+      // Eight distinct vehicles still enter each 4v4 round, but their
+      // red/blue allocation must NOT always be [X,D,M,R] vs [H,A,O,S].
+      // The fixed lineups biased repeated flag battles, even with mirrored
+      // spawn sides. Seeded Fisher–Yates is replayable and distributes
+      // every non-selected class across either team without changing stats.
+      const available=kinds.filter(k=>k!==selectedTank);
+      for(let n=available.length-1;n>0;n--){
+        const j=Math.floor(this.rng()*(n+1));
+        [available[n],available[j]]=[available[j],available[n]];
+      }
       let i=0;
-      for(const p of SPAWN_RED.filter(([x,z])=>x!==4*MAP_SCALE||z!==13*MAP_SCALE)){this.tanks.push(tank('bot'+i,kinds[(i+1)%8],RED,...p));i++;}
-      for(const p of SPAWN_BLUE){this.tanks.push(tank('bot'+i,kinds[(i+1)%8],BLUE,...p));i++;}
+      for(const p of SPAWN_RED.filter(([x,z])=>x!==4*MAP_SCALE||z!==13*MAP_SCALE)){
+        this.tanks.push(tank('bot'+i,available[i],RED,...p));i++;
+      }
+      for(const p of SPAWN_BLUE){
+        this.tanks.push(tank('bot'+i,available[i],BLUE,...p));i++;
+      }
     }
     this.flag={x:24*MAP_SCALE,z:4*MAP_SCALE,holder:null,holdTime:0,respawn:0,spawnIndex:0};
     this.spawnFlag();
