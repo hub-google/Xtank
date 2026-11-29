@@ -6,10 +6,10 @@ on:
   workflow_dispatch:
     inputs:
       seeds:
-        description: '每張地圖成對種子數（50 對 = 100 場）'
+        description: '每張地圖成對種子數（100 對 = 200 場，含紅藍出生側互換）'
         type: number
         required: false
-        default: 50
+        default: 100
 permissions:
   contents: read
 jobs:
@@ -30,7 +30,7 @@ jobs:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
         run: npm install --no-audit --no-fund
       - name: 不作弊時間的四對四 AI 與出生地互換
-        run: node scripts/map-balance.mjs --map=${{ matrix.map }} --seeds=${{ inputs.seeds || 50 }}
+        run: node scripts/map-balance.mjs --map=${{ matrix.map }} --seeds=${{ inputs.seeds || 100 }}
       - name: 留下每場種子、勝負、旗分及時間證據
         if: always()
         uses: actions/upload-artifact@v4
