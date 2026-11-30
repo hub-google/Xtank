@@ -77,6 +77,7 @@ export function createTankVisual(kind){
   return b;
  }
  function pod(x,z,material=dark){cyl(body,material,.17,.20,.25,x,.23,z,8);cyl(body,metal,.12,.16,.09,x,.34,z,8)}
+ const orange=paint(0xe88b26,.4,.43),gold=paint(0xc7a15e,.4,.42);
  // Sloped solid armor: top and bottom rectangular sections with independent dimensions.
  // Rounded chamfered tapered armor: eight-point corner-cut rings with a bevel
  // along BOTH top and bottom edges, so silhouette still matches the original.
