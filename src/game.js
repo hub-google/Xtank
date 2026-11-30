@@ -15,7 +15,7 @@ import {equipmentIcon} from './equipment-icon.js';
 import {createTankVisual,animateTankVisual} from './tank-visuals.js';
 import {placeFirstPersonModel} from './cockpit-framing.js';
 import {OnlineConnection} from './online.js';
-import {Game, TANKS, WEAPONS, OBSTACLES, MAPS, WIDTH, DEPTH, MAP_SCALE, MAP_SCALE_Z} from './simulation.js';
+import {Game, TANKS, WEAPONS, ITEMS, DEFAULT_ITEM_SLOTS, OBSTACLES, MAPS, WIDTH, DEPTH, MAP_SCALE, MAP_SCALE_Z} from './simulation.js';
 
 const el = id => document.getElementById(id);
 el('gameVersion').textContent='ALPHA '+appVersion+' / 單機・LAN・官方 WSS（需部署）';
@@ -304,7 +304,7 @@ window.addEventListener('keydown',event=>{
 renderBindings();
 let mouseFireHeld=false,fireHeld=false, fireQueued=false, itemQueue=0, abilityQueue=false, mouseX=innerWidth*.5,mouseY=innerHeight*.53, selectedWeapon=0,selectedItem=1;
 const fireKey=code=>code===bindings.fire||(bindings.fire==='ControlLeft'&&code==='ControlRight'&&!Object.entries(bindings).some(([a,k])=>a!=='fire'&&k===code));
-const useSelectedItem=()=>{if(match&&!paused&&!resultShown&&selectedItem<=6)itemQueue=selectedItem;};
+const useSelectedItem=()=>{if(match&&!paused&&!resultShown&&selectedItem<=7)itemQueue=selectedItem;};
 const raycaster=new THREE.Raycaster(), ground=new THREE.Plane(new THREE.Vector3(0,1,0),-.2), cursor=new THREE.Vector3();
 const cameraTarget=new THREE.Vector3(WIDTH/2,0,DEPTH/2);
 const cameraRaycaster=new THREE.Raycaster();
@@ -407,7 +407,7 @@ function start(){
   online?.close();online=null;networkSlot=null;
   try {
     clearModels();
-    match=new Game({mode:el('modeSelect').value,selectedTank:el('tankSelect').value,mapId:el('mapSelect').value,seed:Date.now()>>>0,size:Number(el('roomCapacity').value),minutes:Number(el('roomMinutes').value),flagTarget:Number(el('roomFlagTarget').value)});
+    match=new Game({mode:el('modeSelect').value,selectedTank:el('tankSelect').value,mapId:el('mapSelect').value,seed:Date.now()>>>0,size:Number(el('roomCapacity').value),minutes:Number(el('roomMinutes').value),flagTarget:Number(el('roomFlagTarget').value),killTarget:Number(el('roomKillTarget').value),teamCount:Number(el('roomTeamCount').value)});
     buildLevel(match.mapId,match.obstacles);
     const practice=readPracticeGear(window.localStorage);
      officialWeaponAllowlist=vehicle?new Set(vehicle.weapons.filter(k=>allWeaponKeys.includes(k))):null;
@@ -415,7 +415,7 @@ function start(){
       if(vehicle&&!officialWeaponAllowlist.size)throw Error('此坦克未配裝武器');
      match.tanks[0].weapon=vehicle?[...officialWeaponAllowlist][0]:practice.weapon;
      if(vehicle){const t=match.tanks[0];t.upgrades=el('ruleClass').value==='growth'?vehicle.upgrades:{};t.maxShield=Math.round(t.maxShield*(1+.02*(t.upgrades.energy||0)));t.shield=t.maxShield;}
-     match.tanks[0].itemsRemaining=Object.fromEntries(Object.entries(practice.items).map(([id,on])=>[id,(vehicle?vehicle.items.includes(id):on)?999:0]));
+     match.tanks[0].itemSlots=vehicle?vehicle.items.slice(0,7):practice.slots;match.tanks[0].itemsRemaining=Object.fromEntries(Object.entries(practice.items).map(([id,on])=>[id,(vehicle?vehicle.items.includes(id):on)?999:0]));
      for(const t of match.tanks)models.set(t.id,tankModel(t));
     cameraMode=4;needsSpawnAim=false;
     fpsYaw=headingToward(match.tanks[0].x,match.tanks[0].z,WIDTH/2,DEPTH*.36);
@@ -631,15 +631,17 @@ function updateHUD(){
   el('shieldText').textContent=Math.ceil(p.shield)+'/'+p.maxShield;
   el('hpBar').style.width=(100*p.hp/p.maxHp)+'%';
   el('shieldBar').style.width=(100*p.shield/p.maxShield)+'%';
-  const mode=match.mode==='FFA'?'個人死鬥':match.mode==='TDM'?'團隊戰':'持旗戰';
+  const mode=match.mode==='FFA'?'個人死鬥':match.mode==='TDM'?'人頭數':'奪旗';
   el('matchInfo').textContent=mode+' · '+MAPS[match.mapId].name+' · '+match.tanks.length+' 台坦克';
   const ffa=[...match.tanks].sort((a,b)=>b.score-a.score);
   const score=match.mode==='FFA'?'你的擊殺 '+p.kills+'　|　榜首 '+ffa[0].score:
-    '紅 '+match.scores[0]+' : '+match.scores[1]+' 藍　|　目標 '+match.target;
+    match.scores.map((score,i)=>(match.mode==='FLAG_HOLD'?(i===0?'紅':'藍'):'第'+(i+1)+'隊')+' '+score).join(' ／ ')+'　|　勝利目標 '+match.target;
   el('scoreText').textContent=score+'　　'+(match.time===null?'不限時':timeFmt(match.time));
   if(!p.alive)el('statusText').textContent='重生倒數 '+Math.ceil(p.respawn)+' 秒';
   else if(performance.now()<lastHitUntil)el('statusText').textContent=lastHitText;
-  else if(match.mode==='FLAG_HOLD'&&match.flag.holder===p.id)el('statusText').textContent='持旗中 '+match.flag.holdTime.toFixed(1)+'/180 秒';
+  else if(match.mode==='FLAG_HOLD'&&match.flag.holder===p.id)el('statusText').textContent='奪旗成功，帶回'+(p.team===0?'紅':'藍')+'隊基地得分';
+  else if(p.stunTime>0)el('statusText').textContent='定身中 '+p.stunTime.toFixed(1)+' 秒';
+  else if(p.slowTime>0)el('statusText').textContent='減速中 '+p.slowTime.toFixed(1)+' 秒';
   else if(p.abilityTime>0)el('statusText').textContent='技能 '+({invisible:'隱形',radar:'雷達',defense:'防禦',nitro:'火力強化',accel:'加速'}[TANKS[p.kind].ability]||TANKS[p.kind].ability)+' '+p.abilityTime.toFixed(1)+'s';
   else el('statusText').textContent='技能：'+(p.abilityCooldown>0?Math.ceil(p.abilityCooldown)+' 秒':'就緒');
    const weapons=weaponKeys.map((k,i)=>{
@@ -648,21 +650,20 @@ function updateHUD(){
     return '<div class="slot '+(k===p.weapon?'selected':'')+(locked?' locked':'')+'">'+displayCode(bindings['weapon'+(i+1)])+'. '+equipmentIcon(k)+'<span class="weapon-name">'+w.name+'</span>'+'<small>'+(locked?'未配裝':'彈量 '+ammo)+'</small></div>';
   }).join('');
   const weaponList=el('weaponList');if(weaponList.dataset.lastMarkup!==weapons){weaponList.innerHTML=weapons;weaponList.dataset.lastMarkup=weapons;}
-  const items=[
-   ['✚','修理','repairCooldown',p.repair],
-   ['»','加速','boostCooldown',null],
-   ['◈','護盾','shieldCooldown',p.shieldCells],
-   ['⌖','雷達','radarCooldown',null],
-   ['≋','煙霧','smokeCooldown',null],
-   ['✦','團隊修復','teamRepairCooldown',null]
-  ];
-  const itemList=el('itemList');
-  if(itemList){const markup=items.map(([glyph,name,cooldown,count],i)=>{
-   const remaining=p.itemsRemaining?.[['repair','speed_boost','shield_cell','radar_ping','smoke','team_repair'][i]]??count;
-   const seconds=Math.ceil(p[cooldown]||0);
-   const state=remaining===0?'耗盡':seconds>0?seconds+'秒':'就緒';
-   return '<div class="item-slot '+(remaining===0?'empty':seconds>0?'cooldown':'')+(selectedItem===i+1?' selected':'')+'" data-item-slot="'+(i+1)+'">'+equipmentIcon(['repair','speed_boost','shield_cell','radar_ping','smoke','team_repair'][i])+' '+displayCode(bindings['item'+(i+1)])+' '+name+'<small>'+state+(remaining===null?'':' · '+remaining)+'</small></div>';
-  }).join('')+'<div class="item-slot empty '+(selectedItem===7?'selected':'')+'" data-item-slot="7">'+displayCode(bindings.item7)+' 空槽<small>未開放</small></div>';if(itemList.dataset.lastMarkup!==markup){itemList.innerHTML=markup;itemList.dataset.lastMarkup=markup;}}
+  const itemList=el('itemList'),slots=(p.itemSlots||DEFAULT_ITEM_SLOTS).slice(0,7);
+  if(itemList){
+    const markup=Array.from({length:7},(_,i)=>{
+      const id=slots[i],item=ITEMS[id],stock=p.itemsRemaining?.[id];
+      const remaining=stock===undefined?(id==='repair'?p.repair:id==='shield_cell'?p.shieldCells:null):stock;
+      const seconds=Math.ceil(p.itemCooldowns?.[id]||0);
+      const state=!item?'未裝備':remaining===0?'耗盡':seconds>0?seconds+'秒':'就緒';
+      return '<div class="item-slot '+(!item||remaining===0?'empty':seconds>0?'cooldown':'')+
+       (selectedItem===i+1?' selected':'')+'" data-item-slot="'+(i+1)+'">'+(item?equipmentIcon(id):'◇')+
+       ' '+displayCode(bindings['item'+(i+1)])+' '+(item?.name||'空槽')+'<small>'+state+
+       (remaining===null||remaining===undefined?'':' · '+remaining)+'</small></div>';
+    }).join('');
+    if(itemList.dataset.lastMarkup!==markup){itemList.innerHTML=markup;itemList.dataset.lastMarkup=markup;}
+  }
   drawMap();
 }
 function drawMap(){
@@ -901,7 +902,7 @@ function onlineMessage(msg){
     if(!rooms.length){const empty=document.createElement('p');empty.textContent='沒有開放中的公開房間';list.append(empty);}
     for(const room of rooms){
       const button=document.createElement('button');button.type='button';button.className='secondary';
-      button.textContent=(room.name||'公開房間')+' · '+(room.ruleClass==='standard'?'標準競技':'經典成長')+' · '+(room.region||'區域未設定')+' · '+room.roomId+' · '+room.mode+' · '+(MAPS[room.mapId]?.name||room.mapId)+' · '+room.players+'/'+room.capacity+' 人 · '+(room.mode==='FLAG_HOLD'?room.flagTarget+' 分勝利':room.minutes+' 分鐘');
+      button.textContent=(room.name||'公開房間')+' · '+(room.ruleClass==='standard'?'標準競技':'經典成長')+' · '+(room.region||'區域未設定')+' · '+room.roomId+' · '+room.mode+' · '+(MAPS[room.mapId]?.name||room.mapId)+' · '+room.players+'/'+room.capacity+' 人 · '+(room.mode==='FLAG_HOLD'?room.flagTarget+' 旗勝利':room.killTarget+' 擊殺勝利');
       button.addEventListener('click',()=>{
         el('roomCode').value=room.roomId;
         el('roomPassword').value='';
@@ -930,7 +931,7 @@ function onlineMessage(msg){
  }
  if(msg.type==='LOBBY'){
   el('networkLobby').hidden=false;
-  el('roomDetails').textContent=(msg.name||'房間')+' ('+msg.roomId+') · '+(msg.ruleClass==='standard'?'標準競技房':'經典成長房')+' · '+(msg.region||'區域未設定')+' · '+msg.mode+' · '+(MAPS[msg.mapId]?.name||'地圖')+' · '+msg.phase+' · '+msg.people.length+'/'+(msg.capacity??8)+' 人 · '+(msg.mode==='FLAG_HOLD'?(msg.flagTarget??5)+' 分勝利':(msg.minutes??10)+' 分鐘');
+  el('roomDetails').textContent=(msg.name||'房間')+' ('+msg.roomId+') · '+(msg.ruleClass==='standard'?'標準競技房':'經典成長房')+' · '+(msg.region||'區域未設定')+' · '+msg.mode+' · '+(MAPS[msg.mapId]?.name||'地圖')+' · '+msg.phase+' · '+msg.people.length+'/'+(msg.capacity??8)+' 人 · '+(msg.mode==='FLAG_HOLD'?(msg.flagTarget??5)+' 旗勝利':(msg.killTarget??30)+' 擊殺勝利');
   const settings=el('xtankRoomSettings');
   settings.hidden=!msg.people.some(person=>person.id===online?.playerId&&person.host)||msg.phase!=='lobby';
   if(!settings.hidden){
@@ -938,11 +939,12 @@ function onlineMessage(msg){
     settings.elements.name.value=msg.name||'';
     settings.elements.mode.value=msg.mode;
     settings.elements.ruleClass.value=msg.ruleClass||'growth';
-    settings.elements.mapId.value=msg.mapId;settings.elements.capacity.value=msg.capacity??8;settings.elements.minutes.value=msg.minutes??10;settings.elements.flagTarget.value=msg.flagTarget??5;
+    settings.elements.mapId.value=msg.mapId;settings.elements.capacity.value=msg.capacity??8;settings.elements.minutes.value=msg.minutes??10;settings.elements.flagTarget.value=msg.flagTarget??5;settings.elements.killTarget.value=msg.killTarget??30;settings.elements.teamCount.value=msg.teamCount??2;
    }
   }
-  el('roomPeople').textContent=msg.people.map(p=>(p.host?'房主 ':'')+p.name+(msg.mode==='FFA'?'':p.team===0?' [紅隊]':' [藍隊]')+(p.ready?' ✓已準備':' · 未準備')+(p.connected?' ●':' ○')).join('、');
+  el('roomPeople').textContent=msg.people.map(p=>(p.host?'房主 ':'')+p.name+(msg.mode==='FFA'?'':msg.mode==='FLAG_HOLD'?(p.team===0?' [紅隊]':' [藍隊]'):' [第'+(p.team+1)+'隊]')+(p.ready?' ✓已準備':' · 未準備')+(p.connected?' ●':' ○')).join('、');
   const me=msg.people.find(player=>player.id===online?.playerId);
+   const teamPicker=el('teamChoose');if(teamPicker){const count=msg.mode==='FLAG_HOLD'?2:Math.max(2,Number(msg.teamCount)||2);const current=me?.team??0;teamPicker.replaceChildren(...Array.from({length:count},(_,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=msg.mode==='FLAG_HOLD'?(i===0?'紅隊':'藍隊'):'第'+(i+1)+'隊';return o}));teamPicker.hidden=msg.mode==='FFA'||msg.phase!=='lobby';teamPicker.value=String(current);}
   const moderator=el('roomModeration');
   moderator.hidden=!me?.host||spectating||msg.phase!=='lobby';
   const battleModeration=el('battleChatModeration');
@@ -987,7 +989,7 @@ function onlineMessage(msg){
    officialWeaponAllowlist=msg.official&&Array.isArray(msg.allowedWeapons)?new Set(msg.allowedWeapons):null;
     weaponKeys=battleWeaponKeys(officialWeaponAllowlist,readPracticeGear(window.localStorage).weapon);
   clearModels();
-  match=new Game({mode:msg.mode||el('modeSelect').value,selectedTank:el('tankSelect').value,mapId:msg.mapId||'desk'});
+  match=new Game({mode:msg.mode||el('modeSelect').value,selectedTank:el('tankSelect').value,mapId:msg.mapId||'desk',teamCount:msg.teamCount??2,killTarget:msg.killTarget??30});
   cameraMode=4;needsSpawnAim=true;fpsYaw=0;
    refreshFirstPersonModel(el('tankSelect').value);showCameraMode();
   buildLevel(match.mapId,match.obstacles);
@@ -1049,7 +1051,7 @@ async function establishNetwork(action){
   online.open(address,{
     type:action,name:el('playerName').value.trim()||'Player',roomName:el('roomName').value.trim(),ruleClass:el('ruleClass').value,accessToken,
     tank:vehicle?.tank_id||el('tankSelect').value,vehicleId:vehicle?.vehicle_id||null,mode:el('modeSelect').value,mapId:el('mapSelect').value,
-    capacity:Number(el('roomCapacity').value),minutes:Number(el('roomMinutes').value),flagTarget:Number(el('roomFlagTarget').value),roomId:el('roomCode').value.trim().toUpperCase(),password:el('roomPassword').value
+    capacity:Number(el('roomCapacity').value),minutes:Number(el('roomMinutes').value),flagTarget:Number(el('roomFlagTarget').value),killTarget:Number(el('roomKillTarget').value),teamCount:Number(el('roomTeamCount').value),itemSlots:readPracticeGear(window.localStorage).slots,roomId:el('roomCode').value.trim().toUpperCase(),password:el('roomPassword').value
   });
  }catch(e){onlineStatus('設定錯誤：'+e.message);online=null;}
 }
@@ -1057,7 +1059,7 @@ el('xtankRoomSettings').addEventListener('submit',event=>{
  event.preventDefault();
  const form=event.currentTarget;
  online?.send({type:'ROOM_SETTINGS',name:form.elements.name.value.trim(),
-  mode:form.elements.mode.value,mapId:form.elements.mapId.value,ruleClass:form.elements.ruleClass.value,capacity:Number(form.elements.capacity.value),minutes:Number(form.elements.minutes.value),flagTarget:Number(form.elements.flagTarget.value)});
+  mode:form.elements.mode.value,mapId:form.elements.mapId.value,ruleClass:form.elements.ruleClass.value,capacity:Number(form.elements.capacity.value),minutes:Number(form.elements.minutes.value),flagTarget:Number(form.elements.flagTarget.value),killTarget:Number(form.elements.killTarget.value),teamCount:Number(form.elements.teamCount.value)});
 });
 el('makeRoomButton').addEventListener('click',()=>establishNetwork('CREATE'));
 el('spectateRoomButton').addEventListener('click',()=>{
@@ -1248,7 +1250,7 @@ function connectGlobalChat(){stopGlobalChat();if(!window.xtankAccount?.getActive
 el('globalChatConnect').addEventListener('click',connectGlobalChat);
 el('globalChatForm').addEventListener('submit',async e=>{e.preventDefault();const input=el('globalChatInput'),text=input.value.trim();if(text&&await syncGlobalChat(text)&&input.value.trim()===text)input.value='';});
 const onlineBox=el('onlineOptions');const startButton=el('startButton');startButton.parentNode.insertBefore(onlineBox,startButton);
-function showRoomModeFields(){const flag=el('modeSelect').value==='FLAG_HOLD';el('roomMinutes').closest('label').hidden=flag;el('roomFlagTarget').closest('label').hidden=!flag;}
+function showRoomModeFields(){const flag=el('modeSelect').value==='FLAG_HOLD';el('roomMinutes').closest('label').hidden=flag;el('roomFlagTarget').closest('label').hidden=!flag;el('roomKillTarget').closest('label').hidden=flag;el('roomTeamCount').closest('label').hidden=flag;}
 el('modeSelect').addEventListener('change',showRoomModeFields);showRoomModeFields();
 
 document.addEventListener('xtank-vehicle-entered',()=>{online?.close();online=null;networkSlot=null;el('networkLobby').hidden=true;connectGlobalChat();});
