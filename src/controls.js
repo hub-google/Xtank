@@ -6,12 +6,14 @@ export function assignBinding(previous,action,code){
  if(!Object.hasOwn(DEFAULT_BINDINGS,action))throw Error('UNKNOWN_BINDING');
  if(!isAllowedCode(code)&&!(action==='menu'&&code==='Escape'))throw Error('UNSUPPORTED_KEY');
  const next={...previous},existing=Object.keys(DEFAULT_BINDINGS).find(name=>name!==action&&next[name]===code);
- if(existing){if(next[action]==='Escape')throw Error('RESERVED_ESCAPE');next[existing]=next[action];}
+ if(existing){if(next[action]==='Escape'){const spare=Array.from({length:26},(_,i)=>'Key'+String.fromCharCode(65+i)).find(k=>!Object.values(next).includes(k));if(!spare)throw Error('RESERVED_ESCAPE');next[existing]=spare;}else next[existing]=next[action];}
  next[action]=code;return next;
 }
 export function normalizeBindings(raw){
  let bindings={...DEFAULT_BINDINGS};
  if(!raw||typeof raw!=='object'||Array.isArray(raw))return bindings;
+ const keys=Object.keys(DEFAULT_BINDINGS);
+ if(keys.every(a=>isAllowedCode(raw[a])||(a==='menu'&&raw[a]==='Escape'))&&new Set(keys.map(a=>raw[a])).size===keys.length)return Object.fromEntries(keys.map(a=>[a,raw[a]]));
  const legacy=!Object.hasOwn(raw,'useItem');
  for(const action of Object.keys(DEFAULT_BINDINGS)){const code=legacy&&action==='fire'&&raw.fire==='Space'?'ControlLeft':raw[action];if(isAllowedCode(code)||(action==='menu'&&code==='Escape'))try{bindings=assignBinding(bindings,action,code)}catch{}}
 

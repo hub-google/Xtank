@@ -99,3 +99,6 @@
 @media(max-width:620px){.vehicle-thumb{height:72px}}
 
 #itemList .item-slot.selected{border-color:#56d4e6!important;box-shadow:inset 0 -3px #56d4e6;opacity:1}#itemList .equipment-icon{display:inline-block;width:18px;height:18px;vertical-align:middle}.keybind-help{font-size:13px;color:#bfc3c5;line-height:1.6}.lobby-settings .control-binding{padding:6px 10px;border:1px solid #505458;border-radius:3px;background:#202224}.lobby-settings .control-binding button{min-width:100px;min-height:34px}.lobby-settings .controls-grid{gap:8px}.lobby-settings #resetControlBindings{margin-top:12px}.lobby-settings .control-settings{border-color:#6d7072}
+
+/* Selected mobile item is visible via the touch controls as well. */
+#itemList .item-slot{white-space:nowrap}#itemList .item-slot.selected{outline:1px solid #56d4e6;outline-offset:1px}

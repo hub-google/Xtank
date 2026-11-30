@@ -142,11 +142,15 @@ export function createTankVisual(kind){
    box(body,metal,.055,.055,.30,Math.sin(a)*.63,.19,Math.cos(a)*.63).rotation.y=a;
   }
   turret.position.set(0,.79,0);
-  cyl(turret,white,.15,.32,.36,0,.17,0,12);
-  cyl(turret,armor,.17,.20,.055,0,.37,0,10);
+  // Keep the reference cone silhouette: the existing sensor housing rotates,
+  // rather than adding an unverified external radar dish.
+  radar=new THREE.Group();radar.name='A-radar-scanner-P';turret.add(radar);
+  cyl(radar,white,.15,.32,.36,0,.17,0,12);
+  cyl(radar,armor,.17,.20,.055,0,.37,0,10);
+  cyl(radar,metal,.065,.065,.02,0,.35,0,12);
   box(turret,black,.25,.19,.17,0,.13,-.25);
   barrel(0,.13,-.31,.22,black,.066);
-  // Radar ability is functional, not an invented external antenna.
+  // Radar ability is functional; scanner motion is a reconstruction, not a verified original animation.
  }else if(kind==='H'){
   // Red forward runners, raised transverse silver center and red cylindrical turret.
   wedge(body,black,0,.12,.15,.92,1.12,.78,.95,.23);

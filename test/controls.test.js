@@ -24,3 +24,5 @@ test('custom bindings persist, malformed storage falls back to defaults',()=>{
  assert.deepEqual(loadBindings(storage),DEFAULT_BINDINGS);
  assert.deepEqual(normalizeBindings({fire:'Escape'}),DEFAULT_BINDINGS);
 });
+
+test('full custom mapping round trips including remapped menu and old reserved Escape',()=>{const next=assignBinding(DEFAULT_BINDINGS,'menu','KeyQ');assert.equal(next.menu,'KeyQ');assert.deepEqual(normalizeBindings(next),next);assert.equal(assignBinding(next,'menu','Escape').menu,'Escape');});

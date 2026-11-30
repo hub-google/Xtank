@@ -65,7 +65,7 @@ const {chromium}=require('playwright');
   const after=await page.evaluate(()=>window.xtankDiagnostics().match.tanks.find(t=>t.id==='player'));
   console.log('Player moved:',JSON.stringify({before:{x:before.x,z:before.z},after:{x:after.x,z:after.z}}));
   await page.keyboard.press('F2');await page.waitForFunction(()=>window.xtankDiagnostics().controls.selectedItem===2);if(await page.evaluate(()=>window.xtankDiagnostics().events.some(e=>e.type==='boost'&&e.id==='player')))throw Error('Selecting an item consumed it');await page.keyboard.press('Space');await page.waitForFunction(()=>window.xtankDiagnostics().events.some(e=>e.type==='boost'&&e.id==='player'),null,{timeout:15000});
-  await page.keyboard.press('F7');await page.waitForFunction(()=>window.xtankDiagnostics().controls.selectedItem===7);await page.keyboard.press('Space');
+  await page.keyboard.press('F7');await page.waitForFunction(()=>window.xtankDiagnostics().controls.selectedItem===7);await page.keyboard.press('Space');await page.keyboard.press('F4');await page.waitForFunction(()=>window.xtankDiagnostics().controls.selectedItem===4);await page.locator('#viewport canvas').click({button:'right',position:{x:500,y:350}});await page.waitForFunction(()=>window.xtankDiagnostics().events.some(e=>e.type==='radar'&&e.id==='player'),null,{timeout:15000});
   await page.keyboard.down('Control');
   try{
    await page.waitForFunction(()=>window.xtankDiagnostics?.().events.some(e=>e.type==='fire'&&e.owner==='player'),null,{timeout:45000});
