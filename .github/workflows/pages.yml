@@ -31,6 +31,8 @@ jobs:
       - name: 單元測試
         run: npm test
       - name: 建置網頁
+        env:
+          VITE_XTANK_PUBLIC_WSS_URL: ${{ vars.XTANK_PUBLIC_WSS_URL }}
         run: npm run build:web
       - name: 安裝測試用 Chromium
         run: |

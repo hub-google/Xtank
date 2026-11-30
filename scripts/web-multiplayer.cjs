@@ -27,7 +27,7 @@ async function main(){
    page.on('pageerror',e=>report.errors.push(name+': '+e.message));
    await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
    await page.waitForFunction(()=>typeof window.xtankDiagnostics==='function',null,{timeout:30000});
-   await page.locator('#onlineOptions summary').click();
+   if(!await page.locator('#onlineOptions').evaluate(e=>e.open))await page.locator('#onlineOptions summary').click();
    await page.locator('#serverAddress').fill(wsUrl);
    await page.locator('#playerName').fill(name);
    await page.locator('#tankSelect').selectOption(tank);

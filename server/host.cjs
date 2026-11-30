@@ -211,7 +211,7 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
   // Prepare all participant slots before publishing START or switching phase.
   // An invalid loadout/slot must not strand some players inside a phantom match.
   const seed=crypto.randomBytes(4).readUInt32LE();
-  const rulesetCode='prototype_0_2_2';
+  const rulesetCode='lobby_20261130';
   const game=new Game({mode:r.mode,mapId:r.mapId,selectedTank:'X',size:r.capacity,minutes:r.minutes,flagTarget:r.flagTarget,seed});
   if(testRoundSeconds!==null)game.time=testRoundSeconds;
   game.humanIds=new Set();

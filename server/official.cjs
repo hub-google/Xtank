@@ -178,6 +178,7 @@ function officialService({onSettlement}={}){
       });
       const winner=g.mode!=='FFA'&&g.scores[0]!==g.scores[1]?(g.scores[0]>g.scores[1]?0:1):null;
       const payload={round_id:room.roundId,reservation_version:'1',seed:room.seed,
+        ruleset_code:room.rulesetCode||'lobby_20261130',capacity:room.capacity??g.tanks.length,minutes:room.minutes??10,flag_target:room.flagTarget??5,
         room_rule_class:room.ruleClass||'growth',build_version:require('../package.json').version,
         mode_id:g.mode,map_id:g.mapId,
         elapsed_s:Math.max(1,Math.round(g.tick)),
