@@ -267,15 +267,8 @@ function panel(){
  <option value="">— 空槽 —</option>${catalog.weapons.filter(w=>['hurricane','death_knight','vulcan','plasma','emp'].includes(w.weapon_id)||dashboard.inventory.some(v=>v.weapon_id===w.weapon_id)).map(w=>`<option value="${escaped(w.weapon_id)}">${escaped(w.display_name)}</option>`).join('')}
  </select></label>`).join('')}</div>
 
- <p>道具欄與 F1–F6 快捷鍵按道具類型固定對應。只會在正式對戰使用已裝備且持有的道具；第 7 欄保留給新增道具。</p>
- <div class="xtank-slot-grid">${[
- ['repair','F1 維修'],['speed_boost','F2 加速'],['shield_cell','F3 補盾'],
- ['radar_ping','F4 雷達'],['smoke','F5 煙霧'],['team_repair','F6 團隊維修']
- ].map(([itemId,label],i)=>`<label>道具 ${i+1} · ${label}<select name="item_${i+1}">
- <option value="">— 不裝備 —</option>${dashboard.inventory.some(v=>v.item_id===itemId&&v.quantity>0)?
- `<option value="${itemId}">${escaped(catalog.items.find(x=>x.item_id===itemId)?.display_name||itemId)}</option>`:''}
- </select></label>`).join('')}
- <label>道具 7 · 保留<select disabled><option>尚未開放</option></select></label></div>
+ <p>道具最多選 7 格，F1–F7 切換道具，空白鍵或滑鼠右鍵使用。</p>
+ <div class="xtank-slot-grid">${Array.from({length:7},(_,i)=>`<label>道具 ${i+1}<select name="item_${i+1}"><option value="">— 空槽 —</option>${catalog.items.filter(x=>dashboard.inventory.some(v=>v.item_id===x.item_id&&v.quantity>0)).map(x=>`<option value="${escaped(x.item_id)}">${escaped(x.display_name)}</option>`).join('')}</select></label>`).join('')}</div>
  <button type="submit">儲存為使用中的配裝</button></form>`;
  if(tab==='shop'){
  const offers=catalog.offers||[];
@@ -342,10 +335,12 @@ function guestPanel(){
  }else if(tab==='inventory'){
   content.innerHTML=nav+'<section class="xtank-account-panel"><h2>武器／道具練習配裝</h2><p>本機儲存，直接套用下一場練習；不代表正式帳號庫存。</p><form id="xtankGuestGearForm"><label>主要出戰武器<select name="weapon">'+
   GUEST_WEAPONS.map(([id,name])=>'<option value="'+id+'" '+(gear.weapon===id?'selected':'')+'>'+name+'</option>').join('')+
-  '</select></label><h3>六種快捷道具</h3><div class="xtank-guest-items">'+
-  GUEST_ITEMS.map(([id,name],i)=>'<label><input type="checkbox" name="item_'+id+'" '+(gear.items[id]?'checked':'')+'> F'+(i+1)+' '+name+'</label>').join('')+
-  '</div><button type="submit">儲存練習配裝</button></form><p>正式七格配裝、背包數量與交易紀錄，登入後由伺服器讀取。</p></section>';
-  $('#xtankGuestGearForm').addEventListener('submit',event=>{event.preventDefault();const f=event.currentTarget;const items=Object.fromEntries(GUEST_ITEMS.map(([id])=>[id,f.elements['item_'+id].checked]));const saved=savePracticeGear(window.localStorage,{weapon:f.elements.weapon.value,items});msg('已儲存 '+GUEST_WEAPONS.find(([id])=>id===saved.weapon)[1]+'；下場對戰生效')});
+  '</select></label><h3>七格道具（從 11 種選擇）</h3><div class="xtank-guest-items">'+
+  Array.from({length:7},(_,i)=>'<label>F'+(i+1)+'<select name="slot_'+(i+1)+'"><option value="">— 空槽 —</option>'+
+   GUEST_ITEMS.map(([id,name])=>'<option value="'+id+'" '+(gear.slots[i]===id?'selected':'')+'>'+name+'</option>').join('')+
+   '</select></label>').join('')+
+  '</div><button type="submit">儲存練習配裝</button></form><p>正式裝備上限也是 7 格；這裡只影響本機練習。</p></section>';
+  $('#xtankGuestGearForm').addEventListener('submit',event=>{event.preventDefault();const f=event.currentTarget;const slots=Array.from({length:7},(_,i)=>f.elements['slot_'+(i+1)].value).filter(Boolean);if(new Set(slots).size!==slots.length){msg('每種道具只能裝備一格');return;}const saved=savePracticeGear(window.localStorage,{weapon:f.elements.weapon.value,slots});msg('已儲存 '+GUEST_WEAPONS.find(([id])=>id===saved.weapon)[1]+'；下場對戰生效')});
  }else{
   content.innerHTML=nav+'<section id="xtankGuestShop" class="xtank-account-panel"><h2>軍火商城</h2><p>可先查看單機可試用的武器與道具。正式價格、購買金幣扣款與背包入庫需要登入，由伺服器完成，不提供假購買。</p><div class="xtank-card-grid">'+
   [...GUEST_WEAPONS.map(([id,name])=>[id,name,'武器']),...GUEST_ITEMS.map(([id,name])=>[id,name,'道具'])].map(([id,name,category])=>'<article><h3>'+name+'</h3><p>'+category+' · '+id+'</p><p>正式售價：登入後查看</p></article>').join('')+
@@ -453,7 +448,7 @@ function draw(){
    loadoutForm.elements.name.value=selected.name;
    loadoutForm.dataset.editLoadout=selected.loadout_id;
    for(let i=1;i<=7;i++)loadoutForm.elements['weapon_'+i].value='';
-   for(let i=1;i<=6;i++)loadoutForm.elements['item_'+i].value='';
+   for(let i=1;i<=7;i++)loadoutForm.elements['item_'+i].value='';
    for(const slot of dashboard.slots.filter(x=>x.loadout_id===selected.loadout_id)){
     const field=loadoutForm.elements[slot.slot_type+'_'+slot.slot_number];
     if(field){
@@ -467,7 +462,7 @@ function draw(){
  $('#xtankLoadoutForm')?.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
  run(async()=>{
   const slots=[...Array.from({length:7},(_,i)=>({slot_type:'weapon',slot_number:i+1,ref:f.elements['weapon_'+(i+1)].value})),
-   ...Array.from({length:6},(_,i)=>({slot_type:'item',slot_number:i+1,ref:f.elements['item_'+(i+1)].value}))].filter(v=>v.ref);
+   ...Array.from({length:7},(_,i)=>({slot_type:'item',slot_number:i+1,ref:f.elements['item_'+(i+1)].value}))].filter(v=>v.ref);
   const saved=await rpcNamed('xtank_save_loadout',{p_tank_id:f.elements.tank_id.value,p_name:f.elements.name.value.trim(),p_slots:slots,p_loadout_id:f.dataset.editLoadout||null});
   await reload();msg('配裝已儲存：'+saved);
  });
@@ -613,7 +608,7 @@ const attrs=[['speed','速度'],['attack','攻擊'],['defense','防禦'],['energ
 const typeNames={X:'均衡型',D:'重裝型',M:'撞擊型',R:'極速型',H:'高速型',A:'雷達型',O:'重盾型',S:'隱形型'};
 function rosterView(){
  const owned=(kind,id)=>dashboard.inventory.some(v=>v[kind]===id&&Number(v.quantity)>0);
- const eq=(v)=>'<details><summary>裝備設定</summary><form data-equip="'+v.vehicle_id+'"><strong>武器（至少一種）</strong><div class="vehicle-equip">'+catalog.weapons.filter(x=>['hurricane','death_knight','vulcan','plasma','emp'].includes(x.weapon_id)||owned('weapon_id',x.weapon_id)).map(x=>'<label><input type="checkbox" name="weapon" value="'+escaped(x.weapon_id)+'" '+(v.weapons.includes(x.weapon_id)?'checked':'')+'>'+escaped(x.display_name)+'</label>').join('')+'</div><strong>道具</strong><div class="vehicle-equip">'+catalog.items.filter(x=>owned('item_id',x.item_id)&&['repair','speed_boost','shield_cell','radar_ping','smoke','team_repair'].includes(x.item_id)).map(x=>'<label><input type="checkbox" name="item" value="'+escaped(x.item_id)+'" '+(v.items.includes(x.item_id)?'checked':'')+'>'+escaped(x.display_name)+'</label>').join('')+'</div><button type="submit">儲存裝備</button></form></details>';
+ const eq=(v)=>'<details><summary>裝備設定</summary><form data-equip="'+v.vehicle_id+'"><strong>武器（至少一種）</strong><div class="vehicle-equip">'+catalog.weapons.filter(x=>['hurricane','death_knight','vulcan','plasma','emp'].includes(x.weapon_id)||owned('weapon_id',x.weapon_id)).map(x=>'<label><input type="checkbox" name="weapon" value="'+escaped(x.weapon_id)+'" '+(v.weapons.includes(x.weapon_id)?'checked':'')+'>'+escaped(x.display_name)+'</label>').join('')+'</div><strong>道具</strong><div class="vehicle-equip">'+catalog.items.filter(x=>owned('item_id',x.item_id)&&GUEST_ITEMS.some(([id])=>id===x.item_id)).map(x=>'<label><input type="checkbox" name="item" value="'+escaped(x.item_id)+'" '+(v.items.includes(x.item_id)?'checked':'')+'>'+escaped(x.display_name)+'</label>').join('')+'</div><button type="submit">儲存裝備</button></form></details>';
  const focused=vehicles.find(v=>v.vehicle_id===focusVehicleId)||vehicles.find(v=>v.vehicle_id===activeVehicle?.vehicle_id)||vehicles[0]||null;
  if(focused)focusVehicleId=focused.vehicle_id;
  const t=TANKS[focused?.tank_id||'X'],u=focused?.upgrades||{};
