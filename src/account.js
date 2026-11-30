@@ -196,10 +196,10 @@ function panel(){
   <div class="xtank-card-grid">${dashboard.tanks.map(x=>{
  const t=catalog.tanks.find(t=>t.tank_id===x.tank_id),levels=dashboard.upgrades.filter(u=>u.tank_id===x.tank_id);
  return `<article><h3>${escaped(x.tank_id)}-TANK · Lv.${x.level}</h3>
- <p>HP ${t?.base_hp??'-'}／護盾 ${t?.base_shield??'-'}／速度 ${t?.speed??'-'}</p>
- <p>升級：${['speed','attack','defense','energy','collision'].map(key=>({speed:'速度',attack:'攻擊',defense:'防禦',energy:'護盾',collision:'撞擊'})[key]+' Lv.'+(levels.find(v=>v.attribute===key)?.level||0)).join('、')}</p>
+ <p>HP ${t?.base_hp??'-'}／護盾 ${t?.base_shield??'-'}／速度 ${TANKS[x.tank_id]?.speed??t?.speed??'-'} m/s</p>
+ <p>升級：${['speed','attack','defense','energy','collision'].map(key=>({speed:'速度',attack:'攻擊',defense:'防禦',energy:'護盾',collision:'碰撞傷害'})[key]+' Lv.'+(levels.find(v=>v.attribute===key)?.level||0)).join('、')}</p>
  ${button('選用此坦克','tank:'+x.tank_id)}
- <div class="xtank-upgrades">${['speed','attack','defense','energy','collision'].map(a=>button(({speed:'速度',attack:'攻擊',defense:'防禦',energy:'護盾',collision:'撞擊'})[a]+' +1','upgrade:'+x.tank_id+':'+a)).join('')}</div>
+ <div class="xtank-upgrades">${['speed','attack','defense','energy','collision'].map(a=>button(({speed:'速度',attack:'攻擊',defense:'防禦',energy:'護盾',collision:'碰撞傷害'})[a]+' +1','upgrade:'+x.tank_id+':'+a)).join('')}</div>
  </article>`}).join('')}</div>`;
  if(tab==='inventory')return `<h2>背包及配裝</h2><p>已持有物品：</p>
  <div class="xtank-inventory">${dashboard.inventory.length?dashboard.inventory.map(x=>`<span>${escaped(x.weapon_id||x.item_id||x.cosmetic_id)} × ${x.quantity}</span>`).join(''):'目前沒有購買的物品'}</div>

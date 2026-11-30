@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {TANKS} from './simulation.js';
+import {TANKS,TANK_SIZE} from './simulation.js';
 
 // Original procedural P-designs. These are not extracted original models.
 // H1: 2002 Sina preview distinguishes X/O hover, A radar, D heavy armour,
@@ -143,6 +143,8 @@ export function createTankVisual(kind){
   for(const side of [-1,1])barrel(side*.34,.25,-.26,.73,black,.125);
  }else{hull(body,armor,w,l,h,.65,shape);turret.position.y=.68;barrel(0,.15,-.23,gun);}
  Object.assign(root.userData,{body,turret,wheels,treads,barrels,radar,hover,kind});
+ const bounds=new THREE.Box3().setFromObject(root),size=bounds.getSize(new THREE.Vector3());
+ root.scale.set(TANK_SIZE/size.x,1,TANK_SIZE/size.z);
  return root;
 }
 export function animateTankVisual(root,t,dt,time){
