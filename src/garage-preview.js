@@ -43,6 +43,37 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTar
  const stageEdge=new THREE.Mesh(new THREE.TorusGeometry(1.66,.012,5,64),
    new THREE.MeshStandardMaterial({color:0x59636d,metalness:.6,roughness:.33}));
  stageEdge.rotation.x=Math.PI/2;stageEdge.position.y=-.029;scene.add(stageEdge);
+ // Actual 3D studio floor and hangar accents, behind the tank.
+ const showroom=new THREE.Group();scene.add(showroom);
+ const backdrop=new THREE.Mesh(new THREE.PlaneGeometry(10,5),
+   new THREE.MeshStandardMaterial({color:0x111722,roughness:.93,metalness:.2}));
+ backdrop.position.set(0,1.9,-3.15);showroom.add(backdrop);
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(12,12),
+   new THREE.MeshStandardMaterial({color:0x191e27,roughness:.65,metalness:.24}));
+ ground.rotation.x=-Math.PI/2;ground.position.y=-.19;
+ ground.receiveShadow=true;showroom.add(ground);
+ const grid=new THREE.GridHelper(8,24,0x435060,0x242a36);
+ grid.position.y=-.185;grid.material.transparent=true;grid.material.opacity=.34;
+ showroom.add(grid);
+ const warmStrip=new THREE.MeshStandardMaterial({
+  color:0xc28b52,emissive:0xe6a65b,emissiveIntensity:.8,roughness:.32,metalness:.28
+ });
+ const coldStrip=new THREE.MeshStandardMaterial({
+  color:0x7cbada,emissive:0x579cc8,emissiveIntensity:.55,roughness:.35,metalness:.2
+ });
+ for(const x of [-2.35,2.35]){
+  const post=new THREE.Mesh(new THREE.BoxGeometry(.11,2.7,.10),
+   new THREE.MeshStandardMaterial({color:0x384350,metalness:.63,roughness:.36}));
+  post.position.set(x,1.15,-2.92);showroom.add(post);
+  const beam=new THREE.Mesh(new THREE.BoxGeometry(.028,2.2,.028),coldStrip);
+  beam.position.set(x,1.18,-2.85);showroom.add(beam);
+ }
+ for(const z of [-2.15,-1.65]){
+  const rail=new THREE.Mesh(new THREE.BoxGeometry(4.4,.023,.04),warmStrip);
+  rail.position.set(0,2.3+(z+2.15)*.18,z);showroom.add(rail);
+ }
+ const litRing=new THREE.Mesh(new THREE.TorusGeometry(1.60,.015,6,64),warmStrip);
+ litRing.rotation.x=Math.PI/2;litRing.position.y=-.023;scene.add(litRing);
  const model=new THREE.Group();scene.add(model);
  let displayedTank=null;
  const idleTankState={vx:0,vz:0,cooldown:0,x:0};
@@ -110,6 +141,9 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTar
   disposed=true;cancelAnimationFrame(frameId);clear();
   floor.geometry.dispose();floor.material.dispose();
   stageEdge.geometry.dispose();stageEdge.material.dispose();
+  showroom.traverse(child=>{child.geometry?.dispose?.();if(child.material)for(const m of Array.isArray(child.material)?child.material:[child.material])m.dispose?.();});
+  litRing.geometry.dispose();
+  warmStrip.dispose();coldStrip.dispose();
   renderer.domElement.removeEventListener('pointerdown',onDown);
   renderer.domElement.removeEventListener('pointermove',onMove);
   renderer.domElement.removeEventListener('pointerup',onUp);
