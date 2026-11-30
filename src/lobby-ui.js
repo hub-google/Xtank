@@ -1,4 +1,5 @@
 import './lobby-ui.css';
+import './classic-ui.css';
 const $=s=>document.querySelector(s);
 const qa=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&new URLSearchParams(location.search).get('qa_guest')==='1';
 if(!qa){
