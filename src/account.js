@@ -29,6 +29,8 @@ function clearPendingPurchase(playerId,offerId,key){
 }
 const $=(selector,root=document)=>root.querySelector(selector);
 let session=null, dashboard=null, catalog=null, tab='home',busy=false,rankMode='FFA',afterLoginTab=null;
+const qaGuest=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&new URLSearchParams(location.search).get('qa_guest')==='1';
+let vehicles=[],vehiclePoints=0,activeVehicle=null;
 let recovery=parseRecoveryCallback(window.location.hash);
 if(recovery)history.replaceState(null,'',location.pathname+location.search);
 try{session=JSON.parse(localStorage.getItem(storeKey)||'null')}catch{session=null}
@@ -55,6 +57,7 @@ const escaped=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>
 const msg=t=>{status.textContent=String(t||'')};
 const show=()=>{overlay.hidden=false;draw()};
 const hide=()=>{
+ if(!qaGuest&&!activeVehicle){show();return;}
  if(disposeGaragePreview){disposeGaragePreview();disposeGaragePreview=null;}
  overlay.hidden=true;msg('');
  if(recovery){recovery=null;}
@@ -67,7 +70,7 @@ for(const [id,destination] of [['hubGarageButton','garage'],['hubEquipmentButton
 $('#xtankAccountClose').addEventListener('click',hide);
 overlay.addEventListener('click',e=>{if(e.target===overlay)hide()});
 window.addEventListener('keydown',e=>{if(e.code==='Escape'&&!overlay.hidden){hide();e.stopPropagation()}} ,true);
-function saveSession(v){session=v; if(v)localStorage.setItem(storeKey,JSON.stringify(v));else localStorage.removeItem(storeKey);document.dispatchEvent(new CustomEvent('xtank-auth-changed'));}
+function saveSession(v){if(!v){activeVehicle=null;vehicles=[];vehiclePoints=0;}session=v; if(v)localStorage.setItem(storeKey,JSON.stringify(v));else localStorage.removeItem(storeKey);document.dispatchEvent(new CustomEvent('xtank-auth-changed'));}
 function validSession(){return session&&session.access_token&&session.expires_at>Date.now()/1000+50}
 async function rest(path,{method='POST',body,token}={}){
  const headers={'Content-Type':'application/json','apikey':KEY};
@@ -100,11 +103,12 @@ async function signIn(email,password,signup=false){
  saveSession({...data,expires_at:Math.floor(Date.now()/1000)+(data.expires_in||3600)});
  await rpc('initialize',{});
  await reload();
- if(afterLoginTab){tab=afterLoginTab;afterLoginTab=null;draw();}
+ if(!qaGuest){tab='garage';draw();}else if(afterLoginTab){tab=afterLoginTab;afterLoginTab=null;draw();}
  msg('登入成功，玩家資料已同步。');
 }
 async function reload(){
  dashboard=await rpc('dashboard');
+ if(!qaGuest&&!session?.user?.is_anonymous){const roster=await vehicleRpc('list');vehicles=roster.vehicles;vehiclePoints=roster.points;if(activeVehicle)activeVehicle=vehicles.find(v=>v.vehicle_id===activeVehicle.vehicle_id&&v.is_selected)||null;}
  // Import a guest's existing local bindings the first time this account has no cloud mapping.
  if(dashboard.settings&&Object.keys(dashboard.settings.keybindings||{}).length===0){
   try{
@@ -150,6 +154,7 @@ function authView(){
  <button type="button" id="xtankAnonymousAccount">建立可升級的匿名遊客帳號（需啟用匿名登入）</button>
  <p>遊客可以單機練習；帳號登入後才會永久保存坦克、金幣、背包資料。</p>
  <p>測試帳號透過 Supabase 私有 QA 資料表查詢，密碼不公開在 GitHub。</p></div>`;
+ if(!qaGuest){$('#xtankGuestContinue').hidden=true;$('#xtankAnonymousAccount').hidden=true;content.querySelectorAll('.xtank-auth p').forEach(p=>p.hidden=true);}
  $('#xtankGuestContinue').addEventListener('click',hide);
  $('#xtankAnonymousAccount').addEventListener('click',()=>run(async()=>{
   const data=await rest('/auth/v1/signup',{body:{}});
@@ -296,9 +301,10 @@ function guestPanel(){
 }
 function draw(){
  if(disposeGaragePreview){disposeGaragePreview();disposeGaragePreview=null;}
+ if(!qaGuest){gate();if(!activeVehicle)overlay.hidden=false;}
  if(overlay.hidden)return;
  if(recovery){recoveryView();return;}
- if(!session?.access_token){if(['garage','inventory','shop'].includes(tab))guestPanel();else authView();return}
+ if(!session?.access_token){if(qaGuest&&['garage','inventory','shop'].includes(tab))guestPanel();else authView();return}
  if(!dashboard||!catalog){
   content.innerHTML='<p>玩家資料尚未同步，請重新讀取；不會因暫時網路錯誤而刪除登入憑證。</p>'+
    '<button type="button" id="xtankReloadProfile">重新讀取帳號</button>'+
@@ -307,6 +313,7 @@ function draw(){
   $('#xtankSwitchAccount').onclick=()=>{saveSession(null);dashboard=null;catalog=null;draw()};
   return;
  }
+ if(!qaGuest&&(!activeVehicle||tab==='garage'||tab==='inventory')){rosterView();return;}
  content.innerHTML=bar()+`<section class="xtank-account-panel">${panel()}</section>`;
  if(tab==='garage'){
   try{
@@ -511,6 +518,7 @@ async function run(fn){
  try{await fn()}catch(e){msg('操作失敗：'+(e.message||e))}finally{busy=false}
 }
 // Only an explicit recovery email callback opens the account centre automatically.
+if(!qaGuest&&session?.user?.is_anonymous){session=null;localStorage.removeItem(storeKey);}
 if(recovery)show();
 else if(session?.access_token){
  getToken().then(()=>rpc('initialize',{})).then(reload).catch(error=>{
@@ -520,6 +528,30 @@ else if(session?.access_token){
   msg('帳號資料暫時無法同步：'+(error?.message||'網路或伺服器異常')+'。請重新讀取，或改用其他帳號登入。');
  });
 }
-window.xtankAccount={show,hide,refresh:reload,getAccessToken:getToken,savePreferences,saveCloudBindings,
+window.xtankAccount={show,hide,refresh:reload,getAccessToken:getToken,savePreferences,saveCloudBindings,getActiveVehicle:()=>activeVehicle,isQaGuest:()=>qaGuest,
  getMatchReceipt:matchId=>rpcNamed('xtank_player_match_receipt',{p_match_id:matchId}),
  getSignedInPlayerId:()=>dashboard?.profile?.player_id??null};
+
+async function vehicleRpc(action,payload={}){return rpcNamed('xtank_vehicle_api',{p_action:action,p_payload:payload});}
+function gate(){
+ if(qaGuest)return;
+ launch.classList.toggle('xtank-lobby-locked',!activeVehicle);
+ overlay.classList.toggle('xtank-login-gate',!activeVehicle);
+ $('#xtankAccountClose').hidden=!activeVehicle;
+ const sel=$('#tankSelect');if(sel)sel.disabled=true;
+ if(activeVehicle){sel.value=activeVehicle.tank_id;$('#playerName').value=activeVehicle.name;const label=$('#activeVehicleLabel');if(label)label.textContent=activeVehicle.name+' · '+activeVehicle.tank_id+'-TANK';}
+}
+const attrs=[['speed','速度'],['attack','攻擊'],['defense','防禦'],['energy','護盾'],['collision','撞擊']];
+function rosterView(){
+ const owned=(kind,id)=>dashboard.inventory.some(v=>v[kind]===id&&Number(v.quantity)>0);
+ const eq=(v)=>'<details><summary>裝備設定</summary><form data-equip="'+v.vehicle_id+'"><strong>武器（至少一種）</strong><div class="vehicle-equip">'+catalog.weapons.filter(x=>['hurricane','death_knight','vulcan','plasma'].includes(x.weapon_id)||owned('weapon_id',x.weapon_id)).map(x=>'<label><input type="checkbox" name="weapon" value="'+escaped(x.weapon_id)+'" '+(v.weapons.includes(x.weapon_id)?'checked':'')+'>'+escaped(x.display_name)+'</label>').join('')+'</div><strong>道具</strong><div class="vehicle-equip">'+catalog.items.filter(x=>owned('item_id',x.item_id)&&['repair','speed_boost','shield_cell','radar_ping','smoke','team_repair'].includes(x.item_id)).map(x=>'<label><input type="checkbox" name="item" value="'+escaped(x.item_id)+'" '+(v.items.includes(x.item_id)?'checked':'')+'>'+escaped(x.display_name)+'</label>').join('')+'</div><button type="submit">儲存裝備</button></form></details>';
+ content.innerHTML='<div class="vehicle-header"><h2>'+(!activeVehicle?'選擇要登入的坦克':'我的坦克')+'</h2><span>'+vehicles.length+' / 20 台 · 可用升級點 '+vehiclePoints+'</span><button id="vehicleLogout" type="button">登出帳號</button></div>'+
+ '<form id="vehicleCreate" class="vehicle-create"><label>坦克名稱<input name="name" maxlength="20" required placeholder="為你的坦克命名"></label><label>坦克型號<select name="tank_id">'+Object.keys(TANKS).map(k=>'<option value="'+k+'">'+k+'-TANK</option>').join('')+'</select></label><button type="submit" '+(vehicles.length>=20?'disabled':'')+'>建立坦克</button></form>'+
+ '<div class="vehicle-list">'+vehicles.map(v=>{const t=TANKS[v.tank_id],u=v.upgrades||{};return '<article class="vehicle-card"><h3>'+escaped(v.name)+' <small>'+escaped(v.tank_id)+'-TANK</small></h3><p>HP '+t.hp+'　護盾 '+Math.round(t.shield*(1+.02*(u.energy||0)))+'　速度 '+(t.speed*(1+.015*(u.speed||0))).toFixed(2)+'</p><div class="vehicle-upgrades">'+attrs.map(([k,n])=>'<button type="button" data-upgrade="'+v.vehicle_id+':'+k+'" '+(vehiclePoints<=0||(u[k]||0)>=10?'disabled':'')+'>'+n+' Lv.'+(u[k]||0)+' ＋</button>').join('')+'</div>'+eq(v)+'<button type="button" data-enter="'+v.vehicle_id+'" class="vehicle-enter">'+(activeVehicle?.vehicle_id===v.vehicle_id?'返回大廳':'使用此坦克登入')+'</button></article>'}).join('')+'</div>';
+ $('#vehicleCreate').onsubmit=e=>{e.preventDefault();const form=e.target;run(async()=>{await vehicleRpc('create',{name:form.elements.name.value.trim(),tank_id:form.elements.tank_id.value});await reload();msg('坦克已建立')})};
+ $('#vehicleLogout').onclick=()=>run(async()=>{const token=await getToken().catch(()=>null);if(token)await rest('/auth/v1/logout?scope=local',{method:'POST',token}).catch(()=>{});saveSession(null);dashboard=null;catalog=null;tab='home';draw();});
+ content.querySelectorAll('[data-enter]').forEach(btn=>btn.onclick=()=>run(async()=>{const id=btn.dataset.enter;await vehicleRpc('select',{vehicle_id:id});activeVehicle=vehicles.find(v=>v.vehicle_id===id);await reload();if(!activeVehicle)throw Error('坦克未選取');gate();hide();document.dispatchEvent(new CustomEvent('xtank-vehicle-entered'));}));
+ content.querySelectorAll('[data-upgrade]').forEach(btn=>btn.onclick=()=>run(async()=>{const [id,attribute]=btn.dataset.upgrade.split(':');await vehicleRpc('upgrade',{vehicle_id:id,attribute});await reload();msg('升級成功');}));
+ content.querySelectorAll('[data-equip]').forEach(form=>form.onsubmit=e=>{e.preventDefault();const data=new FormData(form);run(async()=>{await vehicleRpc('equip',{vehicle_id:form.dataset.equip,weapons:data.getAll('weapon'),items:data.getAll('item')});await reload();msg('裝備已儲存');})});
+}
+if(!qaGuest){gate();show();}

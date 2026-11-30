@@ -61,9 +61,9 @@
       <div class="panel">
         <p class="eyebrow">致敬 2000 年代的迷你坦克遊戲</p>
         <h1>X-TANK <span>REVIVAL</span></h1>
-        <p class="lead">玩家大廳 · 找房開戰、聊天、整備坦克。</p>
+        <p class="lead" id="activeVehicleLabel">玩家大廳</p>
         <div class="fields">
-          <label>坦克型號 <select id="tankSelect">
+          <label id="tankTypeField">坦克型號 <select id="tankSelect">
             <option value="X">X — 均衡型</option><option value="D">D — 重裝型</option>
             <option value="M">M — 撞擊型</option><option value="R">R — 極速型</option>
             <option value="H">H — 高速型</option><option value="A">A — 雷達型</option>
@@ -86,8 +86,8 @@
           <button id="hubShopButton" type="button">軍火商城</button>
         </nav>
 <section class="lobby-chat" aria-label="大廳聊天"><h2>大廳聊天室</h2><p id="globalChatStatus" role="status">尚未連線</p><div id="globalChatLog" role="log" aria-live="polite"></div><button id="globalChatConnect" class="secondary" type="button">連線大廳聊天</button><form id="globalChatForm"><input id="globalChatInput" maxlength="140" required autocomplete="off" placeholder="輸入大廳訊息"><button type="submit" disabled id="globalChatSend">發送</button></form></section>
-        <button id="startButton" class="primary" type="button">單機 AI 練習 · 第一人稱</button>
-        <p class="web-play-note">不需登入或安裝。預設第一人稱：點擊戰場鎖定滑鼠瞄準；WASD 移動、Space／左鍵射擊、P／Esc 暫停、C 切換鏡頭。</p>
+        <button id="startButton" class="primary" type="button">立即與 AI 對戰</button>
+        <p class="web-play-note">登入後選擇坦克。預設第一人稱：點擊戰場鎖定滑鼠瞄準；WASD 移動、Space／左鍵射擊、P／Esc 暫停、C 切換鏡頭。</p>
         <div class="web-audio-display"><label>音量 <input id="masterVolume" type="range" min="0" max="100" value="70"> <span id="volumeValue">70%</span></label><button id="fullscreenMenu" class="secondary" type="button">全螢幕</button></div>
         <section class="map-preview" aria-label="目前選取的戰場預覽">
           <strong id="mapPreviewTitle">巨型書桌</strong>
@@ -113,10 +113,10 @@
         <details class="online-box" aria-label="多人連線" id="onlineOptions" open>
           <summary>多人房間大廳 · 開房／加入</summary>
           <div class="online-content">
-          <h2>真人連線對戰 <small>LAN / 自備伺服器</small></h2>
+          <h2>建立或加入房間</h2>
           <div class="network-grid">
-            <label>你的名稱 <input id="playerName" maxlength="20" value="Player" autocomplete="off"></label>
-            <label>伺服器 WebSocket 網址 <input id="serverAddress" value="" placeholder="wss://你的遊戲伺服器" spellcheck="false"></label>
+            <label id="playerNameField">你的名稱 <input id="playerName" maxlength="20" value="Player" autocomplete="off"></label>
+            <label id="serverAddressField">伺服器 WebSocket 網址 <input id="serverAddress" value="" placeholder="wss://你的遊戲伺服器" spellcheck="false"></label>
             <label>建立房間名稱 <input id="roomName" maxlength="32" placeholder="例如：週末坦克大戰" autocomplete="off"></label>
             <label>房間人數 <select id="roomCapacity"><option value="2">2 人</option><option value="3">3 人</option><option value="4">4 人</option><option value="5">5 人</option><option value="6">6 人</option><option value="7">7 人</option><option value="8" selected>8 人</option></select></label>
 <label>對戰時間（分鐘） <input id="roomMinutes" type="number" min="1" max="60" step="1" value="10"></label>

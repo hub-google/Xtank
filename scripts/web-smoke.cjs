@@ -7,7 +7,7 @@ const {chromium}=require('playwright');
  let logs='';server.stdout.on('data',x=>logs+=x);server.stderr.on('data',x=>logs+=x);
  let browser;
  try{
-  const url='http://127.0.0.1:4173/Xtank/';
+  const url='http://127.0.0.1:4173/Xtank/?qa_guest=1';
   for(let i=0;i<60;i++){
    if(server.exitCode!==null)throw Error('Vite exited: '+logs);
    try{if((await fetch(url)).ok)break;}catch{}

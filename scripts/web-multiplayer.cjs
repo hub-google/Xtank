@@ -17,7 +17,7 @@ async function main(){
   host=await createHost({host:'127.0.0.1',port:0});
   const wsUrl='ws://127.0.0.1:'+host.port;
   preview=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4173','--strictPort','--base','/Xtank/'],{stdio:'ignore'});
-  const url='http://127.0.0.1:4173/Xtank/';
+  const url='http://127.0.0.1:4173/Xtank/?qa_guest=1';
   for(let i=0;;i++){try{if((await fetch(url)).ok)break}catch{}if(i===75)throw Error('preview failed');await delay(200)}
   browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl','--disable-dev-shm-usage']});
   async function open(name,tank){

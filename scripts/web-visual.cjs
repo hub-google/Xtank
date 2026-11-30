@@ -21,7 +21,7 @@ async function main(){
  let browser;
  const manifest={scope:'render-and-capture only; not original-art verification',timestamp:new Date().toISOString(),vehicles:[],maps:[],errors:[]};
  try{
-  const url='http://127.0.0.1:4173/Xtank/';
+  const url='http://127.0.0.1:4173/Xtank/?qa_guest=1';
   for(let i=0;i<60;i++){try{if((await fetch(url)).ok)break;}catch{}if(i===59)throw Error('Vite preview not ready');await delay(300)}
   browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl','--disable-dev-shm-usage']});
   const page=await browser.newPage({viewport:{width:1366,height:768}});

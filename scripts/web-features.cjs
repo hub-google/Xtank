@@ -5,7 +5,7 @@ const result=[];fs.mkdirSync('feature-results',{recursive:true});
 async function main(){
  const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4173','--strictPort','--base','/Xtank/'],{stdio:'ignore'});
  let browser;
- const url='http://127.0.0.1:4173/Xtank/';
+ const url='http://127.0.0.1:4173/Xtank/?qa_guest=1';
  try{
   for(let i=0;;i++){try{if((await fetch(url)).ok)break}catch{}if(i===59)throw Error('Preview unavailable');await new Promise(r=>setTimeout(r,300))}
   browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl','--disable-dev-shm-usage']});

@@ -20,7 +20,7 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
     checks:[],errors:[],status:'FAIL',startedAt:new Date().toISOString()};
   const check=name=>{result.checks.push(name);console.log('PASS',engine,name)};
   try{
-    const url='http://127.0.0.1:4173/Xtank/';
+    const url='http://127.0.0.1:4173/Xtank/?qa_guest=1';
     for(let i=0;i<60;i++){
       if(preview.exitCode!==null)throw Error('Vite exited: '+logs.slice(-600));
       try{if((await fetch(url)).ok)break;}catch{}

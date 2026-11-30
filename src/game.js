@@ -398,6 +398,7 @@ function clearModels(){
   models=new Map();bulletModels=new Map();zoneModels=new Map();sparks.length=0;
 }
 function start(){
+  const vehicle=window.xtankAccount?.getActiveVehicle?.();if(!vehicle&&!window.xtankAccount?.isQaGuest?.())return window.xtankAccount?.show?.();
   el('battleChat').hidden=true;
   paused=true;qaEvents.length=0;
   spectating=false;
@@ -407,7 +408,8 @@ function start(){
     match=new Game({mode:el('modeSelect').value,selectedTank:el('tankSelect').value,mapId:el('mapSelect').value,seed:Date.now()>>>0,size:Number(el('roomCapacity').value),minutes:Number(el('roomMinutes').value),flagTarget:Number(el('roomFlagTarget').value)});
     buildLevel(match.mapId,match.obstacles);
     const practice=readPracticeGear(window.localStorage);
-     match.tanks[0].weapon=practice.weapon;
+     match.tanks[0].weapon=vehicle?.weapons?.[0]||practice.weapon;
+     if(vehicle){const t=match.tanks[0];t.upgrades=el('ruleClass').value==='growth'?vehicle.upgrades:{};t.maxShield=Math.round(t.maxShield*(1+.02*(t.upgrades.energy||0)));t.shield=t.maxShield;}
      match.tanks[0].itemsRemaining=Object.fromEntries(Object.entries(practice.items).map(([id,on])=>[id,on?999:0]));
      for(const t of match.tanks)models.set(t.id,tankModel(t));
     cameraMode=4;needsSpawnAim=false;
@@ -1022,16 +1024,18 @@ if(/^wss:\/\/[^\s/]+(?:\/[^\s]*)?$/.test(officialWss)){
 }
 if(!window.xtankHost)el('hostServerButton').hidden=true;
 async function establishNetwork(action){
+  const vehicle=window.xtankAccount?.getActiveVehicle?.();const localQA=window.xtankAccount?.isQaGuest?.();if(!vehicle&&!localQA)return window.xtankAccount?.show?.();
   const address=el('serverAddress').value.trim();
+  if(!address&&action==='CREATE'&&vehicle){start();return;}
   if(!address){onlineStatus('目前尚未設定多人伺服器；請先輸入 wss:// 遊戲主機網址，單機模式可直接開始。');return;}
   if(location.protocol==='https:'&&!address.startsWith('wss://')){onlineStatus('HTTPS 網站只能連接安全的 wss:// 遊戲主機。');return;}
-  const accessToken=window.xtankAccount?.getAccessToken?await window.xtankAccount.getAccessToken().catch(()=>null):null;
+  const trusted=officialWss&&new URL(address).href===new URL(officialWss).href;const accessToken=trusted&&window.xtankAccount?.getAccessToken?await window.xtankAccount.getAccessToken().catch(()=>null):null;
  spectating=false;online?.close();match=null;paused=true;networkSlot=null;
- online=new OnlineConnection(onlineMessage,onlineStatus,()=>window.xtankAccount?.getAccessToken?.());
+ online=new OnlineConnection(onlineMessage,onlineStatus,()=>trusted?window.xtankAccount?.getAccessToken?.():null);
  try{
   online.open(address,{
     type:action,name:el('playerName').value.trim()||'Player',roomName:el('roomName').value.trim(),ruleClass:el('ruleClass').value,accessToken,
-    tank:el('tankSelect').value,mode:el('modeSelect').value,mapId:el('mapSelect').value,
+    tank:vehicle?.tank_id||el('tankSelect').value,vehicleId:vehicle?.vehicle_id||null,mode:el('modeSelect').value,mapId:el('mapSelect').value,
     capacity:Number(el('roomCapacity').value),minutes:Number(el('roomMinutes').value),flagTarget:Number(el('roomFlagTarget').value),roomId:el('roomCode').value.trim().toUpperCase(),password:el('roomPassword').value
   });
  }catch(e){onlineStatus('設定錯誤：'+e.message);online=null;}
@@ -1237,3 +1241,9 @@ if(officialWss)connectGlobalChat();
 const onlineBox=el('onlineOptions');const startButton=el('startButton');startButton.parentNode.insertBefore(onlineBox,startButton);
 function showRoomModeFields(){const flag=el('modeSelect').value==='FLAG_HOLD';el('roomMinutes').closest('label').hidden=flag;el('roomFlagTarget').closest('label').hidden=!flag;}
 el('modeSelect').addEventListener('change',showRoomModeFields);showRoomModeFields();
+
+document.addEventListener('xtank-vehicle-entered',()=>{online?.close();online=null;networkSlot=null;el('networkLobby').hidden=true;if(officialWss)connectGlobalChat();});
+document.addEventListener('xtank-auth-changed',()=>{if(!window.xtankAccount?.getActiveVehicle?.()){online?.close();online=null;globalChatSocket?.close();}});
+if(!['localhost','127.0.0.1','[::1]'].includes(location.hostname)||new URLSearchParams(location.search).get('qa_guest')!=='1'){
+ for(const id of ['tankTypeField','playerNameField','serverAddressField','hostServerButton'])el(id).hidden=true;
+}
