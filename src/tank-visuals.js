@@ -1,9 +1,8 @@
 import * as THREE from 'three';
-import {TANKS,TANK_SIZE} from './simulation.js';
+import {TANK_SIZE} from './simulation.js';
 
-// Original procedural P-designs. These are not extracted original models.
-// H1: 2002 Sina preview distinguishes X/O hover, A radar, D heavy armour,
-// M ram, H/R speed and S twin guns. Exact silhouettes await source review.
+// Hand-built low-poly meshes based on the eight 2002 vehicle images supplied by the player.
+// Small source images do not establish unseen rear details; these are reconstructions.
 export const TANK_VISUALS=Object.freeze({
  X:{w:1.60,l:1.65,h:.43,shape:'hover',gun:1.16},
  D:{w:1.83,l:1.88,h:.57,shape:'heavy',gun:1.45},
@@ -38,7 +37,7 @@ export function createTankVisual(kind){
  const root=new THREE.Group(),body=new THREE.Group(),turret=new THREE.Group();root.add(body);body.add(turret);
  // Visual colours follow the eight small 2002 Sina photographs (REF-H1-01a–h).
  // This is a procedural reconstruction, not the original asset or original stats.
- const colors={X:0xbfc9ca,A:0x7541b7,H:0xcc242d,M:0x246ab8,D:0xc6a252,O:0x55945d,R:0x3983b9,S:0xdd342f};
+ const colors={X:0xbfc9ca,A:0x7136a8,H:0xd72d30,M:0x246ab8,D:0xc6a252,O:0x39834e,R:0x3983b9,S:0xdd342f};
  const color=colors[kind]||colors.X;
  const armor=paint(color),edge=paint(new THREE.Color(color).multiplyScalar(.62)),metal=paint(0xb8c7ce,.72,.34),dark=paint(0x17222d,.40,.72);
  const light=paint(0x96e7ff,.25,.28,0x278fe9),warm=paint(0xe9972a,.3,.4,0xe87724);
@@ -58,93 +57,134 @@ export function createTankVisual(kind){
   const ring=cyl(turret,black,r*1.22,r*1.18,.11,x,y,z-length,12);ring.rotation.x=Math.PI/2;return b;
  }
  function pod(x,z,material=dark){cyl(body,material,.17,.20,.25,x,.23,z,8);cyl(body,metal,.12,.16,.09,x,.34,z,8)}
+ // Sloped solid armor: top and bottom rectangular sections with independent dimensions.
+ function wedge(p,m,x,y,z,bw,bd,tw,td,height,shift=0){
+  const v=[-bw/2,0,-bd/2,bw/2,0,-bd/2,bw/2,0,bd/2,-bw/2,0,bd/2,-tw/2,height,-td/2+shift,tw/2,height,-td/2+shift,tw/2,height,td/2+shift,-tw/2,height,td/2+shift];
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));
+  g.setIndex([0,1,5,0,5,4,1,2,6,1,6,5,2,3,7,2,7,6,3,0,4,3,4,7,4,5,6,4,6,7,3,2,1,3,1,0]);g.computeVertexNormals();
+  // Triangle winding above faces inward for this coordinate order.
+  const idx=g.index.array;for(let i=0;i<idx.length;i+=3){const q=idx[i];idx[i]=idx[i+2];idx[i+2]=q;}g.computeVertexNormals();
+  const flat=g.toNonIndexed();g.dispose();flat.computeVertexNormals();return mesh(p,flat,m,x,y,z);
+ }
+ const orange=paint(0xe88b26,.4,.48),gold=paint(0xc7a15e,.43,.48);
  if(kind==='X'){
-  // Angular silver magnetic-hover body and orange top/side panels.
-  cyl(body,black,.69,.79,.18,0,.22,0,8);cyl(body,armor,.46,.75,.49,0,.52,0,8);
-  cyl(body,edge,.36,.47,.19,0,.83,0,8);
-  for(const side of [-1,1]){pod(side*.68,.09);box(body,warm,.15,.12,.23,side*.57,.54,.13);box(body,black,.16,.14,.18,side*.48,.73,-.26);}
-  pod(0,.66);box(body,armor,.37,.18,.27,0,.39,-.70);
-  turret.position.set(0,.91,0);cyl(turret,warm,.26,.31,.10,0,.07,0,8);cyl(turret,black,.10,.10,.04,0,.13,0,12);barrel(0,.035,-.16,.48,metal,.075);
+  // Silver faceted magnetic-hover cone, orange crown and right/left armor accents.
+  cyl(body,black,.60,.68,.16,0,.20,0,8);
+  cyl(body,white,.43,.72,.49,0,.52,0,8);
+  cyl(body,metal,.32,.43,.26,0,.87,0,8);
+  cyl(body,orange,.27,.32,.075,0,1.04,0,8);
+  cyl(body,black,.10,.10,.035,0,1.09,0,10);
+  for(const side of [-1,1]){
+   wedge(body,black,side*.62,.12,.10,.32,.55,.23,.43,.23);
+   wedge(body,orange,side*.54,.45,.08,.25,.38,.16,.28,.13);
+  }
+  wedge(body,metal,0,.13,-.63,.35,.42,.25,.31,.32);
+  turret.position.set(0,.86,0);
+  box(turret,black,.27,.25,.19,0,0,-.37);
+  barrel(0,0,-.43,.23,black,.075);
  }else if(kind==='A'){
-  // Three-foot purple radar silhouette; silver sensor crown in the reference.
-  cyl(body,edge,.46,.69,.20,0,.36,0,9);cyl(body,armor,.36,.66,.37,0,.56,0,9);
+  // Purple flared skirt, silver cone above, three splayed black supports.
+  cyl(body,edge,.60,.67,.16,0,.38,0,10);
+  cyl(body,armor,.36,.64,.34,0,.61,0,10);
   for(let i=0;i<3;i++){
-   const a=i*2*Math.PI/3+Math.PI/3;const leg=box(body,black,.27,.18,.60,Math.sin(a)*.57,.22,Math.cos(a)*.57);leg.rotation.y=a;
-   box(body,edge,.17,.10,.32,Math.sin(a)*.69,.32,Math.cos(a)*.69).rotation.y=a;
+   const a=i*2*Math.PI/3;const leg=wedge(body,black,Math.sin(a)*.54,.11,Math.cos(a)*.54,.24,.49,.17,.36,.22);leg.rotation.y=a;
+   box(body,metal,.055,.055,.30,Math.sin(a)*.63,.19,Math.cos(a)*.63).rotation.y=a;
   }
-  turret.position.set(0,.81,0);cyl(turret,armor,.28,.41,.21,0,.08,0,9);
-  cyl(turret,white,.16,.26,.27,0,.32,0,12);cyl(turret,metal,.10,.16,.08,0,.49,0,12);barrel(0,.09,-.19,.52,black,.06);
-  // The silver crown is historically visible; rotation and asymmetric scanner are P.
-  radar=new THREE.Group();radar.name='A-radar-scanner-P';radar.position.set(0,.58,0);turret.add(radar);
-  box(radar,white,.48,.055,.07,0,.02,0);
-  box(radar,metal,.095,.045,.29,0,.02,0);
-  cyl(radar,metal,.075,.10,.05,0,.045,0,12);
-  box(radar,light,.08,.065,.10,.23,.055,0);
+  turret.position.set(0,.79,0);
+  cyl(turret,white,.15,.32,.36,0,.17,0,12);
+  cyl(turret,armor,.17,.20,.055,0,.37,0,10);
+  box(turret,black,.25,.19,.17,0,.13,-.25);
+  barrel(0,.13,-.31,.22,black,.066);
+  // Radar ability is functional, not an invented external antenna.
  }else if(kind==='H'){
-  // Red fast vehicle with long paired nose runners and silver central shield.
-  hull(body,edge,w*.83,l*.9,.24,.49,'hunter');
+  // Red forward runners, raised transverse silver center and red cylindrical turret.
+  wedge(body,black,0,.12,.15,.92,1.12,.78,.95,.23);
   for(const side of [-1,1]){
-   hull(body,armor,.46,l*.98,.24,.51,'hunter').position.x=side*.48;
-   box(body,black,.27,.25,l*.67,side*.45,.21,.19);
-   box(body,metal,.29,.11,.61,side*.42,.61,-.13).rotation.y=side*.17;
-   box(body,light,.08,.08,.26,side*.31,.65,-.41);
+   wedge(body,armor,side*.43,.13,-.10,.48,1.52,.32,1.10,.44,.18);
+   wedge(body,edge,side*.44,.13,.42,.42,.48,.30,.34,.23);
+   for(let i=0;i<3;i++)box(body,edge,.25,.035,.07,side*.43,.49,-.55+i*.13);
   }
-  turret.position.set(0,.60,.04);hull(turret,metal,.79,.72,.22,.34,'hunter');
-  box(turret,black,.34,.13,.35,0,.34,-.04);barrel(0,.19,-.26,.66,metal,.076);
+  wedge(body,metal,0,.49,.10,1.01,.82,.83,.65,.15);
+  turret.position.set(0,.70,.12);
+  const shell=cyl(turret,armor,.22,.22,.36,0,.17,.03,12);shell.rotation.z=Math.PI/2;
+  const cap=cyl(turret,metal,.17,.17,.04,.20,.17,.03,12);cap.rotation.z=Math.PI/2;
+  barrel(0,.17,-.17,.42,metal,.073);
  }else if(kind==='M'){
-  // Low blue broad ram vehicle with two unmistakable blue front wedges.
-  hull(body,metal,w,l*.93,.31,.55,'ram');
+  // Blue twin ram blocks, wide silver shoulders, compact blue/black gun housing.
+  wedge(body,black,0,.11,.06,1.34,1.36,1.20,1.22,.23);
   for(const side of [-1,1]){
-   track(side*.70,l*.79,.25);
-   hull(body,armor,.56,.86,.36,.61,'racer').position.set(side*.47,.61,-.50);
-   box(body,edge,.44,.085,.37,side*.45,.65,-.61);
+   wedge(body,armor,side*.46,.12,-.20,.50,1.36,.40,1.18,.43,.14);
+   wedge(body,metal,side*.47,.42,.28,.49,.83,.40,.72,.17);
+   box(body,white,.09,.10,.44,side*.22,.45,-.40);
+   wedge(body,edge,side*.47,.11,-.72,.42,.24,.36,.18,.18);
   }
-  turret.position.set(0,.66,.26);cyl(turret,armor,.37,.47,.25,0,.11,0,8);
-  cyl(turret,black,.23,.30,.23,0,.31,0,12);box(turret,metal,.25,.10,.35,0,.23,-.24);
-  barrel(0,.15,-.28,.64,metal,.093);
+  turret.position.set(0,.61,.11);
+  wedge(turret,armor,0,0,0,.57,.69,.42,.45,.29,.11);
+  wedge(turret,black,0,.24,0,.40,.43,.27,.30,.13);
+  barrel(0,.19,-.29,.37,black,.09);
  }else if(kind==='D'){
-  // Heavy ochre armour; wide dark track assemblies and sloped frontal plates.
-  hull(body,armor,w*.84,l,.45,.76,'heavy');track(-w*.45,l,.33);track(w*.45,l,.33);
+  // Sand-gold tracked tank; original sloping monocoque and blue-gray center plate.
   for(const side of [-1,1]){
-   box(body,armor,.38,.23,l*.87,side*.67,.51,0);
-   box(body,black,.24,.07,.19,side*.65,.45,-l*.48);
-   box(body,metal,.13,.07,.40,side*.44,.79,.12);
+   wedge(body,black,side*.53,.09,0,.37,1.65,.33,1.52,.25);
+   wedge(body,gold,side*.53,.32,0,.32,1.49,.27,1.29,.33,.12);
+   box(body,gold,.20,.07,.21,side*.55,.24,-.77);
   }
-  turret.position.set(0,.82,.14);hull(turret,armor,1.08,.99,.33,.40,'heavy');
-  box(turret,edge,.68,.14,.68,0,.45,.13);barrel(0,.26,-.40,1.05,metal,.13);
+  wedge(body,gold,0,.22,.04,.99,1.59,.78,1.01,.43,.22);
+  wedge(body,metal,0,.36,-.53,.57,.59,.43,.36,.17,.12);
+  turret.position.set(0,.64,.20);
+  wedge(turret,gold,0,0,0,.83,.94,.58,.65,.37,.15);
+  box(turret,metal,.42,.035,.40,0,.39,-.03);
+  box(turret,gold,.31,.045,.28,0,.42,.04);
+  barrel(0,.19,-.43,.70,gold,.088);
  }else if(kind==='O'){
-  // Green/white hover platform, large dark rounded flotation skirt and green gun housing.
-  hull(body,black,1.74,1.46,.25,.32,'hover-ring');
-  hull(body,white,1.53,1.31,.20,.58,'hover-ring');
-  cyl(body,light,.37,.50,.045,0,.10,0,12);
-  turret.position.set(0,.60,.10);const dome=mesh(turret,new THREE.SphereGeometry(.42,16,10,0,Math.PI*2,0,Math.PI*.62),armor,0,.24,.08);dome.scale.set(1,.90,1.12);
-  cyl(turret,edge,.26,.30,.18,0,.18,0,12);
-  barrel(0,.28,-.26,.78,armor,.145);barrel(0,.28,-.92,.24,metal,.09);
+  // Black rounded flotation skirt, white deck, silver horizontal gun housing,
+  // green vertical rear annulus visible in the original.
+  hull(body,black,1.27,1.51,.24,.36,'hover-ring');
+  hull(body,white,1.10,1.30,.16,.54,'hover-ring');
+  turret.position.set(0,.60,.10);
+  const housing=cyl(turret,metal,.29,.29,.53,0,.26,.02,14);housing.rotation.x=Math.PI/2;
+  const ring=mesh(turret,new THREE.TorusGeometry(.30,.075,8,16),armor,0,.51,.35);
+  for(let i=0;i<4;i++){const a=i*Math.PI/2;const spoke=box(turret,armor,.065,.25,.07,Math.sin(a)*.14,.51+Math.cos(a)*.14,.35);spoke.rotation.z=-a;}
+  cyl(turret,edge,.08,.08,.09,0,.51,.35,8).rotation.x=Math.PI/2;
+  const collar=cyl(turret,armor,.23,.23,.17,0,.26,-.29,12);collar.rotation.x=Math.PI/2;
+  barrel(0,.26,-.36,.37,black,.09);
  }else if(kind==='R'){
-  // Blue and silver forward-sloping speed chassis with elevated rear spoiler.
-  hull(body,edge,w*1.12,l*.91,.25,.46,'racer');
+  // Compact blue raised core framed by tall white sloped rails and rear wing.
+  wedge(body,edge,0,.12,0,1.15,1.28,.92,1.08,.30);
   for(const side of [-1,1]){
-   const rail=box(body,white,.29,.27,l*.87,side*.49,.43,0);rail.rotation.x=-.09;
-   box(body,armor,.30,.17,.66,side*.55,.58,.25);box(body,black,.28,.19,l*.75,side*.43,.19,0);
+   wedge(body,white,side*.43,.18,.02,.38,1.37,.25,.77,.53,.27);
+   wedge(body,armor,side*.58,.22,.19,.18,.86,.14,.65,.36);
+   box(body,white,.09,.40,.11,side*.33,.79,.43);
   }
-  turret.position.set(0,.56,-.10);hull(turret,armor,.65,.77,.23,.31,'racer');
-  box(turret,black,.35,.13,.29,0,.28,-.13);barrel(0,.16,-.27,.61,metal,.069);
-  for(const side of [-1,1])box(body,white,.10,.42,.10,side*.34,.71,.56);
-  box(body,armor,1.27,.11,.25,0,.92,.55);
+  turret.position.set(0,.42,-.13);
+  wedge(turret,armor,0,0,.03,.51,.91,.40,.46,.35,.18);
+  box(turret,black,.32,.13,.16,0,.12,-.39);
+  barrel(0,.12,-.43,.23,black,.063);
+  box(body,metal,1.02,.085,.27,0,1.00,.44);
+  box(body,armor,.13,.12,.32,-.50,1.02,.44);
+  box(body,armor,.13,.12,.32,.50,1.02,.44);
  }else if(kind==='S'){
-  // Two real barrel assemblies only; red chassis, white center strut, silver side pods.
-  hull(body,armor,w*.78,l*.87,.28,.54,'twin');
+  // Red paired longitudinal bodies, black twin guns, silver side cylinders,
+  // white raised center fin. No generic round turret or flattened plate.
+  wedge(body,edge,0,.18,.12,.80,1.23,.69,1.03,.33);
   for(const side of [-1,1]){
-   const pod=cyl(body,metal,.22,.22,.98,side*.58,.28,.09,12);pod.rotation.x=Math.PI/2;
-   box(body,armor,.27,.20,.79,side*.47,.48,.11);
+   wedge(body,armor,side*.39,.12,-.06,.46,1.42,.34,1.08,.47,.11);
+   const sidePod=cyl(body,metal,.18,.18,.78,side*.59,.34,.26,12);sidePod.rotation.x=Math.PI/2;
+   const nose=cyl(body,armor,.16,.20,.14,side*.59,.34,-.19,10);nose.rotation.x=Math.PI/2;
+   box(body,white,.11,.19,.30,side*.39,.52,.39);
   }
-  turret.position.set(0,.58,0);hull(turret,armor,1.03,.78,.21,.32,'twin');
-  box(turret,white,.24,.30,.68,0,.31,.03);
-  for(const side of [-1,1])barrel(side*.34,.25,-.26,.73,black,.125);
+  turret.position.set(0,.59,.04);
+  wedge(turret,armor,0,0,.05,.83,.80,.65,.52,.20,.10);
+  wedge(turret,white,0,.13,.29,.22,.53,.11,.18,.41,.19);
+  for(const side of [-1,1]){
+   box(turret,edge,.26,.20,.31,side*.31,.10,.01);
+   barrel(side*.31,.18,-.14,.53,black,.112);
+  }
  }else{hull(body,armor,w,l,h,.65,shape);turret.position.y=.68;barrel(0,.15,-.23,gun);}
  Object.assign(root.userData,{body,turret,wheels,treads,barrels,radar,hover,kind});
  const bounds=new THREE.Box3().setFromObject(root),size=bounds.getSize(new THREE.Vector3());
- root.scale.set(TANK_SIZE/size.x,1,TANK_SIZE/size.z);
+ const scale=TANK_SIZE/Math.max(size.x,size.z);
+ root.scale.setScalar(scale);
  return root;
 }
 export function animateTankVisual(root,t,dt,time){
