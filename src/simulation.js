@@ -1,18 +1,18 @@
 // Headless, deterministic rules core. All numbers are prototype proposals, not original game data.
 import {planGroundRoute,walkableSegment} from './navigation.js';
-export const MAP_SCALE = 1.75; // Enlarged playable arena (P), not verified original dimensions.
-export const WIDTH = 48*MAP_SCALE, DEPTH = 32*MAP_SCALE, RADIUS = .7;
-const enlarge=o=>o.type==='box'?{...o,x1:o.x1*MAP_SCALE,x2:o.x2*MAP_SCALE,z1:o.z1*MAP_SCALE,z2:o.z2*MAP_SCALE,height:o.height*MAP_SCALE}:{...o,x:o.x*MAP_SCALE,z:o.z*MAP_SCALE,r:o.r*MAP_SCALE,height:o.height*MAP_SCALE};
-const scaleSpawns=points=>points.map(([x,z])=>[x*MAP_SCALE,z*MAP_SCALE]);
+export const WIDTH=300, DEPTH=300, TANK_SIZE=1.5, RADIUS=TANK_SIZE/2;
+export const MAP_SCALE=WIDTH/48, MAP_SCALE_Z=DEPTH/32;
+const enlarge=o=>o.type==='box'?{...o,x1:o.x1*MAP_SCALE,x2:o.x2*MAP_SCALE,z1:o.z1*MAP_SCALE_Z,z2:o.z2*MAP_SCALE_Z,height:o.height*1.75}:{...o,x:o.x*MAP_SCALE,z:o.z*MAP_SCALE_Z,r:o.r*MAP_SCALE,height:o.height*1.75};
+const scaleSpawns=points=>points.map(([x,z])=>[x*MAP_SCALE,z*MAP_SCALE_Z]);
 export const TANKS = Object.freeze({
-  X: {hp:100, shield:65, speed:7.4, power:1, collision:1.10, color:0xf6cc50, ability:'nitro'},
-  D: {hp:140, shield:85, speed:5.6, power:1.12, collision:1.15, color:0x8a8fc4, ability:'accel'},
-  M: {hp:130, shield:75, speed:6.0, power:1.16, collision:1.30, color:0xe58057, ability:'nitro'},
-  R: {hp:95, shield:40, speed:10, power:.82, collision:.85, color:0x74df93, ability:'defense'},
-  H: {hp:95, shield:45, speed:9.2, power:.88, collision:.90, color:0xf39a6c, ability:'defense'},
-  A: {hp:110, shield:60, speed:8.2, power:1.03, collision:1.05, color:0x86c3f3, ability:'radar'},
-  O: {hp:85, shield:95, speed:7.0, power:.92, collision:1.0, color:0xb3a2f2, ability:'defense'},
-  S: {hp:90, shield:52, speed:6.6, power:1.2, collision:.8, color:0xf27daf, ability:'invisible'},
+  X: {hp:100, shield:65, speed:10, power:1, collision:1.10, color:0xf6cc50, ability:'nitro'},
+  D: {hp:140, shield:85, speed:7.5, power:1.12, collision:1.3, color:0x8a8fc4, ability:'accel'},
+  M: {hp:130, shield:75, speed:8.5, power:1.16, collision:1.6, color:0xe58057, ability:'nitro'},
+  R: {hp:95, shield:40, speed:13, power:.82, collision:.85, color:0x74df93, ability:'defense'},
+  H: {hp:95, shield:45, speed:12, power:.88, collision:.90, color:0xf39a6c, ability:'defense'},
+  A: {hp:110, shield:60, speed:11, power:1.03, collision:1.05, color:0x86c3f3, ability:'radar'},
+  O: {hp:85, shield:95, speed:9.5, power:.92, collision:1.0, color:0xb3a2f2, ability:'defense'},
+  S: {hp:90, shield:52, speed:9, power:1.2, collision:.8, color:0xf27daf, ability:'invisible'},
 });
 export const OBSTACLES = [
   {type:'box', x1:21,z1:22,x2:27,z2:29,height:2.2,name:'north-notebook'},
@@ -49,14 +49,15 @@ export const MAPS=Object.freeze({
 });
 
 export const WEAPONS = Object.freeze({
-  hurricane: {name:'颶風飛彈',cooldown:.68,speed:32,damage:23,radius:.19,range:38,splash:0,ammo:-1},
-  vulcan: {name:'火神機炮',cooldown:.13,speed:52,damage:7,radius:.11,range:27,splash:0,ammo:-1},
-  chemical: {name:'化學爆破彈',cooldown:1.55,speed:23,damage:37,radius:.30,range:34,splash:3.5,ammo:18},
-  death_knight: {name:'死亡騎士',cooldown:.85,speed:40,damage:30,radius:.18,range:44,splash:0,ammo:-1},
-  plasma: {name:'電漿炮',cooldown:.19,speed:48,damage:10,radius:.14,range:28,splash:0,ammo:-1},
-  ion_missile: {name:'離子導彈',cooldown:2.5,speed:19,damage:42,radius:.25,range:37,splash:2.1,ammo:8,homing:true},
+  hurricane: {name:'颶風飛彈',cooldown:.68,speed:110,damage:23,radius:.19,range:120,splash:0,ammo:-1},
+  vulcan: {name:'火神機炮',cooldown:.13,speed:150,damage:7,radius:.11,range:90,splash:0,ammo:-1},
+  chemical: {name:'化學爆破彈',cooldown:1.55,speed:80,damage:37,radius:.30,range:105,splash:3.5,ammo:18},
+  death_knight: {name:'死亡騎士',cooldown:.85,speed:125,damage:30,radius:.18,range:140,splash:0,ammo:-1},
+  plasma: {name:'電漿炮',cooldown:.19,speed:140,damage:10,radius:.14,range:100,splash:0,ammo:-1},
+  ion_missile: {name:'離子導彈',cooldown:2.5,speed:75,damage:42,radius:.25,range:115,splash:2.1,ammo:8,homing:true},
   mine: {name:'接觸地雷',cooldown:1.3,speed:0,damage:45,radius:.25,range:0,splash:2.6,ammo:5,mine:true},
 });
+export const BASIC_WEAPON={X:'hurricane',D:'death_knight',M:'hurricane',R:'vulcan',H:'plasma',A:'hurricane',O:'hurricane',S:'plasma'};
 const RED = 0, BLUE = 1;
 const SPAWN_RED=scaleSpawns([[4,6],[4,13],[4,19],[4,26]]);
 const SPAWN_BLUE=scaleSpawns([[44,6],[44,13],[44,19],[44,26]]);
@@ -74,11 +75,12 @@ function blocked(x,z,r=RADIUS,obstacles=OBSTACLES){
   return false;
 }
 export function isWalkable(x,z,r=RADIUS,obstacles=OBSTACLES){return !blocked(x,z,r,obstacles);}
+export function tankHit(x,z,t,r=0){const dx=x-t.x,dz=z-t.z,c=Math.cos(t.yaw||0),s=Math.sin(t.yaw||0);return Math.hypot(Math.max(0,Math.abs(c*dx-s*dz)-RADIUS),Math.max(0,Math.abs(s*dx+c*dz)-RADIUS))<=r;}
 function seeded(seed){let a=seed>>>0;return ()=>{a=(Math.imul(a,1664525)+1013904223)>>>0;return a/4294967296;};}
 function tank(id,kind,team,x,z){
   const cfg=TANKS[kind];
   return {id,kind,team,x,z,yaw:0,aimYaw:0,hp:cfg.hp,shield:cfg.shield,maxHp:cfg.hp,maxShield:cfg.shield,
-    alive:true,respawn:0,kills:0,deaths:0,assists:0,score:0,damage:0,cooldown:0,weapon:'hurricane',
+    alive:true,respawn:0,kills:0,deaths:0,assists:0,score:0,damage:0,cooldown:0,weapon:BASIC_WEAPON[kind],
     ammo:{chemical:18,ion_missile:8,mine:5}, repair:2,repairCooldown:0,boostCooldown:0,boostTime:0,shieldCells:2,shieldCooldown:0,radarCooldown:0,radarTime:0,smokeCooldown:0,teamRepairCooldown:0,abilityCooldown:0,abilityTime:0,
     lastDamage:0,aiDir:0,aiThink:0,aiStrafe:1,vx:0,vz:0};
 }
@@ -93,11 +95,11 @@ export class Game {
     this.mode=mode;this.rng=seeded(seed);this.flagRng=seeded((seed^0x6fa04d31)>>>0);this.time=mode==='FLAG_HOLD'?null:Math.max(1,Math.min(60,Number.isInteger(minutes)?minutes:10))*60;this.tick=0;this.ended=false;
     this.events=[];this.projectiles=[];this.smokes=[];this.repairFields=[];this.scores=[0,0];this.humanIds=null;this.collisionTimes=new Map();this.damageContributors=new Map();this.nextBullet=0;this.updateStep=0;this.target=mode==='FFA'?null:mode==='TDM'?30:Math.max(1,Math.min(20,Number.isInteger(flagTarget)?flagTarget:5));
     const kinds=['X','D','M','R','H','A','O','S'];
-    this.tanks=[tank('player',selectedTank,RED,4*MAP_SCALE,13*MAP_SCALE)];
+    this.tanks=[tank('player',selectedTank,RED,4*MAP_SCALE,13*MAP_SCALE_Z)];
     if(mode==='FFA'){
       const points=[...FFA_SPAWNS.slice(1),...scaleSpawns([[12,28],[36,4],[24,1.6]])];
       const count=Math.max(2,Math.min(8,Number.isInteger(size)?size:4));
-      for(let i=0;i<count-1;i++){const t=tank('bot'+i,kinds[(i+1)%8],i+1,...points[i]);t.weapon=i===1?'vulcan':'hurricane';this.tanks.push(t);}
+      for(let i=0;i<count-1;i++){const t=tank('bot'+i,kinds[(i+1)%8],i+1,...points[i]);this.tanks.push(t);}
     } else {
       // Eight distinct vehicles still enter each 4v4 round, but their
       // red/blue allocation must NOT always be [X,D,M,R] vs [H,A,O,S].
@@ -110,7 +112,7 @@ export class Game {
         [available[n],available[j]]=[available[j],available[n]];
       }
       let i=0;
-      for(const p of SPAWN_RED.filter(([x,z])=>x!==4*MAP_SCALE||z!==13*MAP_SCALE)){
+      for(const p of SPAWN_RED.filter(([x,z])=>x!==4*MAP_SCALE||z!==13*MAP_SCALE_Z)){
         this.tanks.push(tank('bot'+i,available[i],RED,...p));i++;
       }
       for(const p of SPAWN_BLUE){
@@ -118,7 +120,7 @@ export class Game {
       }
     }
     if(mode!=='FFA'&&Number.isInteger(size)){const count=Math.max(2,Math.min(8,size));this.tanks=[...this.tanks.filter(t=>t.team===RED).slice(0,Math.ceil(count/2)),...this.tanks.filter(t=>t.team===BLUE).slice(0,Math.floor(count/2))];}
-    this.flag={x:24*MAP_SCALE,z:4*MAP_SCALE,holder:null,holdTime:0,respawn:0,spawnIndex:0};
+    this.flag={x:24*MAP_SCALE,z:4*MAP_SCALE_Z,holder:null,holdTime:0,respawn:0,spawnIndex:0};
     this.spawnFlag();
   }
   blocked(x,z,r=RADIUS){return blocked(x,z,r,this.obstacles);}
@@ -177,8 +179,8 @@ export class Game {
       this.collisionTimes.set(key,this.tick);
       this.events.push({type:'ram',x:(a.x+b.x)/2,z:(a.z+b.z)/2});
       if(this.mode==='FFA'||a.team!==b.team){
-        const damageA=Math.min(35,(speed-2)*4*TANKS[b.kind].collision*(1+.02*(b.upgrades?.collision||0)));
-        const damageB=Math.min(35,(speed-2)*4*TANKS[a.kind].collision*(1+.02*(a.upgrades?.collision||0)));
+        const damageA=Math.min(120,(speed-2)*2*TANKS[b.kind].collision*(1+.12*(b.upgrades?.collision||0)));
+        const damageB=Math.min(120,(speed-2)*2*TANKS[a.kind].collision*(1+.12*(a.upgrades?.collision||0)));
         this.hit(a,damageA,b.id,'collision');this.hit(b,damageB,a.id,'collision');
       }
     }
@@ -209,7 +211,7 @@ export class Game {
     if(t.abilityTime>0&&TANKS[t.kind].ability==='defense')damage*=.75;
     damage*=Math.max(.5,1-.015*(t.upgrades?.defense||0));
     const hpBefore=t.hp;
-    const absorb=Math.min(t.shield,damage);
+    const absorb=Math.min(t.shield,damage*.7);
     t.shield-=absorb;t.hp=Math.max(0,t.hp-(damage-absorb));t.lastDamage=this.tick;
     if(source&&source.id!==t.id){
       source.damage+=absorb+hpBefore-t.hp;
@@ -336,7 +338,7 @@ export class Game {
       t.aiThink=.7+this.rng()*.7;t.aiStrafe=this.rng()>.5?1:-1;
       t.aiGoalX=gx;t.aiGoalZ=gz;
       const clear=(x,z)=>this.isWalkable(x,z,RADIUS+.08);
-      t.aiRoute=planGroundRoute({x:t.x,z:t.z},{x:gx,z:gz},{width:WIDTH,depth:DEPTH,walkable:clear});
+      t.aiRoute=planGroundRoute({x:t.x,z:t.z},{x:gx,z:gz},{width:WIDTH,depth:DEPTH,walkable:clear,step:5});
     }
     while(t.aiRoute?.length&&Math.hypot(t.x-t.aiRoute[0].x,t.z-t.aiRoute[0].z)<1.15)t.aiRoute.shift();
     if(t.aiRoute?.length){gx=t.aiRoute[0].x;gz=t.aiRoute[0].z;}
@@ -350,7 +352,7 @@ export class Game {
     const targetInSmoke=this.smokes.some(s=>s.time>0&&Math.hypot(target.x-s.x,target.z-s.z)<s.radius);
     // Never waste AI ammunition on a target hidden behind solid map cover.
     // Homing and human shots obey the same authoritative line-of-sight map.
-    if(Math.hypot(target.x-t.x,target.z-t.z)<Math.min(27,WEAPONS[t.weapon]?.range||27)
+    if(Math.hypot(target.x-t.x,target.z-t.z)<(WEAPONS[t.weapon]?.range||90)*.85
       &&this.lineClear(t.x,t.z,target.x,target.z)
       &&this.rng()<(targetInSmoke?.13:.70))this.fire(t);
     if(t.hp<t.maxHp*.4&&t.repair>0)this.useItem(t,1);
@@ -407,7 +409,7 @@ export class Game {
         const enemies=this.tanks.filter(t=>t.alive&&t.id!==b.owner&&(this.mode==='FFA'||t.team!==b.team));
         enemies.sort((a,c)=>Math.hypot(a.x-b.x,a.z-b.z)-Math.hypot(c.x-b.x,c.z-b.z));
         const target=enemies.find(t=>!(t.kind==='S'&&t.abilityTime>0)&&this.lineClear(b.x,b.z,t.x,t.z)&&!this.smokes.some(z=>Math.hypot(t.x-z.x,t.z-z.z)<z.radius));
-        if(target&&Math.hypot(target.x-b.x,target.z-b.z)<24){
+        if(target&&Math.hypot(target.x-b.x,target.z-b.z)<75){
           const wanted=Math.atan2(target.z-b.z,target.x-b.x);
           const current=Math.atan2(b.vz,b.vx);
           let difference=Math.atan2(Math.sin(wanted-current),Math.cos(wanted-current));
@@ -415,13 +417,13 @@ export class Game {
           b.vx=Math.cos(next)*w.speed;b.vz=Math.sin(next)*w.speed;
         }
       }
-      const step=Math.max(1,Math.ceil(w.speed*dt/.3)),dx=b.vx*dt/step,dz=b.vz*dt/step;
+      const step=Math.max(1,Math.ceil(w.speed*dt/.15)),dx=b.vx*dt/step,dz=b.vz*dt/step;
       for(let k=0;k<step;k++){
         b.x+=dx;b.z+=dz;b.travel+=Math.hypot(dx,dz);
         if(this.blocked(b.x,b.z,w.radius)||b.travel>w.range){
           b.alive=false;this.detonate(b);break;
         }
-        const hit=this.tanks.find(t=>t.alive&&t.id!==b.owner&&(this.mode==='FFA'||t.team!==b.team)&&Math.hypot(b.x-t.x,b.z-t.z)<RADIUS+w.radius);
+        const hit=this.tanks.find(t=>t.alive&&t.id!==b.owner&&(this.mode==='FFA'||t.team!==b.team)&&tankHit(b.x,b.z,t,w.radius));
         if(hit){b.directHit=hit.id;this.hit(hit,w.damage*TANKS[this.tanks.find(t=>t.id===b.owner)?.kind||'X'].power*(this.tanks.find(t=>t.id===b.owner)?.abilityTime>0&&TANKS[this.tanks.find(t=>t.id===b.owner)?.kind||'X'].ability==='nitro'?1.2:1),b.owner,b.kind);
           b.alive=false;this.detonate(b);break;}
       }

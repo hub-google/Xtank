@@ -14,7 +14,7 @@ import './style.css';
 import {createTankVisual,animateTankVisual} from './tank-visuals.js';
 import {placeFirstPersonModel} from './cockpit-framing.js';
 import {OnlineConnection} from './online.js';
-import {Game, TANKS, WEAPONS, OBSTACLES, MAPS, WIDTH, DEPTH, MAP_SCALE} from './simulation.js';
+import {Game, TANKS, WEAPONS, OBSTACLES, MAPS, WIDTH, DEPTH, MAP_SCALE, MAP_SCALE_Z} from './simulation.js';
 
 const el = id => document.getElementById(id);
 el('gameVersion').textContent='ALPHA '+appVersion+' / 單機・LAN・官方 WSS（需部署）';
@@ -41,9 +41,9 @@ function drawMapPreview(){
   ctx.fill();
  }
  ctx.fillStyle='#ff998b';
- for(const z of [6,13,19,26]){ctx.beginPath();ctx.arc(4*MAP_SCALE*sx,z*MAP_SCALE*sz,3,0,Math.PI*2);ctx.fill();}
+ for(const z of [6,13,19,26]){ctx.beginPath();ctx.arc(4*MAP_SCALE*sx,z*MAP_SCALE_Z*sz,3,0,Math.PI*2);ctx.fill();}
  ctx.fillStyle='#7cbdfc';
- for(const z of [6,13,19,26]){ctx.beginPath();ctx.arc(44*MAP_SCALE*sx,z*MAP_SCALE*sz,3,0,Math.PI*2);ctx.fill();}
+ for(const z of [6,13,19,26]){ctx.beginPath();ctx.arc(44*MAP_SCALE*sx,z*MAP_SCALE_Z*sz,3,0,Math.PI*2);ctx.fill();}
  ctx.fillStyle='#ffe07a';ctx.beginPath();ctx.arc(WIDTH/2*sx,DEPTH/2*sz,4,0,Math.PI*2);ctx.fill();
 }
 el('mapSelect')?.addEventListener('change',drawMapPreview);
@@ -52,8 +52,8 @@ const viewport = el('viewport');
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x12253e);
 // Widen the fog range to match the 84×56 arena so distant opponents remain visible.
-scene.fog = new THREE.Fog(0x31475e, 72, 160);
-const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, .08, 170);
+scene.fog = new THREE.Fog(0x31475e, 150, 480);
+const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, .08, 650);
 camera.position.set(WIDTH/2,24,DEPTH/2+26);
 camera.lookAt(WIDTH/2,0,DEPTH/2);
 let renderer;
@@ -178,8 +178,8 @@ function buildLevel(mapId,obstacles){
   } else if(mapId==='circuit'){
     const trace=mat(0x44b9a4,.45,.3);
     for(let k=0;k<10;k++){
-      box(WIDTH-2*MAP_SCALE,.035,.06,trace,WIDTH/2,.015,(1.4+k*3.2)*MAP_SCALE,levelGroup).castShadow=false;
-      box(.06,.035,DEPTH-2*MAP_SCALE,trace,(2.4+k*4.8)*MAP_SCALE,.016,DEPTH/2,levelGroup).castShadow=false;
+      box(WIDTH-2*MAP_SCALE,.035,.06,trace,WIDTH/2,.015,(1.4+k*3.2)*MAP_SCALE_Z,levelGroup).castShadow=false;
+      box(.06,.035,DEPTH-2*MAP_SCALE_Z,trace,(2.4+k*4.8)*MAP_SCALE,.016,DEPTH/2,levelGroup).castShadow=false;
     }
   }
   for(const o of obstacles){
@@ -442,7 +442,7 @@ function pulseRing(color,x,z,radius=.75){
   mesh.rotation.x=-Math.PI/2;mesh.position.set(x,.09,z);scene.add(mesh);
   sparks.push({mesh,life:.42,total:.42});
 }
-let hitMarkerTimer;
+let hitMarkerTimer,lastHitText='',lastHitUntil=0;
 function handleEvents(events){
   for(const e of events){
     battleAudio.event(e,e.id==='player'||e.owner==='player');
@@ -465,6 +465,7 @@ function handleEvents(events){
     if(e.type==='hit'){
       pulseRing(e.hpDamage>0?0xffa260:0x66d7ff,e.x,e.z,.62);
       if(e.owner==='player'&&e.id!=='player'){
+        lastHitText=`命中：血量 -${(e.hpDamage||0).toFixed(1)} ／護盾 -${(e.shieldDamage||0).toFixed(1)}`;lastHitUntil=performance.now()+1600;
         const marker=el('hitMarker');marker.hidden=false;clearTimeout(hitMarkerTimer);hitMarkerTimer=setTimeout(()=>{marker.hidden=true},180);
       }
     }
@@ -614,6 +615,7 @@ function updateHUD(){
     '紅 '+match.scores[0]+' : '+match.scores[1]+' 藍　|　目標 '+match.target;
   el('scoreText').textContent=score+'　　'+(match.time===null?'不限時':timeFmt(match.time));
   if(!p.alive)el('statusText').textContent='重生倒數 '+Math.ceil(p.respawn)+' 秒';
+  else if(performance.now()<lastHitUntil)el('statusText').textContent=lastHitText;
   else if(match.mode==='FLAG_HOLD'&&match.flag.holder===p.id)el('statusText').textContent='持旗中 '+match.flag.holdTime.toFixed(1)+'/180 秒';
   else if(p.abilityTime>0)el('statusText').textContent='技能 '+TANKS[p.kind].ability+' '+p.abilityTime.toFixed(1)+'s';
   else el('statusText').textContent=[
@@ -665,7 +667,7 @@ function drawMap(){
   for(const t of match.tanks){
     if(!t.alive)continue;
     const enemy=t.id!=='player'&&(match.mode==='FFA'||t.team!==own.team);
-    if(enemy&&Math.hypot(t.x-own.x,t.z-own.z)>15&&own.radarTime<=0&&!(own.kind==='A'&&own.abilityTime>0))continue;
+    if(enemy&&Math.hypot(t.x-own.x,t.z-own.z)>60&&own.radarTime<=0&&!(own.kind==='A'&&own.abilityTime>0))continue;
     if(enemy&&t.kind==='S'&&t.abilityTime>0)continue;
     ctx.fillStyle=t.id==='player'?'#ffe46a':match.mode==='FFA'?'#ff7b70':t.team===0?'#ff8b7b':'#77b3fa';
     ctx.beginPath();ctx.arc(t.x*sx,t.z*sz,t.id==='player'?4:2.6,0,2*Math.PI);ctx.fill();
