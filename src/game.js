@@ -418,7 +418,7 @@ function start(){
       if(vehicle&&!officialWeaponAllowlist.size)throw Error('此坦克未配裝武器');
      match.tanks[0].weapon=vehicle?[...officialWeaponAllowlist][0]:practice.weapon;
      if(vehicle){const t=match.tanks[0];t.upgrades=el('ruleClass').value==='growth'?vehicle.upgrades:{};t.maxShield=Math.round(t.maxShield*(1+.02*(t.upgrades.energy||0)));t.shield=t.maxShield;}
-     match.tanks[0].itemSlots=vehicle?vehicle.items.slice(0,7):practice.slots;match.tanks[0].itemsRemaining=Object.fromEntries(Object.entries(practice.items).map(([id,on])=>[id,(vehicle?vehicle.items.includes(id):on)?999:0]));
+     match.tanks[0].itemSlots=vehicle?vehicle.items.slice(0,7):practice.slots;match.tanks[0].itemsRemaining=Object.fromEntries(Object.keys(ITEMS).map(id=>[id,(vehicle?vehicle.items.includes(id):practice.slots.includes(id)&&practice.items[id])?999:0]));
      for(const t of match.tanks)models.set(t.id,tankModel(t));
     cameraMode=4;needsSpawnAim=false;
     fpsYaw=headingToward(match.tanks[0].x,match.tanks[0].z,WIDTH/2,DEPTH*.36);
