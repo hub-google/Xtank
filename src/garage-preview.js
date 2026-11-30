@@ -16,17 +16,17 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{}){
  root.appendChild(renderer.domElement);
  const light=new THREE.HemisphereLight(0xe8e7e1,0x565654,1.7);scene.add(light);
  const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(3,6,4);scene.add(sun);
- const floor=new THREE.Mesh(new THREE.CylinderGeometry(2.5,2.5,.10,48),
+ const floor=new THREE.Mesh(new THREE.CylinderGeometry(1.75,1.75,.10,48),
    new THREE.MeshStandardMaterial({color:0x34383a,roughness:.85}));
  floor.position.y=-.06;scene.add(floor);
  const model=new THREE.Group();scene.add(model);
  let displayedTank=null;
  const idleTankState={vx:0,vz:0,cooldown:0,x:0};
- function previewHeight(width){return Math.max(220,Math.min(320,Math.round(width*.42)));}
+ function previewHeight(width){return Math.max(220,Math.min(440,Math.round(width*.56)));}
  function frameModel(width,height){
   new THREE.Box3().setFromObject(model).getBoundingSphere(sphere);
   camera.aspect=width/height;camera.updateProjectionMatrix();
-  const distance=garageCameraDistance(Math.max(.1,sphere.radius),camera.fov,camera.aspect);
+  const distance=garageCameraDistance(Math.max(.1,sphere.radius),camera.fov,camera.aspect,1.08);
   camera.position.copy(sphere.center).addScaledVector(cameraDirection,distance);
   camera.lookAt(sphere.center);
  }
