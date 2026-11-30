@@ -42,6 +42,14 @@ jobs:
           npx playwright install --with-deps chromium
       - name: 實際啟動網頁並操作遊戲
         run: npm run test:web
+      - name: 顯示可核對的實際道具配裝截圖
+        if: always()
+        run: |
+          if [ -f test-results/guest-item-slots.jpg ]; then
+            node -e "const fs=require('fs');console.log('XTANK_GEAR_JPEG_BASE64='+fs.readFileSync('test-results/guest-item-slots.jpg').toString('base64'))"
+          else
+            echo 'XTANK_SCREENSHOT_MISSING: browser screenshot not produced'
+          fi
       - name: 留存測試截圖
         if: always()
         uses: actions/upload-artifact@v4
