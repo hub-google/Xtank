@@ -75,6 +75,15 @@ export const WEAPONS = Object.freeze({
   nitromethane: {"name":"硝基甲烷彈","cooldown":1.45,"speed":85,"damage":38,"radius":0.28,"range":105,"splash":4.5,"ammo":18,"arc":10,"shieldShare":0.45,"color":16766556},
   mine: {name:'接觸地雷',cooldown:1.3,speed:0,damage:45,radius:.25,range:0,splash:2.6,ammo:5,mine:true},
 });
+export const ITEMS=Object.freeze({
+ repair:{name:'自己回血',cooldown:25},speed_boost:{name:'加速',cooldown:30},
+ shield_cell:{name:'護盾',cooldown:25},radar_ping:{name:'雷達',cooldown:35},
+ smoke:{name:'煙霧',cooldown:35},team_repair:{name:'團隊回血',cooldown:60},
+ battlefield:{name:'大戰場',cooldown:90},vampire:{name:'吸血鬼',cooldown:45},
+ ammo_double:{name:'彈藥翻倍',cooldown:25},stun:{name:'定身',cooldown:30},
+ slow:{name:'減速',cooldown:25}
+});
+export const DEFAULT_ITEM_SLOTS=Object.freeze(['repair','speed_boost','shield_cell','radar_ping','smoke','team_repair','battlefield']);
 export const initialAmmo=()=>Object.fromEntries(Object.entries(WEAPONS).filter(([,w])=>w.ammo>=0).map(([id,w])=>[id,w.ammo]));
 export const BASIC_WEAPON={X:'hurricane',D:'death_knight',M:'hurricane',R:'vulcan',H:'emp',A:'hurricane',O:'hurricane',S:'plasma'};
 const RED = 0, BLUE = 1;
@@ -100,11 +109,11 @@ function tank(id,kind,team,x,z){
   const cfg=TANKS[kind];
   return {id,kind,team,x,z,yaw:0,aimYaw:0,hp:cfg.hp,shield:cfg.shield,maxHp:cfg.hp,maxShield:cfg.shield,
     alive:true,respawn:0,kills:0,deaths:0,assists:0,score:0,damage:0,cooldown:0,weapon:BASIC_WEAPON[kind],
-    ammo:initialAmmo(), repair:2,repairCooldown:0,boostCooldown:0,boostTime:0,shieldCells:2,shieldCooldown:0,radarCooldown:0,radarTime:0,smokeCooldown:0,teamRepairCooldown:0,abilityCooldown:0,abilityTime:0,
+    ammo:initialAmmo(),itemSlots:[...DEFAULT_ITEM_SLOTS],itemCooldowns:{},vampireTime:0,stunTime:0,slowTime:0, repair:2,repairCooldown:0,boostCooldown:0,boostTime:0,shieldCells:2,shieldCooldown:0,radarCooldown:0,radarTime:0,smokeCooldown:0,teamRepairCooldown:0,abilityCooldown:0,abilityTime:0,
     lastDamage:0,aiDir:0,aiThink:0,aiStrafe:1,vx:0,vz:0};
 }
 export class Game {
-  constructor({mode='FFA',selectedTank='X',seed=42,size,mapId='desk',minutes=10,flagTarget=5}={}){
+  constructor({mode='FFA',selectedTank='X',seed=42,size,mapId='desk',minutes=10,flagTarget=5,killTarget=30,teamCount=2}={}){
     if(!['FFA','TDM','FLAG_HOLD'].includes(mode))throw Error('invalid mode');
     if(!TANKS[selectedTank])throw Error('invalid tank');
     if(!MAPS[mapId])throw Error('invalid map');
@@ -112,13 +121,13 @@ export class Game {
     // Objective spawns must not shift merely because an AI fires or draws a
     // random tactical decision. Keep a separate deterministic flag sequence.
     this.mode=mode;this.rng=seeded(seed);this.flagRng=seeded((seed^0x6fa04d31)>>>0);this.time=mode==='FLAG_HOLD'?null:Math.max(1,Math.min(60,Number.isInteger(minutes)?minutes:10))*60;this.tick=0;this.ended=false;
-    this.events=[];this.projectiles=[];this.smokes=[];this.repairFields=[];this.scores=[0,0];this.humanIds=null;this.collisionTimes=new Map();this.damageContributors=new Map();this.nextBullet=0;this.updateStep=0;this.target=mode==='FFA'?null:mode==='TDM'?30:Math.max(1,Math.min(20,Number.isInteger(flagTarget)?flagTarget:5));
+    this.teamCount=mode==='TDM'?Math.max(2,Math.min(8,Number.isInteger(teamCount)?teamCount:2)):2;this.events=[];this.projectiles=[];this.smokes=[];this.repairFields=[];this.scores=Array(this.teamCount).fill(0);this.humanIds=null;this.collisionTimes=new Map();this.damageContributors=new Map();this.nextBullet=0;this.updateStep=0;this.deferVictory=false;this.target=mode==='FFA'?null:mode==='TDM'?Math.max(1,Math.min(200,Number.isInteger(killTarget)?killTarget:30)):Math.max(1,Math.min(20,Number.isInteger(flagTarget)?flagTarget:5));
     const kinds=['X','D','M','R','H','A','O','S'];
     this.tanks=[tank('player',selectedTank,RED,4*MAP_SCALE,13*MAP_SCALE_Z)];
-    if(mode==='FFA'){
+    if(mode==='FFA'||(mode==='TDM'&&this.teamCount>2)){
       const points=[...FFA_SPAWNS.slice(1),...scaleSpawns([[12,28],[36,4],[24,1.6]])];
       const count=Math.max(2,Math.min(8,Number.isInteger(size)?size:4));
-      for(let i=0;i<count-1;i++){const t=tank('bot'+i,kinds[(i+1)%8],i+1,...points[i]);this.tanks.push(t);}
+      for(let i=0;i<count-1;i++){const t=tank('bot'+i,kinds[(i+1)%8],mode==='FFA'?i+1:(i+1)%this.teamCount,...points[i]);this.tanks.push(t);}
     } else {
       // Eight distinct vehicles still enter each 4v4 round, but their
       // red/blue allocation must NOT always be [X,D,M,R] vs [H,A,O,S].
@@ -138,7 +147,7 @@ export class Game {
         this.tanks.push(tank('bot'+i,available[i],BLUE,...p));i++;
       }
     }
-    if(mode!=='FFA'&&Number.isInteger(size)){const count=Math.max(2,Math.min(8,size));this.tanks=[...this.tanks.filter(t=>t.team===RED).slice(0,Math.ceil(count/2)),...this.tanks.filter(t=>t.team===BLUE).slice(0,Math.floor(count/2))];}
+    if(mode!=='FFA'&&!(mode==='TDM'&&this.teamCount>2)&&Number.isInteger(size)){const count=Math.max(2,Math.min(8,size));this.tanks=[...this.tanks.filter(t=>t.team===RED).slice(0,Math.ceil(count/2)),...this.tanks.filter(t=>t.team===BLUE).slice(0,Math.floor(count/2))];}
     this.flag={x:24*MAP_SCALE,z:4*MAP_SCALE_Z,holder:null,holdTime:0,respawn:0,spawnIndex:0};
     this.spawnFlag();
   }
@@ -167,7 +176,7 @@ export class Game {
     let [vx,vz]=norm(ax,az);
     if(Math.abs(ax)+Math.abs(az)<.001){vx=0;vz=0;}
     // Progression bonuses are server-provided, never accepted in client INPUT packets.
-    let speed=TANKS[t.kind].speed*(1+.015*(t.upgrades?.speed||0))*(t.boostTime>0?1.25:1);
+    let speed=TANKS[t.kind].speed*(1+.015*(t.upgrades?.speed||0))*(t.boostTime>0?1.25:1)*(t.slowTime>0?.5:1);
     if(t.abilityTime>0&&TANKS[t.kind].ability==='accel')speed*=1.3;
     // The flag speed reduction is a prototype rule, not original historical data.
     if(this.mode==='FLAG_HOLD'&&this.flag.holder===t.id)speed*=.9;
@@ -234,7 +243,7 @@ export class Game {
     damage*=Math.max(.5,1-.015*(t.upgrades?.defense||0));
     const hpBefore=t.hp;
     if(t.kind==='H'&&(WEAPONS[weapon]?.beam||weapon==='plasma'))damage*=.5;
-    const absorb=Math.min(t.shield,damage*(WEAPONS[weapon]?.shieldShare??.7));
+    const absorb=weapon==='vampire'?0:Math.min(t.shield,damage*(WEAPONS[weapon]?.shieldShare??.7));
     t.shield-=absorb;t.hp=Math.max(0,t.hp-(damage-absorb));t.lastDamage=this.tick;
     if(source&&source.id!==t.id){
       source.damage+=absorb+hpBefore-t.hp;
@@ -252,7 +261,7 @@ export class Game {
       this.damageContributors.delete(t.id);
       for(const b of this.projectiles)if(b.owner===t.id&&WEAPONS[b.kind]?.mine)b.expireAt=Math.min(b.expireAt??Infinity,this.tick+5);
       if(source&&source.id!==t.id){source.kills++;if(this.mode!=='FLAG_HOLD')source.score++;if(this.mode==='FFA'){/* timed only */}
-        else if(this.mode==='TDM'){this.scores[source.team]++;if(this.scores[source.team]>=this.target)this.ended=true;}}
+        else if(this.mode==='TDM'){this.scores[source.team]++;if(this.scores[source.team]>=this.target&&!this.deferVictory)this.ended=true;}}
       if(this.flag.holder===t.id){this.flag.holder=null;this.flag.respawn=0;this.flag.holdTime=0;this.flag.x=t.x;this.flag.z=t.z;}
       this.events.push({type:'death',x:t.x,z:t.z,id:t.id,owner});
     }
@@ -267,7 +276,7 @@ export class Game {
     }
   }
   respawnTank(t){
-    const points=this.mode==='FFA'?FFA_SPAWNS:t.team===RED?SPAWN_RED:SPAWN_BLUE;
+    const points=this.mode==='FFA'||this.teamCount>2?FFA_SPAWNS:t.team===RED?SPAWN_RED:SPAWN_BLUE;
     const spots=[...points].filter(([x,z])=>this.isWalkable(x,z)&&this.tanks.every(o=>!o.alive||o.id===t.id||Math.hypot(o.x-x,o.z-z)>=2*RADIUS+.05));
     spots.sort((a,b)=>{
       const dist=p=>Math.min(...this.tanks.filter(o=>o.alive&&o.team!==t.team&&o.id!==t.id).map(o=>Math.hypot(o.x-p[0],o.z-p[1])),99);
@@ -276,7 +285,7 @@ export class Game {
     if(!spots.length){t.respawn=.25;return;}
     [t.x,t.z]=spots[0];
     this.damageContributors.delete(t.id);t.vx=0;t.vz=0;t.aiRoute=null;t.aiGoalX=null;t.aiGoalZ=null;
-    t.hp=t.maxHp;t.shield=t.maxShield;t.alive=true;t.respawn=0;t.cooldown=.8;t.boostTime=0;t.abilityTime=0;t.ammo=initialAmmo();
+    t.hp=t.maxHp;t.shield=t.maxShield;t.alive=true;t.respawn=0;t.cooldown=.8;t.boostTime=0;t.abilityTime=0;t.vampireTime=0;t.stunTime=0;t.slowTime=0;t.ammo=initialAmmo();
     // Repair/shield charges are per-life caps. Official matches additionally
     // obey the actual reserved inventory left from all previous lives.
     t.repair=Math.min(2,t.itemsRemaining?.repair??2);
@@ -284,42 +293,68 @@ export class Game {
     this.events.push({type:'respawn',id:t.id,x:t.x,z:t.z});
   }
   useItem(t,index){
-    const names=['repair','speed_boost','shield_cell','radar_ping','smoke','team_repair'];
-    const item=names[index-1];
-    if(t?.itemsRemaining && (!item||(t.itemsRemaining[item]||0)<=0))return false;
-    const consumed=()=>{
-      if(!t.itemsRemaining)return;
-      t.itemsRemaining[item]--;
-      if(!t.itemsUsed)t.itemsUsed={};
-      t.itemsUsed[item]=(t.itemsUsed[item]||0)+1;
-    };
-    if(!t||!t.alive)return false;
-    if(index===1&&t.repair>0&&t.repairCooldown<=0&&t.hp<t.maxHp){
-      t.hp=Math.min(t.maxHp,t.hp+30);t.repair--;t.repairCooldown=25;
-      this.events.push({type:'repair',id:t.id,x:t.x,z:t.z});consumed();return true;
-    }
-    if(index===2&&t.boostCooldown<=0){
-      t.boostTime=5;t.boostCooldown=30;
-      this.events.push({type:'boost',id:t.id,x:t.x,z:t.z});consumed();return true;
-    }
-    if(index===3&&t.shieldCells>0&&t.shieldCooldown<=0&&t.shield<t.maxShield){
-      t.shield=Math.min(t.maxShield,t.shield+35);t.shieldCells--;t.shieldCooldown=25;
-      this.events.push({type:'shield',id:t.id,x:t.x,z:t.z});consumed();return true;
-    }
-    if(index===4&&t.radarCooldown<=0){
-      t.radarTime=5;t.radarCooldown=35;
-      this.events.push({type:'radar',id:t.id,x:t.x,z:t.z});consumed();return true;
-    }
-    if(index===5&&t.smokeCooldown<=0){
-      t.smokeCooldown=35;this.smokes.push({id:++this.nextBullet,x:t.x,z:t.z,time:6,team:t.team,radius:5});
-      this.events.push({type:'smoke',id:t.id,x:t.x,z:t.z});consumed();return true;
-    }
-    if(index===6&&t.teamRepairCooldown<=0&&!this.repairFields.some(f=>f.time>0&&(this.mode==='FFA'?f.owner===t.id:f.team===t.team))){
-      t.teamRepairCooldown=60;
+    if(!t||!t.alive||this.ended||!Number.isInteger(index)||index<1||index>7)return false;
+    const item=(t.itemSlots||DEFAULT_ITEM_SLOTS)[index-1];
+    if(!Object.hasOwn(ITEMS,item))return false;
+    if(t.itemsRemaining&&(t.itemsRemaining[item]||0)<=0)return false;
+    t.itemCooldowns??={};
+    if((t.itemCooldowns[item]||0)>0)return false;
+    const enemies=()=>this.tanks.filter(other=>other.alive&&other.id!==t.id&&(this.mode==='FFA'||other.team!==t.team));
+    const nearest=()=>enemies().sort((a,b)=>Math.hypot(a.x-t.x,a.z-t.z)-Math.hypot(b.x-t.x,b.z-t.z))[0];
+    if(item==='repair'){
+      if(t.repair<=0||t.hp>=t.maxHp)return false;
+      t.hp=Math.min(t.maxHp,t.hp+30);t.repair--;
+      this.events.push({type:'repair',id:t.id,x:t.x,z:t.z});
+    }else if(item==='shield_cell'){
+      if(t.shieldCells<=0||t.shield>=t.maxShield)return false;
+      t.shield=Math.min(t.maxShield,t.shield+35);t.shieldCells--;
+      this.events.push({type:'shield',id:t.id,x:t.x,z:t.z});
+    }else if(item==='speed_boost'){
+      t.boostTime=5;this.events.push({type:'boost',id:t.id,x:t.x,z:t.z});
+    }else if(item==='radar_ping'){
+      t.radarTime=5;this.events.push({type:'radar',id:t.id,x:t.x,z:t.z});
+    }else if(item==='smoke'){
+      this.smokes.push({id:++this.nextBullet,x:t.x,z:t.z,time:6,team:t.team,radius:5});
+      this.events.push({type:'smoke',id:t.id,x:t.x,z:t.z});
+    }else if(item==='team_repair'){
+      if(this.repairFields.some(f=>f.time>0&&(this.mode==='FFA'?f.owner===t.id:f.team===t.team)))return false;
       this.repairFields.push({id:++this.nextBullet,x:t.x,z:t.z,time:5,team:t.team,owner:t.id,radius:7});
-      this.events.push({type:'teamRepair',id:t.id,x:t.x,z:t.z});consumed();return true;
+      this.events.push({type:'teamRepair',id:t.id,x:t.x,z:t.z});
+    }else if(item==='battlefield'){
+      const targets=enemies();
+      if(!targets.length)return false;
+      this.deferVictory=true;
+      try{for(const enemy of targets){enemy.shield=0;this.hit(enemy,enemy.hp+1,t.id,'battlefield');}}
+      finally{this.deferVictory=false;}
+      if(this.mode==='TDM'&&this.scores[t.team]>=this.target)this.ended=true;
+      this.events.push({type:'itemEffect',item,id:t.id,x:t.x,z:t.z});
+    }else if(item==='vampire'){
+      if(!enemies().length)return false;
+      t.vampireTime=5;
+      this.events.push({type:'itemEffect',item,id:t.id,x:t.x,z:t.z});
+    }else if(item==='ammo_double'){
+      let changed=false;
+      for(const [weapon,w] of Object.entries(WEAPONS)){
+        if(w.ammo<0)continue;
+        const before=t.ammo[weapon]||0,after=Math.min(9999,before*2);
+        if(after>before){t.ammo[weapon]=after;changed=true;}
+      }
+      if(!changed)return false;
+      this.events.push({type:'itemEffect',item,id:t.id,x:t.x,z:t.z});
+    }else if(item==='stun'||item==='slow'){
+      const victim=nearest();
+      if(!victim)return false;
+      if(item==='stun')victim.stunTime=Math.max(victim.stunTime||0,5);
+      else victim.slowTime=Math.max(victim.slowTime||0,10);
+      this.events.push({type:'itemEffect',item,id:t.id,targetId:victim.id,x:victim.x,z:victim.z});
     }
-    return false;
+    t.itemCooldowns[item]=ITEMS[item].cooldown;
+    if(t.itemsRemaining){
+      t.itemsRemaining[item]--;
+      t.itemsUsed??={};
+      t.itemsUsed[item]=(t.itemsUsed[item]||0)+1;
+    }
+    return true;
   }
   useAbility(t){
     if(!t||!t.alive||t.abilityCooldown>0||t.hp<=14)return false;
@@ -378,7 +413,7 @@ export class Game {
     if(Math.hypot(target.x-t.x,target.z-t.z)<(WEAPONS[t.weapon]?.range||90)*.85
       &&this.lineClear(t.x,t.z,target.x,target.z)
       &&this.rng()<(targetInSmoke?.13:.70))this.fire(t);
-    if(t.hp<t.maxHp*.4&&t.repair>0)this.useItem(t,1);
+    if(t.hp<t.maxHp*.4&&t.repair>0&&(!t.itemSlots||t.itemSlots[0]==='repair'))this.useItem(t,1);
     if(this.mode==='FLAG_HOLD'&&this.flag.holder===t.id&&!t.boostTime)this.useItem(t,2);
   }
   update(dt,input={},inputsById={}){
@@ -391,20 +426,32 @@ export class Game {
     const reverseActors=(this.updateStep++%2)===1;
     for(let actorIndex=0;actorIndex<this.tanks.length;actorIndex++){
       const t=this.tanks[reverseActors?this.tanks.length-1-actorIndex:actorIndex];
-      for(const key of ['cooldown','repairCooldown','boostCooldown','boostTime','shieldCooldown','radarCooldown','radarTime','smokeCooldown','teamRepairCooldown','abilityCooldown','abilityTime']) t[key]=Math.max(0,t[key]-dt);
+      for(const key of ['cooldown','repairCooldown','boostCooldown','boostTime','shieldCooldown','radarCooldown','radarTime','smokeCooldown','teamRepairCooldown','abilityCooldown','abilityTime','stunTime','slowTime']) t[key]=Math.max(0,(t[key]||0)-dt);
+       for(const [item,remaining] of Object.entries(t.itemCooldowns||{}))t.itemCooldowns[item]=Math.max(0,remaining-dt);
       if(!t.alive){t.respawn-=dt;if(t.respawn<=0)this.respawnTank(t);continue;}
       // Shield recovery after the last 6s with no damage (prototype).
       if(this.tick-t.lastDamage>6)t.shield=Math.min(t.maxShield,t.shield+4*dt);
       if(t.abilityTime>0){t.hp=Math.max(1,t.hp-2*dt);}
       if(this.humanIds?this.humanIds.has(t.id):t.id==='player'){
         const cmd=this.humanIds ? inputsById[t.id]||{} : input;
-        this.move(t,cmd.dx||0,cmd.dz||0,dt);
+        if(t.stunTime<=0)this.move(t,cmd.dx||0,cmd.dz||0,dt);else {t.vx=0;t.vz=0;}
         if(Number.isFinite(cmd.aimYaw))t.aimYaw=cmd.aimYaw;
         if(cmd.weapon&&WEAPONS[cmd.weapon])t.weapon=cmd.weapon;
-        if(cmd.fire)this.fire(t);
-        if(cmd.item)this.useItem(t,cmd.item);
-        if(cmd.ability)this.useAbility(t);
-      }else this.ai(t,dt);
+        if(t.stunTime<=0&&cmd.fire)this.fire(t);
+        if(t.stunTime<=0&&cmd.item)this.useItem(t,cmd.item);
+        if(t.stunTime<=0&&cmd.ability)this.useAbility(t);
+      }else if(t.stunTime<=0)this.ai(t,dt);
+    }
+    for(const caster of this.tanks){
+      if(!caster.alive||caster.vampireTime<=0)continue;
+      const elapsed=Math.min(dt,caster.vampireTime);
+      caster.vampireTime=Math.max(0,caster.vampireTime-dt);
+      for(const victim of this.tanks){
+        if(!victim.alive||victim.id===caster.id||(this.mode!=='FFA'&&victim.team===caster.team))continue;
+        const hpBefore=victim.hp;
+        this.hit(victim,8*elapsed,caster.id,'vampire');
+        caster.hp=Math.min(caster.maxHp,caster.hp+hpBefore-victim.hp);
+      }
     }
     for(const field of this.repairFields){
       field.time=Math.max(0,field.time-dt);
@@ -510,7 +557,7 @@ export class Game {
       return {title:leaderboard[0].id==='player'?'你贏了！':'對戰結束',rank:leaderboard.findIndex(t=>t.id==='player')+1,kills:p.kills,deaths:p.deaths,score:p.score,teamScore:null};
     }
     const myTeam=this.tanks[0]?.team??RED;
-    const winner=this.scores[RED]===this.scores[BLUE]?'平手':this.scores[myTeam]>this.scores[1-myTeam]?'你的小隊獲勝！':'敵隊獲勝';
+    const best=Math.max(...this.scores);const winner=this.scores[myTeam]===best&&this.scores.filter(v=>v===best).length>1?'平手':this.scores[myTeam]===best?'你的小隊獲勝！':'敵隊獲勝';
     return {title:winner,rank:null,kills:p.kills,deaths:p.deaths,score:p.score,teamScore:[...this.scores]};
   }
 }
