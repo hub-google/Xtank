@@ -260,7 +260,7 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
    player.slot=slotId;player.seq=-1;player.returned=false;
    send(player.ws,{type:'START',mode:r.mode,mapId:r.mapId,slotId,
     roundId,roomId:r.id,seed,rulesetCode,ruleClass:r.ruleClass,
-    official:!!official,allowedWeapons:official?[...player.allowedWeapons]:null,itemSlots:[...tank.itemSlots]});
+    official:!!official,allowedWeapons:official?[...player.allowedWeapons]:null,itemSlots:[...(game.tanks.find(t=>t.id===slotId)?.itemSlots||DEFAULT_ITEM_SLOTS)]});
   }
   lobby(r);
   broadcastSpectators(r,{type:'START',mode:r.mode,mapId:r.mapId,
