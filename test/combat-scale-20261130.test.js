@@ -18,14 +18,14 @@ test('square corner hit and upgraded bilateral collision damage',()=>{
  const base=run(0),up=run(10);assert.ok(base[0]>0&&base[1]>0);assert.equal(up[0],base[0]);assert.ok(up[1]>base[1]*2);
 });
 
-test('all 448 attacker × defender × weapon combinations cause actual HP and shield loss',()=>{
+test('all 1472 attacker × defender × weapon combinations cause actual HP and shield loss',()=>{
  for(const attacker of Object.keys(TANKS))for(const defender of Object.keys(TANKS))for(const weapon of Object.keys(WEAPONS)){
   const g=new Game({mode:'FFA',size:2,selectedTank:attacker}),[p,e]=g.tanks;
   g.obstacles=[];g.humanIds=new Set([p.id,e.id]);
   Object.assign(p,{x:100,z:100,aimYaw:0,weapon});
   Object.assign(e,{kind:defender,x:100,z:85,hp:TANKS[defender].hp,maxHp:TANKS[defender].hp,shield:TANKS[defender].shield,maxShield:TANKS[defender].shield});
   assert.equal(g.fire(p),true);
-  if(weapon==='mine'){p.z=105;for(let i=0;i<20;i++)g.update(.05);e.z=99;}
+  if(WEAPONS[weapon].mine){p.z=105;for(let i=0;i<20;i++)g.update(.05);e.z=99;}
   for(let i=0;i<40;i++)g.update(.05);
   const label=attacker+' / '+defender+' / '+weapon;
   assert.ok(e.hp<e.maxHp,label+' HP');assert.ok(e.shield<e.maxShield,label+' shield');

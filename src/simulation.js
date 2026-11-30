@@ -214,9 +214,12 @@ export class Game {
       const owned=this.projectiles.filter(p=>p.alive&&WEAPONS[p.kind]?.mine&&p.owner===t.id);
       if(owned.length>=3)owned[0].alive=false;
     }
+    // Ground-aimed artillery: use the distance of the first visible enemy along the aim ray; otherwise land at max range.
+    const arcTarget=w.arc?this.tanks.filter(v=>v.alive&&v.id!==t.id&&(this.mode==='FFA'||v.team!==t.team)&&!(v.kind==='S'&&v.abilityTime>0)).map(v=>{const x=v.x-t.x,z=v.z-t.z;return {along:x*dx+z*dz,across:Math.abs(x*dz-z*dx)};}).filter(v=>v.along>2&&v.along<=w.range&&v.across<=Math.min(2,w.splash*.5)).sort((a,b)=>a.along-b.along)[0]:null;
+    const arcRange=w.arc?Math.max(2,Math.min(w.range,arcTarget?arcTarget.along-.95:w.range)):undefined;
     this.projectiles.push({id:++this.nextBullet,owner:t.id,team:t.team,kind:t.weapon,
       x:w.mine?t.x:t.x+dx*.95,z:w.mine?t.z:t.z+dz*.95,
-      vx:dx*w.speed,vz:dz*w.speed,travel:0,age:0,y:w.mine?.13:.84,alive:true});
+      vx:dx*w.speed,vz:dz*w.speed,travel:0,age:0,y:w.mine?.13:.84,arcRange,alive:true});
     this.events.push({type:'fire',x:t.x,z:t.z,owner:t.id,weapon:t.weapon});
     return true;
   }
@@ -418,7 +421,7 @@ export class Game {
       if(w.mine){
         if(b.age>15||(b.expireAt!==undefined&&this.tick>=b.expireAt)){b.alive=false;continue;}
         if(b.age>.8&&this.tanks.some(t=>t.alive&&t.id!==b.owner&&(this.mode==='FFA'||t.team!==b.team)
-          &&Math.hypot(t.x-b.x,t.z-b.z)<1.25)){
+          &&Math.hypot(t.x-b.x,t.z-b.z)<=RADIUS*2+w.radius)){
           b.alive=false;this.detonate(b);
         }
         continue;
@@ -441,10 +444,11 @@ export class Game {
       const step=Math.max(1,Math.ceil(w.speed*dt/.15)),dx=b.vx*dt/step,dz=b.vz*dt/step;
       for(let k=0;k<step;k++){
         b.x+=dx;b.z+=dz;b.travel+=Math.hypot(dx,dz);
-        if(w.arc)b.y=.84+4*w.arc*Math.max(0,b.travel/w.range)*Math.max(0,1-b.travel/w.range);
+        const flightRange=b.arcRange??w.range;
+        if(w.arc)b.y=.84+4*w.arc*Math.min(1,b.travel/flightRange)*Math.max(0,1-b.travel/flightRange);
         const inBounds=b.x>w.radius+.8&&b.x<WIDTH-w.radius-.8&&b.z>w.radius+.8&&b.z<DEPTH-w.radius-.8;
         const terrainBlocked=w.arc&&inBounds?blocked(b.x,b.z,w.radius,this.obstacles.filter(o=>o.height>=b.y-w.radius)):this.blocked(b.x,b.z,w.radius);
-        if(terrainBlocked||b.travel>w.range){
+        if(terrainBlocked||b.travel>=flightRange){
           b.alive=false;this.detonate(b);break;
         }
         if(w.proximity&&this.tanks.some(t=>t.alive&&t.id!==b.owner&&(this.mode==='FFA'||t.team!==b.team)&&Math.hypot(t.x-b.x,t.z-b.z)<=w.proximity&&this.lineClear(b.x,b.z,t.x,t.z))){b.alive=false;this.detonate(b);break;}
