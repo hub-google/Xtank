@@ -61,7 +61,7 @@ const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, .08, 650)
 camera.position.set(WIDTH/2,24,DEPTH/2+26);
 camera.lookAt(WIDTH/2,0,DEPTH/2);
 let renderer;
-try{renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});}
+try{renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});}
 catch(error){
  const warning=el('startupWarning');warning.hidden=false;
  warning.textContent='此裝置無法啟動 3D 圖形引擎。請更新顯示驅動程式、開啟硬體加速，或改用支援 WebGL 的環境。原因：'+error.message;
