@@ -40,7 +40,7 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
  const {Game,TANKS,MAPS,ITEMS,DEFAULT_ITEM_SLOTS}=engine;
  const rooms=new Map();
  const lobbyChat=new Set(),lobbyHistory=[];
- const configOf=m=>({capacity:m.capacity??8,minutes:m.minutes??10,flagTarget:m.flagTarget??5,killTarget:m.killTarget??30,teamCount:m.teamCount??2});
+ const configOf=m=>({capacity:m.capacity??8,minutes:m.minutes??10,flagTarget:m.flagTarget??5,killTarget:m.killTarget??30,teamCount:Math.max(2,Math.min(m.capacity??8,m.teamCount??2))});
  const configOK=c=>Number.isInteger(c.capacity)&&c.capacity>=2&&c.capacity<=8&&Number.isInteger(c.minutes)&&c.minutes>=1&&c.minutes<=60&&Number.isInteger(c.flagTarget)&&c.flagTarget>=1&&c.flagTarget<=20&&Number.isInteger(c.killTarget)&&c.killTarget>=1&&c.killTarget<=200&&Number.isInteger(c.teamCount)&&c.teamCount>=2&&c.teamCount<=c.capacity;
  const teamLimit=(r,t)=>Math.floor((r.capacity-1-t)/(r.mode==='FLAG_HOLD'?2:r.teamCount??2))+1;
  const serverRegion=String(process.env.XTANK_SERVER_REGION||'').trim().slice(0,40).replace(/[\u0000-\u001f\u007f]/g,'');
