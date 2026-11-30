@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {TANK_SIZE} from './simulation.js';
+import {finishTankVisual} from './tank-finish.js';
 
 // Hand-built low-poly meshes based on the eight 2002 vehicle images supplied by the player.
 // Small source images do not establish unseen rear details; these are reconstructions.
@@ -236,6 +237,8 @@ export function createTankVisual(kind){
    barrel(side*.31,.18,-.14,.53,black,.112);
   }
  }else{hull(body,armor,w,l,h,.65,shape);turret.position.y=.68;barrel(0,.15,-.23,gun);}
+ // Build the complete high-detail renderable asset before measuring/scaling it.
+ finishTankVisual(kind,{body,turret});
  Object.assign(root.userData,{body,turret,wheels,treads,barrels,radar,hover,kind});
  const bounds=new THREE.Box3().setFromObject(root),size=bounds.getSize(new THREE.Vector3());
  const scale=TANK_SIZE/Math.max(size.x,size.z);
