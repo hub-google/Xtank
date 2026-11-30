@@ -133,13 +133,9 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
   if(official&&serviceStatus.enabled)
    return send(p.ws,{type:'ERROR',code:'SERVER_MAINTENANCE',message:serviceStatus.notice});
   if(p.id!==r.hostId||r.phase!=='lobby')return send(p.ws,{type:'ERROR',code:'NOT_HOST_OR_PHASE'});
-  if(members(r).filter(v=>v.ws).length<2)return send(p.ws,{type:'ERROR',code:'NEED_TWO_PLAYERS'});
-   if(official&&members(r).some(v=>v.ws&&!v.ready))return send(p.ws,{type:'ERROR',code:'PLAYERS_NOT_READY'});
-   if(r.mode!=='FFA'){
-     const live=members(r).filter(v=>v.ws);
-     if(!live.some(v=>v.team===0)||!live.some(v=>v.team===1))
-       return send(p.ws,{type:'ERROR',code:'NEED_BOTH_TEAMS'});
-   }
+  if(members(r).filter(v=>v.ws).length<1)return send(p.ws,{type:'ERROR',code:'NEED_PLAYER'});
+   if(official&&members(r).some(v=>v.ws&&!v.ready&&v.id!==r.hostId))return send(p.ws,{type:'ERROR',code:'PLAYERS_NOT_READY'});
+   p.ready=true; // Empty seats, including opposing team, are filled by AI.
   if(official){
    r.phase='countdown';r.countdownDeadline=Date.now()+5000;r.lastCountdownSecond=5;
    broadcast(r,{type:'COUNTDOWN',seconds:5});lobby(r);
@@ -187,14 +183,14 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
     if(!p.accountUserId)throw Error('PLAYER_NOT_AUTHENTICATED');
     // Refetch from DB every round: last round's consumed/refunded stock
     // cannot be reused as the next round's authoritative quantity.
-    const currentProfile=await official.currentLoadout(p.accountUserId,p.tank);
+    const currentProfile=await official.currentLoadout(p.accountUserId,p.tank,p.vehicleId);
     p.allowedWeapons=currentProfile.allowedWeapons;
     p.upgrades=currentProfile.upgrades;
     p.itemsAvailable=currentProfile.itemsAvailable;
     await official.reserve(roundId,p.accountUserId,p.itemsAvailable);
    }
    if(r.phase!=='allocating'||r.roundId!==roundId||
-      prepared.length<2||prepared.some(p=>!p.ws||!p.ready||!r.people.has(p.id)))
+      prepared.length<1||prepared.some(p=>!p.ws||!p.ready||!r.people.has(p.id)))
       throw Error('ROOM_CHANGED_DURING_RESERVATION');
    launch(r);
   }catch(error){
@@ -215,11 +211,11 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
   const game=new Game({mode:r.mode,mapId:r.mapId,selectedTank:'X',size:r.capacity,minutes:r.minutes,flagTarget:r.flagTarget,seed});
   if(testRoundSeconds!==null)game.time=testRoundSeconds;
   game.humanIds=new Set();
-  const inputs=new Map(),accountBySlot=new Map(),starts=[];
+  const inputs=new Map(),accountBySlot=new Map(),vehicleBySlot=new Map(),starts=[];
   const slots=Array.from({length:game.tanks.length},(_,i)=>i);
   const chosen=new Set();
   const connected=members(r).filter(x=>x.ws?.readyState===WebSocket.OPEN);
-  if(connected.length<2)throw Error('MATCH_PLAYERS_DISCONNECTED');
+  if(connected.length<1)throw Error('MATCH_PLAYERS_DISCONNECTED');
   for(let i=0;i<connected.length;i++){
    const player=connected[i];
    if(!TANKS[player.tank])throw Error('INVALID_TANK');
@@ -245,7 +241,7 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
     tank.repair=Math.min(tank.repair,tank.itemsRemaining.repair||0);
     tank.shieldCells=Math.min(tank.shieldCells,tank.itemsRemaining.shield_cell||0);
     tank.weapon=player.allowedWeapons.values().next().value;
-    accountBySlot.set(tank.id,player.accountUserId);
+    accountBySlot.set(tank.id,player.accountUserId);if(player.vehicleId)vehicleBySlot.set(tank.id,player.vehicleId);
    }
    game.humanIds.add(tank.id);
    inputs.set(tank.id,{dx:0,dz:0,aimYaw:0,fire:false,item:0,ability:false});
@@ -253,7 +249,7 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
   }
   const roundId=r.roundId||id();
   // All validations succeeded: commit one coherent match state and publish START.
-  r.game=game;r.inputs=inputs;r.accountBySlot=accountBySlot;
+  r.game=game;r.inputs=inputs;r.accountBySlot=accountBySlot;r.vehicleBySlot=vehicleBySlot;
   r.phase='live';r.roundId=roundId;r.events=[];r.snapCount=0;
   r.seed=seed;r.rulesetCode=rulesetCode;r.startedAt=Date.now();
   r.persistStarted=false;r.officialMatchId=null;
@@ -319,8 +315,8 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
       try{
         const verified=m.type==='SPECTATE'
           ?await official.authenticateSpectator(m.accessToken)
-          :await official.authenticate(m.accessToken,m.tank);
-        m.name=verified.name;m.accountUserId=verified.player_id;m.allowedWeapons=verified.allowedWeapons;m.upgrades=verified.upgrades;m.itemsAvailable=verified.itemsAvailable;
+          :await official.authenticate(m.accessToken,m.tank,m.vehicleId);
+        m.name=verified.name;m.accountUserId=verified.player_id;m.vehicleId=verified.vehicleId||null;m.tank=verified.tank_id||m.tank;m.allowedWeapons=verified.allowedWeapons;m.upgrades=verified.upgrades;m.itemsAvailable=verified.itemsAvailable;
       }catch(err){ws._xtankAuthPending=false;return send(ws,{type:'ERROR',code:'AUTH_FAILED',message:err.message});}
       ws._xtankAuthPending=false;
       if(ws.readyState!==WebSocket.OPEN)return;
@@ -409,7 +405,7 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
     try{
      let verified;
      if(official){
-      try{verified=await official.authenticate(m.accessToken,old.tank);}
+      try{verified=await official.authenticate(m.accessToken,old.tank,old.vehicleId);}
       catch(error){return send(ws,{type:'ERROR',code:'AUTH_FAILED'});}
       if(verified.player_id!==old.accountUserId)return send(ws,{type:'ERROR',code:'WRONG_ACCOUNT'});
      }
@@ -572,7 +568,7 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
  function makePlayer(m,ws){
   const tank=TANKS[m.tank]?m.tank:'X';
   return {id:id(),token:id()+id(),name:String(m.name||'Player').replace(/[<>]/g,'').slice(0,20),
-   tank,ready:false,ws,seq:-1,slot:null,lastSeen:Date.now(),accountUserId:m.accountUserId||null,allowedWeapons:m.allowedWeapons||null,upgrades:m.upgrades||null,itemsAvailable:m.itemsAvailable||null};
+   tank,vehicleId:m.vehicleId||null,ready:false,ws,seq:-1,slot:null,lastSeen:Date.now(),accountUserId:m.accountUserId||null,allowedWeapons:m.allowedWeapons||null,upgrades:m.upgrades||null,itemsAvailable:m.itemsAvailable||null};
  }
  // Drive exactly 50 ms of simulation per fixed step, including catch-up after
  // short scheduler stalls. Poll at 25 ms to reduce jitter without doubling ticks.
@@ -584,7 +580,7 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
     void refundAbortedRoom(r);
    if(r.phase==='countdown'){
      const live=members(r).filter(member=>member.ws);
-     if(live.length<2||live.some(member=>!member.ready))cancelCountdown(r);
+     if(live.length<1||live.some(member=>!member.ready))cancelCountdown(r);
      else if(Date.now()>=r.countdownDeadline){
        const task=prepareOfficialLaunch(r);
        r.allocationTask=task;

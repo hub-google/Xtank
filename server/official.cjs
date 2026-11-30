@@ -65,10 +65,11 @@ function officialService({onSettlement}={}){
         body:{p_player_ids:playerIds}
       });
     },
-    async currentLoadout(playerId,tankId){
-      const state=await request('/rest/v1/rpc/xtank_official_loadout_snapshot',{
-        body:{p_player_id:playerId,p_tank_id:tankId}
+    async currentLoadout(playerId,tankId,vehicleId){
+      const state=await request(vehicleId?'/rest/v1/rpc/xtank_official_vehicle_snapshot':'/rest/v1/rpc/xtank_official_loadout_snapshot',{
+        body:vehicleId?{p_player_id:playerId,p_vehicle_id:vehicleId}:{p_player_id:playerId,p_tank_id:tankId}
       });
+      if(vehicleId&&state.tank_id!==tankId)throw Error('VEHICLE_TYPE_MISMATCH');
       const allowed=['hurricane','death_knight','vulcan','plasma','chemical','ion_missile','mine'];
       if(!Array.isArray(state?.weapons)||!state.weapons.length||state.weapons.length>7||
          state.weapons.some(weapon=>!allowed.includes(weapon)))
@@ -128,7 +129,7 @@ function officialService({onSettlement}={}){
       if(dash.profile?.player_id!==user.id)throw Error('UNAUTHORIZED_PLAYER');
       return {player_id:user.id,name:dash.profile.display_name};
     },
-    async authenticate(token,tankId){
+    async authenticate(token,tankId,vehicleId){
       if(typeof token!=='string'||token.length<80)throw Error('LOGIN_REQUIRED');
       const u=await request('/auth/v1/user',{token,method:'GET'});
       if(!u.id)throw Error('INVALID_LOGIN');
@@ -137,6 +138,8 @@ function officialService({onSettlement}={}){
       if(u.is_anonymous===true)throw Error('UPGRADE_ACCOUNT_REQUIRED');
       const dash=await request('/rest/v1/rpc/xtank_player_api',{token,body:{p_action:'dashboard',p_payload:{}}});
       if(dash.profile?.player_id!==u.id)throw Error('UNAUTHORIZED_PLAYER');
+      if(vehicleId){const state=await request('/rest/v1/rpc/xtank_official_vehicle_snapshot',{body:{p_player_id:u.id,p_vehicle_id:vehicleId}});if(state.tank_id!==tankId)throw Error('VEHICLE_TYPE_MISMATCH');const snapshot=await this.currentLoadout(u.id,tankId,vehicleId);return {player_id:u.id,name:state.name,tank_id:state.tank_id,vehicleId,...snapshot};}
+      if(process.env.NODE_ENV!=='test')throw Error('VEHICLE_SELECTION_REQUIRED');
       if(!dash.tanks?.some(t=>t.tank_id===tankId))throw Error('TANK_NOT_OWNED');
       const active=dash.loadouts?.find(l=>l.tank_id===tankId&&l.is_selected);
       const equipment=active?dash.slots.filter(s=>s.loadout_id===active.loadout_id&&s.slot_type==='weapon').map(s=>s.weapon_id):['hurricane'];
@@ -172,7 +175,7 @@ function officialService({onSettlement}={}){
         const rank=ffa.findIndex(x=>x.id===t.id)+1;
         const flag=g.mode==='FLAG_HOLD';
         const won=g.mode==='FFA'?rank===1:g.scores[t.team]===g.scores[1-t.team]?null:g.scores[t.team]>g.scores[1-t.team];
-        return {slot:i+1,player_id:owner||null,tank_id:t.kind,team:t.team,kills:t.kills,deaths:t.deaths,assists:t.assists||0,
+        return {slot:i+1,player_id:owner||null,vehicle_id:room.vehicleBySlot?.get(t.id)||null,tank_id:t.kind,team:t.team,kills:t.kills,deaths:t.deaths,assists:t.assists||0,
           damage:Math.round(t.damage||0),flag_scores:flag?t.score:0,placement:g.mode==='FFA'?rank:null,is_winner:won,
           items_used:owner?{...(t.itemsUsed||{})}:{}};
       });
