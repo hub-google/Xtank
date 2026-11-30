@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {TANKS} from './simulation.js';
 import {createTankVisual,disposeTankVisual,animateTankVisual} from './tank-visuals.js';
 import {garageCameraDistance} from './garage-framing.js';
+import {createStudioReflection} from './tank-surface.js';
 
 const thumbnailCache=new Map();
 // One low-cost 3D renderer per open garage, disposed when the panel changes.
@@ -9,6 +10,8 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTar
  if(!root)return ()=>{};
  const scene=new THREE.Scene();
  scene.background=new THREE.Color(0x14171b);
+ const studioReflection=createStudioReflection();
+ if(studioReflection){scene.environment=studioReflection;scene.environmentIntensity=1.35;}
  const camera=new THREE.PerspectiveCamera(38,1.8,.1,100);
  const cameraDirection=new THREE.Vector3(3.1,2.3,4.8).normalize();
  const sphere=new THREE.Sphere();
@@ -111,6 +114,7 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTar
   renderer.domElement.removeEventListener('pointermove',onMove);
   renderer.domElement.removeEventListener('pointerup',onUp);
   renderer.domElement.removeEventListener('pointercancel',onUp);
+  studioReflection?.dispose();
   renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();select.remove();
  };
 }
