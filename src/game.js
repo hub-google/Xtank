@@ -357,7 +357,8 @@ const legacyWeaponKeys=['hurricane','death_knight','vulcan','plasma','chemical',
 const allWeaponKeys=[...legacyWeaponKeys,'flak','tomahawk'];
 let weaponKeys=[...legacyWeaponKeys];
 function battleWeaponKeys(allowed,preferred){
- const requested=allowed?[...allowed]:[preferred,'flak','tomahawk'].filter(k=>allWeaponKeys.includes(k));
+ if(!allowed){const keys=[...legacyWeaponKeys];if(preferred==='flak')keys[4]='flak';if(preferred==='tomahawk')keys[5]='tomahawk';return keys;}
+ const requested=[...allowed].filter(k=>allWeaponKeys.includes(k));
  if(allowed&&!requested.some(k=>!legacyWeaponKeys.includes(k)))return [...legacyWeaponKeys];
  return [...new Set([...requested,...legacyWeaponKeys])].slice(0,7);
 }

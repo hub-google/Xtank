@@ -39,6 +39,19 @@ async function main(){
     await page.screenshot({path:'feature-results/weapon-'+weapon+'.png'});
    });
   }
+  for(const [weapon,name] of [['flak','高射炮'],['tomahawk','戰斧飛彈']]){
+   await check('weapon-'+weapon,async()=>{
+    await page.evaluate(weapon=>localStorage.setItem('xtank_practice_gear_v1',JSON.stringify({weapon})),weapon);
+    await start();
+    await wait(k=>window.xtankDiagnostics().match.tanks[0].weapon===k,weapon);
+    if(!(await page.locator('#weaponList').innerText()).includes(name))throw Error('Missing new weapon HUD label');
+    await page.keyboard.down('Space');
+    try{await wait(k=>window.xtankDiagnostics().events.some(e=>e.type==='fire'&&e.owner==='player'&&e.weapon===k),weapon)}finally{await page.keyboard.up('Space');}
+    await page.screenshot({path:'feature-results/weapon-'+weapon+'.png'});
+   });
+  }
+  await page.evaluate(()=>localStorage.removeItem('xtank_practice_gear_v1'));
+  await start();
   for(let i=0;i<5;i++){
    await check('camera-'+(i+1),async()=>{
     await page.keyboard.press('c');
