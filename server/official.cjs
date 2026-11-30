@@ -74,7 +74,7 @@ function officialService({onSettlement}={}){
       if(!Array.isArray(state?.weapons)||!state.weapons.length||state.weapons.length>7||
          state.weapons.some(weapon=>!allowed.includes(weapon)))
         throw Error('INVALID_ROUND_WEAPONS');
-      const items={repair:0,speed_boost:0,shield_cell:0,radar_ping:0,smoke:0,team_repair:0};
+      const items={repair:0,speed_boost:0,shield_cell:0,radar_ping:0,smoke:0,team_repair:0,battlefield:0,vampire:0,ammo_double:0,stun:0,slow:0};
       if(!state.items||typeof state.items!=='object'||Array.isArray(state.items))
         throw Error('INVALID_ROUND_ITEMS');
       for(const [key,quantity] of Object.entries(state.items)){
@@ -90,7 +90,9 @@ function officialService({onSettlement}={}){
         throw Error('INVALID_ROUND_UPGRADES');
        upgrades[key]=level;
       }
-      return {allowedWeapons:new Set(state.weapons),itemsAvailable:items,upgrades};
+      const itemSlots=Array.isArray(state.item_slots)?state.item_slots.filter(key=>Object.hasOwn(items,key)).slice(0,7):Object.keys(state.items).slice(0,7);
+       if(new Set(itemSlots).size!==itemSlots.length)throw Error('INVALID_ITEM_SLOTS');
+       return {allowedWeapons:new Set(state.weapons),itemsAvailable:items,itemSlots,upgrades};
     },
     async currentConsumables(playerId,tankId){
       const current=await request('/rest/v1/rpc/xtank_official_item_snapshot',{
@@ -99,7 +101,7 @@ function officialService({onSettlement}={}){
       const items=current?.items;
       if(!items||typeof items!=='object'||Array.isArray(items))
         throw Error('INVALID_LIVE_ITEM_SNAPSHOT');
-      const result={repair:0,speed_boost:0,shield_cell:0,radar_ping:0,smoke:0,team_repair:0};
+      const result={repair:0,speed_boost:0,shield_cell:0,radar_ping:0,smoke:0,team_repair:0,battlefield:0,vampire:0,ammo_double:0,stun:0,slow:0};
       for(const [itemId,quantity] of Object.entries(items)){
        if(!Object.hasOwn(result,itemId)||!Number.isSafeInteger(quantity)||quantity<0||quantity>30)
         throw Error('INVALID_LIVE_ITEM_SNAPSHOT');
@@ -152,7 +154,7 @@ function officialService({onSettlement}={}){
         if(v.tank_id===tankId&&Object.hasOwn(upgrades,v.attribute)&&Number.isInteger(v.level))
           upgrades[v.attribute]=Math.max(0,Math.min(10,v.level));
       }
-      const itemsAvailable={repair:0,speed_boost:0,shield_cell:0,radar_ping:0,smoke:0,team_repair:0};
+      const itemsAvailable={repair:0,speed_boost:0,shield_cell:0,radar_ping:0,smoke:0,team_repair:0,battlefield:0,vampire:0,ammo_double:0,stun:0,slow:0};
       // Only the authenticated player's selected tank loadout may supply battle consumables.
       // Owning an item in inventory alone does not mean it is equipped.
       const equippedItems=new Set(active?(dash.slots||[])
