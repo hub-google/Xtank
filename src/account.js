@@ -515,7 +515,7 @@ function draw(){
  }));
 }
 async function run(fn){
- if(busy)return;busy=true;msg('處理中…');
+ if(busy){msg('正在處理上一個操作，請完成後再試');return;}busy=true;msg('處理中…');
  try{await fn()}catch(e){msg('操作失敗：'+(e.message||e))}finally{busy=false}
 }
 // Only an explicit recovery email callback opens the account centre automatically.

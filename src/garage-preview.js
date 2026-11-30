@@ -7,17 +7,17 @@ import {garageCameraDistance} from './garage-framing.js';
 export function mountGaragePreview(root,initialTank='X',onChoose=()=>{}){
  if(!root)return ()=>{};
  const scene=new THREE.Scene();
- scene.background=new THREE.Color(0x142d46);
+ scene.background=new THREE.Color(0x191b1d);
  const camera=new THREE.PerspectiveCamera(40,1.8,.1,100);
  const cameraDirection=new THREE.Vector3(3,2.4,4.6).normalize();
  const sphere=new THREE.Sphere();
  const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
  root.appendChild(renderer.domElement);
- const light=new THREE.HemisphereLight(0xe4edff,0x49617b,2);scene.add(light);
+ const light=new THREE.HemisphereLight(0xe8e7e1,0x565654,1.7);scene.add(light);
  const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(3,6,4);scene.add(sun);
  const floor=new THREE.Mesh(new THREE.CylinderGeometry(2.5,2.5,.10,48),
-   new THREE.MeshStandardMaterial({color:0x334d62,roughness:.85}));
+   new THREE.MeshStandardMaterial({color:0x34383a,roughness:.85}));
  floor.position.y=-.06;scene.add(floor);
  const model=new THREE.Group();scene.add(model);
  let displayedTank=null;
