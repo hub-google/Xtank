@@ -4,6 +4,7 @@ import {loadBindings} from './controls.js';
 import {TANKS} from './simulation.js';
 import {GUEST_ITEMS,GUEST_WEAPONS,readPracticeGear,savePracticeGear} from './guest-gear.js';
 import {parseRecoveryCallback,validateRecoveryPasswords} from './auth-recovery.js';
+import {authErrorMessage,validateRegistration,isAlreadyRegistered} from './auth-flow.js';
 
 const URL='https://fanffwnhkxpfhttylntw.supabase.co';
 const KEY='sb_publishable_fsrieSLUXlq-_WDpPY9K_w_eO-dN_jT';
@@ -77,7 +78,7 @@ async function rest(path,{method='POST',body,token}={}){
  if(token)headers.Authorization='Bearer '+token;
  const res=await fetch(URL+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});
  let data;try{data=await res.json()}catch{data={}}
- if(!res.ok)throw Error(data.msg||data.error_description||data.message||data.error||'HTTP '+res.status);
+ if(!res.ok){const error=new Error(data.msg||data.error_description||data.message||data.error||'HTTP '+res.status);error.code=data.error_code||data.code||data.error||'';error.httpStatus=res.status;throw error;}
  return data;
 }
 async function getToken(){
@@ -97,9 +98,20 @@ async function rpcNamed(name,args={}){
  return rest('/rest/v1/rpc/'+name,{body:args,token});
 }
 async function signIn(email,password,signup=false){
- const route=signup?'/auth/v1/signup':'/auth/v1/token?grant_type=password';
- const data=await rest(route,{body:{email,password}});
- if(!data.access_token){msg('註冊資料已送出，請依郵件指示完成帳號驗證，再回來登入。');return}
+ let data;
+ try{
+  data=await rest(signup?'/auth/v1/signup':'/auth/v1/token?grant_type=password',{body:{email,password}});
+ }catch(error){
+  error.userFacingMessage=authErrorMessage(error,signup?'signup':'login');
+  if(signup&&isAlreadyRegistered(error))setAuthMode('login',{keepStatus:true});
+  throw error;
+ }
+ if(!data.access_token){
+  if(!signup||!data.user?.id)throw Error('未取得有效的註冊結果，請稍後再試。');
+  msg('註冊申請已收到。如需要驗證，請查看電子郵件中的驗證信，再回來登入。');
+  setAuthMode('login',{keepStatus:true});
+  return;
+ }
  saveSession({...data,expires_at:Math.floor(Date.now()/1000)+(data.expires_in||3600)});
  await rpc('initialize',{});
  await reload();
@@ -141,42 +153,79 @@ async function saveCloudBindings(bindings){
 function button(label,action,klass=''){
  return `<button type="button" data-action="${action}" class="${klass}">${label}</button>`;
 }
+let authMode='login';
+function setAuthMode(mode,{keepStatus=false}={}){
+ authMode=mode==='signup'?'signup':'login';
+ const form=$('#xtankAuthForm');if(!form)return;
+ const signup=authMode==='signup';
+ const confirm=$('#xtankSignupConfirm');
+ confirm.hidden=!signup;
+ const confirmInput=confirm.querySelector('input');
+ confirmInput.required=signup;confirmInput.disabled=!signup;
+ const pass=form.elements.password;
+ pass.minLength=signup?8:6;
+ pass.autocomplete=signup?'new-password':'current-password';
+ $('#xtankAuthTitle').textContent=signup?'建立帳號':'登入';
+ $('#xtankAuthSubmit').textContent=signup?'註冊並建立帳號':'登入';
+ $('#xtankAuthSubmit').value=signup?'signup':'login';
+ $('#xtankAuthHint').textContent=signup?'請使用尚未註冊的電子郵件，密碼至少 8 個字元。':'已有帳號請直接登入；不需要重新註冊。';
+ $('#xtankAuthModeLogin').classList.toggle('active',!signup);
+ $('#xtankAuthModeSignup').classList.toggle('active',signup);
+ $('#xtankAuthModeLogin').setAttribute('aria-selected',String(!signup));
+ $('#xtankAuthModeSignup').setAttribute('aria-selected',String(signup));
+ if(!keepStatus)msg('');
+}
 function authView(){
  content.innerHTML=`<div class="xtank-auth">
- <h2>登入</h2>
+ <nav id="xtankAuthModeTabs" class="xtank-auth-tabs" role="tablist" aria-label="帳號登入或註冊">
+  <button type="button" id="xtankAuthModeLogin" role="tab" aria-selected="true">登入</button>
+  <button type="button" id="xtankAuthModeSignup" role="tab" aria-selected="false">建立新帳號</button>
+ </nav>
+ <h2 id="xtankAuthTitle">登入</h2>
+ <p id="xtankAuthHint" class="xtank-auth-hint">已有帳號請直接登入；不需要重新註冊。</p>
  <form id="xtankAuthForm">
  <label>電子郵件<input type="email" name="email" autocomplete="email" required placeholder="player@example.com"></label>
  <label>密碼<input type="password" name="password" autocomplete="current-password" minlength="6" required></label>
- <div class="xtank-actions"><button type="submit" name="mode" value="login">登入</button><button type="submit" name="mode" value="signup">註冊</button></div>
+ <label id="xtankSignupConfirm" hidden>確認密碼<input type="password" name="confirmation" autocomplete="new-password" minlength="8" disabled></label>
+ <button id="xtankAuthSubmit" type="submit" name="mode" value="login">登入</button>
  </form>
- <button type="button" id="xtankRecoverPassword">忘記密碼（寄送重設郵件）</button>
-  <button type="button" id="xtankGuestContinue">以遊客身分練習（不保存正式戰績）</button>
- <button type="button" id="xtankAnonymousAccount">建立可升級的匿名遊客帳號（需啟用匿名登入）</button>
- <p>遊客可以單機練習；帳號登入後才會永久保存坦克、金幣、背包資料。</p>
- <p>測試帳號透過 Supabase 私有 QA 資料表查詢，密碼不公開在 GitHub。</p></div>`;
- if(!qaGuest){$('#xtankGuestContinue').hidden=true;$('#xtankAnonymousAccount').hidden=true;content.querySelectorAll('.xtank-auth p').forEach(p=>p.hidden=true);}
+ <button type="button" id="xtankRecoverPassword">忘記密碼</button>
+ <button type="button" id="xtankGuestContinue" hidden>以遊客身分練習（不保存正式戰績）</button>
+ <button type="button" id="xtankAnonymousAccount" hidden>建立可升級的匿名遊客帳號</button>
+ </div>`;
+ $('#xtankAuthModeLogin').onclick=()=>setAuthMode('login');
+ $('#xtankAuthModeSignup').onclick=()=>setAuthMode('signup');
+ setAuthMode('login',{keepStatus:true});
+ if(!qaGuest){$('#xtankGuestContinue').hidden=true;$('#xtankAnonymousAccount').hidden=true;}else{$('#xtankGuestContinue').hidden=false;$('#xtankAnonymousAccount').hidden=false;}
  $('#xtankGuestContinue').addEventListener('click',hide);
  $('#xtankAnonymousAccount').addEventListener('click',()=>run(async()=>{
   const data=await rest('/auth/v1/signup',{body:{}});
   if(!data.access_token||!data.user?.id||data.user?.is_anonymous!==true)
-    throw Error('匿名登入尚未在專案啟用，請先使用本機遊客練習');
+    throw Error('匿名登入尚未在專案啟用');
   saveSession({...data,needsAccountUpgrade:true,expires_at:Math.floor(Date.now()/1000)+(data.expires_in||3600)});
   await rpc('initialize',{});
   await reload();
-  msg('匿名玩家資料已建立。請在登出或換裝置前，先將帳號升級並完成信箱驗證。');
+  msg('匿名玩家已建立。請在登出或換裝置前升級並驗證信箱。');
  }));
  $('#xtankRecoverPassword').addEventListener('click',()=>run(async()=>{
   const email=$('#xtankAuthForm input[name=email]').value.trim();
   if(!email||!email.includes('@'))throw Error('請先輸入電子郵件');
-  await rest('/auth/v1/recover?redirect_to='+encodeURIComponent(location.origin+location.pathname),{body:{email}});
-  msg('若帳號存在，密碼重設郵件已寄出。');
+  try{
+   await rest('/auth/v1/recover?redirect_to='+encodeURIComponent(location.origin+location.pathname),{body:{email}});
+  }catch(error){error.userFacingMessage=authErrorMessage(error,'recover');throw error;}
+  msg('如果帳號存在，密碼重設郵件已寄出；請檢查收件匣與垃圾郵件。');
  }));
  $('#xtankAuthForm').addEventListener('submit',e=>{
   e.preventDefault();
-  const submit=e.submitter; const f=e.target;
-  run(async()=>{await signIn(f.elements.email.value.trim(),f.elements.password.value,submit?.value==='signup')});
+  const mode=authMode,form=e.currentTarget;
+  const email=form.elements.email.value.trim(),password=form.elements.password.value;
+  run(async()=>{
+   if(mode==='signup')validateRegistration(email,password,form.elements.confirmation.value);
+   await signIn(email,password,mode==='signup');
+  });
  });
 }
+
 function bar(){
  const profile=dashboard.profile,progress=dashboard.progress;
  const balance=dashboard.wallet.find(x=>x.currency_code==='COIN')?.balance??0;
@@ -516,7 +565,7 @@ function draw(){
 }
 async function run(fn){
  if(busy){msg('正在處理上一個操作，請完成後再試');return;}busy=true;msg('處理中…');
- try{await fn()}catch(e){msg('操作失敗：'+(e.message||e))}finally{busy=false}
+ try{await fn()}catch(e){msg(e.userFacingMessage||'操作失敗：'+(e.message||e))}finally{busy=false}
 }
 // Only an explicit recovery email callback opens the account centre automatically.
 if(!qaGuest&&session?.user?.is_anonymous){session=null;localStorage.removeItem(storeKey);}

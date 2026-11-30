@@ -22,3 +22,14 @@
 .lobby-sidebar .lobby-more button,.lobby-sidebar .lobby-more button.secondary{background:#242628!important;color:#d8d8d8!important;border:1px solid #383a3b!important;border-radius:5px!important;box-shadow:none!important}.lobby-sidebar .lobby-more button:hover{background:#2d2f30!important;border-color:#e4b35c!important}
 .shop-grid article{display:flex;flex-direction:column;min-height:320px}.shop-grid article button{margin-top:auto!important}.shop-grid .shop-product-art{height:145px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:radial-gradient(ellipse at 50% 80%,#363737 0,#222425 63%,#202122 100%)!important;font-size:11px;color:#999;letter-spacing:2px}.shop-grid .shop-product-art::before{content:'+';display:block;font-size:58px;font-weight:300;line-height:1;color:var(--ui-accent)}.shop-grid article[data-shop-category="weapon"] .shop-product-art::before{content:'⌖'}
 @media(max-width:1050px){.lobby-mode-grid{grid-template-columns:1fr 1fr}.lobby-mode-card{min-height:168px!important}}@media(max-width:670px){.lobby-mode-grid{grid-template-columns:1fr}.lobby-mode-card{min-height:145px!important}.lobby-mode-card p{flex:0}}
+
+/* Auth journey: one clear action per screen. Keep error within the login card width. */
+.xtank-account-layer[data-screen="login"] .xtank-account-dialog{display:flex;flex-direction:column;align-items:stretch}
+.xtank-account-layer[data-screen="login"] .xtank-account-dialog .xtank-account-status:not(:empty){order:2;max-width:100%;margin:0 0 14px;background:#292b2c!important;border:1px solid #6a4b36;border-radius:5px;color:#f5d5b0;font-size:13px;line-height:1.6}
+.xtank-account-layer[data-screen="login"] .xtank-account-dialog main{order:1}
+.xtank-auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:3px;background:#131414;border:1px solid #323434;border-radius:6px;margin-bottom:24px}
+.xtank-account-dialog .xtank-auth-tabs button{border:0!important;padding:11px 8px;background:transparent!important;color:#aeb0b1!important}
+.xtank-account-dialog .xtank-auth-tabs button.active{background:#303234!important;color:white!important}
+.xtank-account-dialog .xtank-auth #xtankAuthSubmit{display:block;width:100%;min-height:46px;margin-top:22px;background:var(--ui-accent)!important;border-color:var(--ui-accent)!important;color:#181818!important;font-weight:800}
+.xtank-account-dialog .xtank-auth-hint{font-size:12px;color:#aeb0b0;line-height:1.7;margin-bottom:20px}
+.xtank-account-dialog #xtankSignupConfirm[hidden]{display:none!important}
