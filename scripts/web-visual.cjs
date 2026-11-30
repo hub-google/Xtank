@@ -19,7 +19,7 @@ async function main(){
  fs.mkdirSync(output,{recursive:true});
  const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4173','--strictPort','--base','/Xtank/'],{stdio:'ignore'});
  let browser;
- const manifest={scope:'render-and-capture only; not original-art verification',timestamp:new Date().toISOString(),vehicles:[],maps:[],errors:[]};
+ const manifest={scope:'render-and-capture only; not original-art verification',timestamp:new Date().toISOString(),vehicles:[],maps:[],selection:[],combatVehicles:[],errors:[]};
  try{
   const url='http://127.0.0.1:4173/Xtank/?qa_guest=1';
   for(let i=0;i<60;i++){try{if((await fetch(url)).ok)break;}catch{}if(i===59)throw Error('Vite preview not ready');await delay(300)}
@@ -50,6 +50,27 @@ async function main(){
    }
   }
   await page.locator('#xtankAccountClose').click();
+  // Visual regression of the actual playable tank-select and two supported
+  // first-person cameras. These are real Chromium frames from the game renderer.
+  for(const tank of tanks){
+   await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
+   await page.waitForFunction(()=>typeof window.xtankDiagnostics==='function');
+   await page.locator('#tankSelect').selectOption(tank);
+   await capture(page,{path:output+'/tank-select-'+tank+'.png',timeout:25000});
+   manifest.selection.push({tank,file:'tank-select-'+tank+'.png'});
+   await page.locator('#startButton').click();
+   await page.waitForFunction(()=>window.xtankDiagnostics()?.match?.tick>.3,null,{timeout:45000});
+   const active=await page.evaluate(()=>window.xtankDiagnostics());
+   const pilot=active.match.tanks.find(t=>t.id==='player');
+   if(!pilot||pilot.kind!==tank)throw Error('Selection did not enter the correct tank: '+tank);
+   if(active.view.mode!==4)throw Error('Wrong default camera for '+tank);
+   await capture(page,{path:output+'/combat-'+tank+'-close.png',timeout:25000});
+   manifest.combatVehicles.push({tank,view:'close',file:'combat-'+tank+'-close.png'});
+   await page.keyboard.press('c');
+   await page.waitForFunction(()=>window.xtankDiagnostics()?.view?.mode===2,null,{timeout:10000});
+   await capture(page,{path:output+'/combat-'+tank+'-overhead.png',timeout:25000});
+   manifest.combatVehicles.push({tank,view:'overhead',file:'combat-'+tank+'-overhead.png'});
+  }
   for(const [width,height] of [[1366,768],[1920,1080]]){
    await page.setViewportSize({width,height});
    for(const mapId of maps){
@@ -67,7 +88,7 @@ async function main(){
    }
   }
   if(manifest.errors.length)throw Error('Uncaught browser errors: '+manifest.errors.join('; '));
-  if(manifest.vehicles.length!==32||manifest.maps.length!==6)throw Error('Incomplete visual evidence');
+  if(manifest.vehicles.length!==32||manifest.maps.length!==6||manifest.selection.length!==8||manifest.combatVehicles.length!==16)throw Error('Incomplete visual evidence');
   console.log('Captured',manifest.vehicles.length,'vehicle views and',manifest.maps.length,'map battles');
  }catch(error){
   manifest.errors.push(String(error));process.exitCode=1;console.error(error);
