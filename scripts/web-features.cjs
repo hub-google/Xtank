@@ -12,11 +12,12 @@ async function main(){
   const page=await browser.newPage({viewport:{width:1366,height:768}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const wait=(fn,arg=null)=>page.waitForFunction(fn,arg,{timeout:45000});
-  const start=async(kind='X')=>{
+  const start=async(kind='X',capacity=8)=>{
    await page.goto(url,{waitUntil:'domcontentloaded'});
    await wait(()=>typeof window.xtankDiagnostics==='function');
    await page.selectOption('#graphicsQuality','low');
    await page.selectOption('#tankSelect',kind);
+   await page.selectOption('#roomCapacity',String(capacity));
    await page.locator('#startButton').click();
    await wait(()=>window.xtankDiagnostics()?.match?.tick>.25);
   };
@@ -78,8 +79,28 @@ async function main(){
     await page.screenshot({path:'feature-results/ability-'+ability+'.png'});
    });
   }
+  await check('actual-browser-player-kills-active-npc',async()=>{
+   await start('D',2);await page.keyboard.press('4');
+   await wait(()=>window.xtankDiagnostics().match.tanks[0].weapon==='plasma');
+   // Read-only diagnostics for automated aiming; normal DOM mouse/keyboard inputs only.
+   // Do not change positions, health, clock, NPC logic or invoke Game.hit/fire directly.
+   const canvas=page.locator('#viewport canvas');
+   const aim=async()=>{
+    const a=await page.evaluate(()=>{const d=window.xtankDiagnostics(),p=d.match.tanks[0],t=d.match.tanks.find(t=>t.id!=='player'&&t.alive);if(!p.alive||!t)return null;const flight=Math.hypot(t.x-p.x,t.z-p.z)/140;const desired=Math.atan2(-(t.x+t.vx*flight-p.x),-(t.z+t.vz*flight-p.z));const delta=Math.atan2(Math.sin(d.view.yaw-desired),Math.cos(d.view.yaw-desired));return {mx:Math.max(-150,Math.min(150,Math.round(delta/.0026))),hp:p.hp,kills:p.kills};});
+    if(a)await canvas.dispatchEvent('mousemove',{movementX:a.mx,clientX:683,clientY:384});return a;
+   };
+   let firstHit=false,death=false;const until=Date.now()+180000;
+   await page.keyboard.down('Space');
+   try{while(Date.now()<until){const a=await aim();if(a&&a.hp<65)await page.keyboard.press('F1');
+    const result=await page.evaluate(()=>{const d=window.xtankDiagnostics();return {hit:d.events.some(e=>e.type==='hit'&&e.owner==='player'&&e.id!=='player'&&e.hpDamage>0),death:d.events.some(e=>e.type==='death'&&e.owner==='player'&&e.id!=='player'),kills:d.match.tanks[0].kills};});
+    if(result.hit&&!firstHit){firstHit=true;await page.screenshot({path:'feature-results/npc-hit.png'});}
+    if(result.death&&result.kills>0){death=true;break;}await page.waitForTimeout(50);
+   }}finally{await page.keyboard.up('Space');}
+   if(!firstHit||!death)throw Error('Browser failed actual NPC damage/kill: '+JSON.stringify({firstHit,death}));
+   await page.screenshot({path:'feature-results/npc-kill.png'});
+  });
   await check('password-recovery-ui-local-only',async()=>{
-   await page.goto(url+'?qa_recovery=1#type=recovery&access_token=a.b.c',{waitUntil:'domcontentloaded'});
+   await page.goto(url+'&qa_recovery=1#type=recovery&access_token=a.b.c',{waitUntil:'domcontentloaded'});
    await page.locator('#xtankRecoveryForm').waitFor({state:'visible'});
    const state=await page.evaluate(()=>({hash:location.hash,session:localStorage.getItem('xtank_auth_session_v1')}));
    if(state.hash||state.session?.includes('a.b.c'))throw Error('Recovery token retained in URL or storage');

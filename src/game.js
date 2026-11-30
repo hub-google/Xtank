@@ -390,7 +390,7 @@ function makeFlag(){
 }
 makeFlag();
 function clearModels(){
-  clearTimeout(hitMarkerTimer);el('hitMarker').hidden=true;
+  clearTimeout(hitMarkerTimer);lastHitText='';lastHitUntil=0;el('hitMarker').hidden=true;
   for(const m of models.values())removeAndRelease(m);
   for(const m of bulletModels.values())removeAndRelease(m);
   for(const m of zoneModels.values())removeAndRelease(m);
@@ -408,9 +408,11 @@ function start(){
     match=new Game({mode:el('modeSelect').value,selectedTank:el('tankSelect').value,mapId:el('mapSelect').value,seed:Date.now()>>>0,size:Number(el('roomCapacity').value),minutes:Number(el('roomMinutes').value),flagTarget:Number(el('roomFlagTarget').value)});
     buildLevel(match.mapId,match.obstacles);
     const practice=readPracticeGear(window.localStorage);
-     match.tanks[0].weapon=vehicle?.weapons?.[0]||practice.weapon;
+     officialWeaponAllowlist=vehicle?new Set(vehicle.weapons.filter(k=>weaponKeys.includes(k))):null;
+     if(vehicle&&!officialWeaponAllowlist.size)throw Error('此坦克未配裝武器');
+     match.tanks[0].weapon=vehicle?[...officialWeaponAllowlist][0]:practice.weapon;
      if(vehicle){const t=match.tanks[0];t.upgrades=el('ruleClass').value==='growth'?vehicle.upgrades:{};t.maxShield=Math.round(t.maxShield*(1+.02*(t.upgrades.energy||0)));t.shield=t.maxShield;}
-     match.tanks[0].itemsRemaining=Object.fromEntries(Object.entries(practice.items).map(([id,on])=>[id,on?999:0]));
+     match.tanks[0].itemsRemaining=Object.fromEntries(Object.entries(practice.items).map(([id,on])=>[id,(vehicle?vehicle.items.includes(id):on)?999:0]));
      for(const t of match.tanks)models.set(t.id,tankModel(t));
     cameraMode=4;needsSpawnAim=false;
     fpsYaw=headingToward(match.tanks[0].x,match.tanks[0].z,WIDTH/2,DEPTH*.36);
