@@ -664,6 +664,24 @@ function updateHUD(){
     }).join('');
     if(itemList.dataset.lastMarkup!==markup){itemList.innerHTML=markup;itemList.dataset.lastMarkup=markup;}
   }
+  // Original-style wing displays reuse current combat truth; no duplicate game state.
+  const currentWeapon=p.weapon,activeWeapon=WEAPONS[currentWeapon];
+  if(activeWeapon){
+    const icon=el('hudWeaponIcon');
+    if(icon&&icon.dataset.asset!==currentWeapon){icon.innerHTML=equipmentIcon(currentWeapon);icon.dataset.asset=currentWeapon;}
+    el('hudWeaponName').textContent=activeWeapon.name;
+    el('hudWeaponAmmo').textContent=activeWeapon.ammo<0?'∞':'×'+(p.ammo[currentWeapon]??0);
+  }
+  const currentItemId=slots[selectedItem-1],activeItem=ITEMS[currentItemId];
+  const icon=el('hudItemIcon');
+  if(icon&&icon.dataset.asset!==(currentItemId||'empty')){
+    icon.innerHTML=activeItem?equipmentIcon(currentItemId):'<span class="classic-empty-item">—</span>';
+    icon.dataset.asset=currentItemId||'empty';
+  }
+  el('hudItemName').textContent=activeItem?.name||'空槽';
+  const activeStock=p.itemsRemaining?.[currentItemId];
+  const itemStock=activeStock===undefined?(currentItemId==='repair'?p.repair:currentItemId==='shield_cell'?p.shieldCells:null):activeStock;
+  el('hudItemCount').textContent=!activeItem?'—':itemStock===null?'F'+selectedItem:'×'+itemStock;
   drawMap();
 }
 function drawMap(){
