@@ -82,3 +82,16 @@ test('an expired reconnection token is rejected instead of reviving a stale sess
   const error=await take(retry,'ERROR');
   assert.equal(error.code,'INVALID_SESSION');
 });
+
+test('custom lobby room capacity is authoritative, cannot shrink below seats, and starts configured duration',async t=>{
+ const host=await createHost({host:'127.0.0.1',port:0});
+ const [a,b,c]=await Promise.all([dial(host.port),dial(host.port),dial(host.port)]);
+ t.after(async()=>{a.terminate();b.terminate();c.terminate();await host.close()});
+ send(a,{type:'CREATE',roomName:'Custom',mode:'FFA',mapId:'desk',tank:'X',capacity:2,minutes:10,flagTarget:3});
+ const joined=await take(a,'JOINED');assert.equal((await take(a,'LOBBY')).capacity,2);
+ send(b,{type:'JOIN',roomId:joined.roomId,name:'Guest',tank:'D'});await take(b,'JOINED');await take(b,'LOBBY');await take(a,'LOBBY');
+ send(c,{type:'JOIN',roomId:joined.roomId,name:'Extra',tank:'X'});assert.equal((await take(c,'ERROR')).code,'ROOM_FULL');
+ send(a,{type:'ROOM_SETTINGS',name:'Custom',mode:'FFA',mapId:'desk',ruleClass:'growth',capacity:1,minutes:10,flagTarget:3});assert.equal((await take(a,'ERROR')).code,'INVALID_ROOM_RULES');
+ send(a,{type:'ROOM_SETTINGS',name:'Custom',mode:'FFA',mapId:'desk',ruleClass:'growth',capacity:2,minutes:7,flagTarget:3});assert.equal((await take(a,'LOBBY')).minutes,7);assert.equal((await take(b,'LOBBY')).minutes,7);
+ send(a,{type:'START'});await take(a,'START');await take(b,'START');const game=host.rooms.get(joined.roomId).game;assert.equal(game.tanks.length,2);assert.ok(game.time>419&&game.time<=420);assert.equal(game.target,null);
+});

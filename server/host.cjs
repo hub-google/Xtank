@@ -90,7 +90,7 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
  const accountHasSeat=accountId=>!!accountId&&[...rooms.values()]
   .some(room=>members(room).some(player=>player.accountUserId===accountId));
  const roomSummary=r=>({roomId:r.id,name:r.name||'未命名房間',mode:r.mode,mapId:r.mapId,ruleClass:r.ruleClass||'growth',region:serverRegion||null,phase:r.phase,
-   players:members(r).filter(p=>p.ws).length,capacity:r.capacity,minutes:r.minutes,flagTarget:r.flagTarget,passwordRequired:!!r.password});
+   players:r.people.size,capacity:r.capacity,minutes:r.minutes,flagTarget:r.flagTarget,passwordRequired:!!r.password});
  function passwordDigest(password,salt){return new Promise((resolve,reject)=>crypto.scrypt(password,salt,32,(error,key)=>error?reject(error):resolve(key)));}
  async function roomPasswordValid(r,password){
    if(!r.password)return true;

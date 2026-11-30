@@ -180,7 +180,7 @@ function officialService({onSettlement}={}){
       const payload={round_id:room.roundId,reservation_version:'1',seed:room.seed,
         room_rule_class:room.ruleClass||'growth',build_version:require('../package.json').version,
         mode_id:g.mode,map_id:g.mapId,
-        elapsed_s:Math.min(600,Math.round((Date.now()-(room.startedAt||Date.now()))/1000)),
+        elapsed_s:Math.max(1,Math.round(g.tick)),
         winning_team:winner,participants:players};
       return outbox.settle(payload);
     }
