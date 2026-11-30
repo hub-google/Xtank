@@ -11,7 +11,7 @@ test('Pages publish is a separate job gated by successful build, unit, browser a
   assert.match(workflow, /^  deploy:\s*$/m);
   assert.match(workflow, /^    needs: build-and-test\s*$/m);
   assert.match(workflow, /run: npm test/);
-  assert.match(workflow, /run: npm run build:web/);
+  assert.match(workflow, /(?:run: npm run build:web|run: \|\s*\n\s*npm run build:web)/);
   assert.match(workflow, /run: npm run test:web/);
   assert.match(workflow, /run: node scripts\/web-visual\.cjs/);
   const deploy = workflow.split(/^  deploy:\s*$/m)[1];
@@ -48,3 +48,5 @@ test('Pages retries use a separate artifact from prior run attempts',()=>{
  assert.match(deploy, /artifact_name: github-pages-\$\{\{ github\.run_attempt \}\}/);
  assert.match(deploy, /ARTIFACT_NAME/);
 });
+
+test('published site must serve the exact deployed version and pass login check',()=>{const deploy=workflow.split(/^  deploy:\s*$/m)[1];assert.match(workflow,/dist\/version\.txt/);assert.match(deploy,/version\.txt\?sha=/);assert.match(deploy,/node scripts\/web-live-login\.cjs/);assert.match(deploy,/name: xtank-live-login/);});
