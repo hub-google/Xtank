@@ -631,7 +631,7 @@ function rosterView(){
  $('#vehicleLogout').onclick=()=>run(async()=>{const token=await getToken().catch(()=>null);if(token)await rest('/auth/v1/logout?scope=local',{method:'POST',token}).catch(()=>{});saveSession(null);dashboard=null;catalog=null;tab='home';draw();});
  content.querySelectorAll('[data-enter]').forEach(btn=>btn.onclick=()=>run(async()=>{const id=btn.dataset.enter;await vehicleRpc('select',{vehicle_id:id});activeVehicle=vehicles.find(v=>v.vehicle_id===id);await reload();if(!activeVehicle)throw Error('坦克未選取');gate();hide();document.dispatchEvent(new CustomEvent('xtank-vehicle-entered'));}));
  content.querySelectorAll('[data-upgrade]').forEach(btn=>btn.onclick=()=>run(async()=>{const [id,attribute]=btn.dataset.upgrade.split(':');await vehicleRpc('upgrade',{vehicle_id:id,attribute});await reload();msg('升級成功');}));
- content.querySelectorAll('[data-equip]').forEach(form=>form.onsubmit=e=>{e.preventDefault();const data=new FormData(form);run(async()=>{await vehicleRpc('equip',{vehicle_id:form.dataset.equip,weapons:data.getAll('weapon'),items:data.getAll('item')});await reload();msg('裝備已儲存');})});
+ content.querySelectorAll('[data-equip]').forEach(form=>form.onsubmit=e=>{e.preventDefault();const data=new FormData(form);if(data.getAll('item').length>7){msg('每台坦克最多裝備7種道具');return;}run(async()=>{await vehicleRpc('equip',{vehicle_id:form.dataset.equip,weapons:data.getAll('weapon'),items:data.getAll('item')});await reload();msg('裝備已儲存');})});
 }
 
 if(!qaGuest){gate();show();}else document.body.classList.remove('xtank-boot');
