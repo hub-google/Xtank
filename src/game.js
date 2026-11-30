@@ -705,7 +705,8 @@ function drawMap(){
     const enemy=t.id!=='player'&&(match.mode==='FFA'||t.team!==own.team);
     if(enemy&&Math.hypot(t.x-own.x,t.z-own.z)>60&&own.radarTime<=0&&!(own.kind==='A'&&own.abilityTime>0))continue;
     if(enemy&&t.kind==='S'&&t.abilityTime>0)continue;
-    ctx.fillStyle=t.id==='player'?'#ffe46a':match.mode==='FFA'?'#ff7b70':t.team===0?'#ff8b7b':'#77b3fa';
+    const teamColors=['#ff8b7b','#77b3fa','#6cd8ad','#f4c36a','#c39dff','#63c8e6','#e785b9','#b7cf72'];
+    ctx.fillStyle=t.id==='player'?'#ffe46a':match.mode==='FFA'?'#ff7b70':teamColors[t.team%teamColors.length];
     ctx.beginPath();ctx.arc(t.x*sx,t.z*sz,t.id==='player'?4:2.6,0,2*Math.PI);ctx.fill();
   }
 }
