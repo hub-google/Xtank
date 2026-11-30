@@ -70,7 +70,7 @@ const {chromium}=require('playwright');
   try{
    await page.waitForFunction(()=>window.xtankDiagnostics?.().events.some(e=>e.type==='fire'&&e.owner==='player'),null,{timeout:45000});
   }finally{await page.keyboard.up('Control');}
-  await page.screenshot({path:'test-results/web-battle.png',fullPage:true});
+  for(const selector of ['.classic-hud-left','.classic-hud-right','.classic-radar-frame','.classic-weapon-console','#hudWeaponIcon svg','#hudItemIcon svg']){if(await page.locator(selector).count()!==1)throw Error('Classic battle UI missing '+selector);}await page.screenshot({path:'test-results/web-battle.png',fullPage:true});
   if(errors.length)throw Error('Browser errors: '+errors.join(' | '));
   const mobileContext=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
   const mobile=await mobileContext.newPage();
