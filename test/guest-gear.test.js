@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {normalizePracticeGear,readPracticeGear,savePracticeGear,GUEST_ITEMS} from '../src/guest-gear.js';
-test('practice defaults are playable and bounded to six known items',()=>{
+test('practice defaults are playable and bounded to seven equipped slots among known items',()=>{
  const g=normalizePracticeGear(null);assert.equal(g.weapon,'hurricane');
- assert.equal(Object.keys(g.items).length,6);assert.ok(Object.values(g.items).every(Boolean));
+ assert.equal(Object.keys(g.items).length,11);assert.equal(g.slots.length,7);assert.ok(Object.values(g.items).every(Boolean));
 });
 test('saved practice gear is applied after a reload',()=>{
  const saved=new Map();const store={getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v)};
