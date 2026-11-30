@@ -528,7 +528,7 @@ else if(session?.access_token){
   msg('帳號資料暫時無法同步：'+(error?.message||'網路或伺服器異常')+'。請重新讀取，或改用其他帳號登入。');
  });
 }
-window.xtankAccount={show,hide,refresh:reload,getAccessToken:getToken,savePreferences,saveCloudBindings,getActiveVehicle:()=>activeVehicle,isQaGuest:()=>qaGuest,
+window.xtankAccount={show,hide,refresh:reload,getAccessToken:getToken,savePreferences,saveCloudBindings,getActiveVehicle:()=>activeVehicle,isQaGuest:()=>qaGuest,lobbyChat:body=>{if(!activeVehicle)throw Error('請先選擇坦克');return rpcNamed('xtank_lobby_chat',{p_vehicle_id:activeVehicle.vehicle_id,p_body:body??null});},
  getMatchReceipt:matchId=>rpcNamed('xtank_player_match_receipt',{p_match_id:matchId}),
  getSignedInPlayerId:()=>dashboard?.profile?.player_id??null};
 

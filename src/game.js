@@ -1224,28 +1224,22 @@ Object.defineProperty(window,'xtankDiagnostics',{value:()=>JSON.parse(JSON.strin
 el('resumeButton').addEventListener('click',()=>{paused=false;el('pauseBadge').hidden=true;});
 el('pauseHomeButton').addEventListener('click',goHome);
 
-let globalChatSocket=null;
+let lobbyChatTimer=null,lobbyChatBusy=false,chatGeneration=0;
 const globalStatus=t=>{el('globalChatStatus').textContent=t;};
-function connectGlobalChat(){
- const address=el('serverAddress').value.trim();
- if(!address||(location.protocol==='https:'&&!address.startsWith('wss://'))){globalStatus('尚無可用的官方 WSS 聊天伺服器');return;}
- globalChatSocket?.close();let socket;try{socket=new WebSocket(address);}catch(e){globalStatus('連線設定錯誤');return;}
- globalChatSocket=socket;el('globalChatSend').disabled=true;
- const append=m=>{const p=document.createElement('p');p.textContent=(m.name||'玩家')+'：'+m.text;const log=el('globalChatLog');log.append(p);while(log.childElementCount>50)log.firstElementChild.remove();log.scrollTop=log.scrollHeight;};
- socket.onopen=()=>{if(globalChatSocket===socket)socket.send(JSON.stringify({type:'LOBBY_CHAT_CONNECT'}));};
- socket.onmessage=e=>{if(globalChatSocket!==socket)return;let m;try{m=JSON.parse(e.data)}catch{return;}if(m.type==='LOBBY_CHAT_HISTORY'){el('globalChatLog').replaceChildren();m.messages.forEach(append);globalStatus('已連線；登入正式帳號後可發言');el('globalChatSend').disabled=false;}else if(m.type==='LOBBY_CHAT_MESSAGE'){append(m);globalStatus('已連線');}else if(m.type==='ERROR')globalStatus(m.message||({GLOBAL_CHAT_MUTED:'目前禁言中',CHAT_RATE_LIMIT:'發言太快',OFFICIAL_CHAT_REQUIRED:'發言需要官方伺服器'}[m.code]||m.code));};
- socket.onclose=()=>{if(globalChatSocket===socket){globalStatus('大廳聊天已離線，可重新連線');el('globalChatSend').disabled=true;}};
- socket.onerror=()=>{if(globalChatSocket===socket)globalStatus('無法連接大廳聊天');};
+function stopGlobalChat(){clearInterval(lobbyChatTimer);lobbyChatTimer=null;chatGeneration++;el('globalChatSend').disabled=true;el('globalChatLog').replaceChildren();}
+async function syncGlobalChat(body=null){
+ const account=window.xtankAccount;if(!account?.getActiveVehicle?.()||lobbyChatBusy)return false;
+ const gen=chatGeneration;lobbyChatBusy=true;try{const messages=await account.lobbyChat(body);if(gen!==chatGeneration)return false;const log=el('globalChatLog'),atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<40;log.replaceChildren(...messages.map(m=>{const p=document.createElement('p');p.textContent=m.name+'：'+m.text;return p;}));if(atBottom||body)log.scrollTop=log.scrollHeight;globalStatus('聊天室已連線');el('globalChatSend').disabled=false;return true;}catch(e){if(gen===chatGeneration)globalStatus(({GLOBAL_CHAT_MUTED:'目前禁言中',CHAT_RATE_LIMIT:'發言太快，請稍後再試',VEHICLE_NOT_SELECTED:'請重新選擇坦克'})[e.message]||'聊天室連線異常：'+e.message);return false;}finally{lobbyChatBusy=false;}
 }
+function connectGlobalChat(){stopGlobalChat();if(!window.xtankAccount?.getActiveVehicle?.())return;globalStatus('連線中');void syncGlobalChat();lobbyChatTimer=setInterval(()=>{if(!document.hidden&&!el('startMenu').hidden)void syncGlobalChat();},3000);}
 el('globalChatConnect').addEventListener('click',connectGlobalChat);
-el('globalChatForm').addEventListener('submit',async e=>{e.preventDefault();const input=el('globalChatInput'),text=input.value.trim(),socket=globalChatSocket;if(!text||socket?.readyState!==WebSocket.OPEN)return;if(!officialWss||socket.url!==new URL(officialWss).href){globalStatus('正式帳號只能向官方聊天伺服器發言');return;}const token=await window.xtankAccount?.getAccessToken?.().catch(()=>null);if(!token){globalStatus('請先登入正式玩家帳號');return;}if(socket!==globalChatSocket||socket.readyState!==WebSocket.OPEN)return;socket.send(JSON.stringify({type:'LOBBY_CHAT_SEND',text,accessToken:token}));input.value='';});
-if(officialWss)connectGlobalChat();
+el('globalChatForm').addEventListener('submit',async e=>{e.preventDefault();const input=el('globalChatInput'),text=input.value.trim();if(text&&await syncGlobalChat(text)&&input.value.trim()===text)input.value='';});
 const onlineBox=el('onlineOptions');const startButton=el('startButton');startButton.parentNode.insertBefore(onlineBox,startButton);
 function showRoomModeFields(){const flag=el('modeSelect').value==='FLAG_HOLD';el('roomMinutes').closest('label').hidden=flag;el('roomFlagTarget').closest('label').hidden=!flag;}
 el('modeSelect').addEventListener('change',showRoomModeFields);showRoomModeFields();
 
-document.addEventListener('xtank-vehicle-entered',()=>{online?.close();online=null;networkSlot=null;el('networkLobby').hidden=true;if(officialWss)connectGlobalChat();});
-document.addEventListener('xtank-auth-changed',()=>{if(!window.xtankAccount?.getActiveVehicle?.()){online?.close();online=null;globalChatSocket?.close();}});
+document.addEventListener('xtank-vehicle-entered',()=>{online?.close();online=null;networkSlot=null;el('networkLobby').hidden=true;connectGlobalChat();});
+document.addEventListener('xtank-auth-changed',()=>{if(!window.xtankAccount?.getActiveVehicle?.()){online?.close();online=null;stopGlobalChat();}});
 if(!['localhost','127.0.0.1','[::1]'].includes(location.hostname)||new URLSearchParams(location.search).get('qa_guest')!=='1'){
  for(const id of ['tankTypeField','playerNameField','serverAddressField','hostServerButton'])el(id).hidden=true;
 }
