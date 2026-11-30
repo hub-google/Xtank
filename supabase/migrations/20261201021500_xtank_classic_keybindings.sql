@@ -18,25 +18,10 @@ BEGIN
       'weapon1','weapon2','weapon3','weapon4','weapon5','weapon6','weapon7',
       'item1','item2','item3','item4','item5','item6','item7','useItem','menu'
     ) OR jsonb_typeof(item.value) <> 'string'
-    OR ((item.value #>> '{}') !~ '^(Key[A-Z]|Digit[0-9]|F([1-9]|1[0-2])|Arrow(Up|Down|Left|Right)|Space|ControlLeft|ControlRight|ShiftLeft|ShiftRight|AltLeft|AltRight)
+    OR ((item.value #>> '{}') !~ '^(Key[A-Z]|Digit[0-9]|F([1-9]|1[0-2])|Arrow(Up|Down|Left|Right)|Space|ControlLeft|ControlRight|ShiftLeft|ShiftRight|AltLeft|AltRight)$' AND NOT (item.key='menu' AND item.value #>> '{}'='Escape'))
     THEN RAISE EXCEPTION 'INVALID_BINDING'; END IF;
   END LOOP;
   IF (SELECT count(DISTINCT value) FROM jsonb_each_text(p_bindings)) <> binding_count
-    THEN RAISE EXCEPTION 'DUPLICATE_BINDING'; END IF;
-
-  UPDATE xtank.player_settings s
-    SET keybindings = p_bindings, updated_at = now()
-    FROM xtank.players p
-    WHERE s.player_id = auth.uid() AND p.player_id = s.player_id AND p.account_status = 'active';
-  IF NOT FOUND THEN RAISE EXCEPTION 'ACCOUNT_NOT_ACTIVE'; END IF;
-  RETURN jsonb_build_object('ok',true);
-END $$;
-REVOKE ALL ON FUNCTION public.xtank_save_keybindings(jsonb) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.xtank_save_keybindings(jsonb) TO authenticated;
- AND NOT (item.key='menu' AND item.value #>> '{}'='Escape'))
-    THEN RAISE EXCEPTION 'INVALID_BINDING'; END IF;
-  END LOOP;
-  IF (SELECT count(DISTINCT value) FROM jsonb_each_text(p_bindings)) <> 21
     THEN RAISE EXCEPTION 'DUPLICATE_BINDING'; END IF;
 
   UPDATE xtank.player_settings s
