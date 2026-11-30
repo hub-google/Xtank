@@ -528,8 +528,14 @@ export class Game {
         const h=this.tanks.find(t=>t.id===this.flag.holder);
         if(!h||!h.alive){this.flag.holder=null;this.flag.respawn=0;this.flag.holdTime=0;}
         else {this.flag.x=h.x;this.flag.z=h.z;this.flag.holdTime+=dt;
-          if(this.flag.holdTime>=180-1e-8){this.scores[h.team]++;h.score++;this.flag.holdTime=Math.max(0,this.flag.holdTime-180);this.events.push({type:'flagScore',team:h.team,id:h.id});
-            if(this.scores[h.team]>=this.target)this.ended=true;}}
+          // Earn a flag point only after taking the neutral flag back to your base.
+          const homeX=(h.team===RED?4:44)*MAP_SCALE,homeZ=13*MAP_SCALE_Z;
+          if(Math.hypot(h.x-homeX,h.z-homeZ)<=9){
+            this.scores[h.team]++;h.score++;this.events.push({type:'flagScore',team:h.team,id:h.id});
+            if(this.scores[h.team]>=this.target)this.ended=true;
+            this.flag.respawn=2;this.flag.holder=null;this.flag.holdTime=0;
+          }}
+
       } else {
         // The previous Array.find() always awarded contested flags to the
         // first tank in the roster even when an opponent was much closer.
