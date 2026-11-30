@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {TANK_SIZE} from './simulation.js';
+import {textureTankGeometry} from './tank-surface.js';
 import {finishTankVisual} from './tank-finish.js';
 
 // Hand-built low-poly meshes based on the eight 2002 vehicle images supplied by the player.
@@ -116,6 +117,14 @@ export function createTankVisual(kind){
   geo.setIndex(ids);
   geo.computeVertexNormals();
   const finished=geo.toNonIndexed();geo.dispose();
+  // Planar UVs permit neutral metal grain on original-style sloped armour.
+  const vertices=finished.getAttribute('position');
+  const uv=new Float32Array(vertices.count*2);
+  for(let i=0;i<vertices.count;i++){
+   uv[i*2]=(vertices.getX(i)+bw*.5)/Math.max(.05,bw);
+   uv[i*2+1]=(vertices.getZ(i)+bd*.5)/Math.max(.05,bd);
+  }
+  finished.setAttribute('uv',new THREE.BufferAttribute(uv,2));
   // Faceted chamfers, smoothly shaded large body panels.
   return mesh(p,finished,m,x,y,z);
  }
@@ -239,6 +248,7 @@ export function createTankVisual(kind){
  }else{hull(body,armor,w,l,h,.65,shape);turret.position.y=.68;barrel(0,.15,-.23,gun);}
  // Build the complete high-detail renderable asset before measuring/scaling it.
  finishTankVisual(kind,{body,turret});
+ textureTankGeometry(root,kind);
  Object.assign(root.userData,{body,turret,wheels,treads,barrels,radar,hover,kind});
  const bounds=new THREE.Box3().setFromObject(root),size=bounds.getSize(new THREE.Vector3());
  const scale=TANK_SIZE/Math.max(size.x,size.z);
@@ -259,4 +269,5 @@ export function disposeTankVisual(root){
  const geometries=new Set(),materials=new Set();
  root.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])if(m)materials.add(m);});
  geometries.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());
+ root.userData.surfaceMap?.dispose();
 }
