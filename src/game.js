@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import './style.css';
 import {equipmentIcon} from './equipment-icon.js';
 import {createTankVisual,animateTankVisual} from './tank-visuals.js';
+import {createStudioReflection} from './tank-surface.js';
 import {placeFirstPersonModel} from './cockpit-framing.js';
 import {OnlineConnection} from './online.js';
 import {Game, TANKS, WEAPONS, ITEMS, DEFAULT_ITEM_SLOTS, OBSTACLES, MAPS, WIDTH, DEPTH, MAP_SCALE, MAP_SCALE_Z} from './simulation.js';
@@ -51,6 +52,8 @@ el('mapSelect')?.addEventListener('change',drawMapPreview);
 drawMapPreview();
 const viewport = el('viewport');
 const scene = new THREE.Scene();
+const tankStudioReflection=createStudioReflection();
+if(tankStudioReflection){scene.environment=tankStudioReflection;scene.environmentIntensity=.93;}
 scene.background = new THREE.Color(0x12253e);
 // Widen the fog range to match the 84×56 arena so distant opponents remain visible.
 scene.fog = new THREE.Fog(0x31475e, 150, 480);
