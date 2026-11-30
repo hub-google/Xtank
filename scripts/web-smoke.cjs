@@ -18,6 +18,7 @@ const {chromium}=require('playwright');
   const page=await browser.newPage({viewport:{width:1280,height:800}});
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   const login=await browser.newPage({viewport:{width:1280,height:800}});await login.goto(url.split('?')[0],{waitUntil:'domcontentloaded'});await login.locator('#xtankAuthForm').waitFor({state:'visible'});if(await login.locator('#startButton').isVisible())throw Error('Public homepage exposed game');await login.keyboard.press('Escape');if(!(await login.locator('#xtankAuthForm').isVisible()))throw Error('Escape bypassed login');await login.screenshot({path:'test-results/login-home.png'});await login.close();
+  await require('./web-auth-journey.cjs').verifyAuthFlows(browser,url.split('?')[0]);
   await require('./web-player-journey.cjs').verifyPlayerJourney(browser,url.split('?')[0]);
   const response=await page.goto(url,{waitUntil:'networkidle',timeout:45000});
   if(response.status()!==200)throw Error('Page status '+response.status());
