@@ -28,6 +28,7 @@ const {chromium}=require('playwright');
   await page.screenshot({path:'test-results/garage-preview.png'});
   await page.locator('#xtankAccountClose').click();
   await page.locator('#hubEquipmentButton').click();
+   await page.screenshot({path:'test-results/guest-item-slots.jpg',type:'jpeg',quality:55});
   await page.locator('#xtankGuestGearForm select[name="weapon"]').selectOption('plasma');
   await page.locator('#xtankGuestGearForm select[name="slot_5"]').selectOption('');
   await page.locator('#xtankGuestGearForm button[type="submit"]').click();
