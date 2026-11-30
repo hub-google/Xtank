@@ -30,7 +30,7 @@ function clearPendingPurchase(playerId,offerId,key){
 const $=(selector,root=document)=>root.querySelector(selector);
 let session=null, dashboard=null, catalog=null, tab='home',busy=false,rankMode='FFA',afterLoginTab=null;
 const qaGuest=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&new URLSearchParams(location.search).get('qa_guest')==='1';
-let vehicles=[],vehiclePoints=0,activeVehicle=null;
+let vehicles=[],vehiclePoints=0,activeVehicle=null,focusVehicleId=null;
 let recovery=parseRecoveryCallback(window.location.hash);
 if(recovery)history.replaceState(null,'',location.pathname+location.search);
 try{session=JSON.parse(localStorage.getItem(storeKey)||'null')}catch{session=null}
@@ -104,7 +104,7 @@ async function signIn(email,password,signup=false){
  await rpc('initialize',{});
  await reload();
  if(!qaGuest){tab='garage';draw();}else if(afterLoginTab){tab=afterLoginTab;afterLoginTab=null;draw();}
- msg('登入成功，玩家資料已同步。');
+ msg('');
 }
 async function reload(){
  dashboard=await rpc('dashboard');
@@ -306,7 +306,7 @@ function draw(){
  if(recovery){recoveryView();return;}
  if(!session?.access_token){if(qaGuest&&['garage','inventory','shop'].includes(tab))guestPanel();else authView();return}
  if(!dashboard||!catalog){
-  content.innerHTML='<p>玩家資料尚未同步，請重新讀取；不會因暫時網路錯誤而刪除登入憑證。</p>'+
+  content.innerHTML='<p>正在讀取玩家資料。如未載入，請重新整理或切換帳號。</p>'+
    '<button type="button" id="xtankReloadProfile">重新讀取帳號</button>'+
    '<button type="button" id="xtankSwitchAccount">改用其他帳號登入</button>';
   $('#xtankReloadProfile').onclick=()=>run(async()=>{await getToken();await rpc('initialize',{});await reload();msg('帳號資料已恢復')});
@@ -548,7 +548,6 @@ function gate(){
  if(activeVehicle){sel.value=activeVehicle.tank_id;$('#playerName').value=activeVehicle.name;const label=$('#activeVehicleLabel');if(label)label.textContent=activeVehicle.name+' · '+activeVehicle.tank_id+'-TANK';}
 }
 const attrs=[['speed','速度'],['attack','攻擊'],['defense','防禦'],['energy','護盾'],['collision','碰撞傷害']];
-let focusVehicleId=null;
 const typeNames={X:'均衡型',D:'重裝型',M:'撞擊型',R:'極速型',H:'高速型',A:'雷達型',O:'重盾型',S:'火力型'};
 function rosterView(){
  const owned=(kind,id)=>dashboard.inventory.some(v=>v[kind]===id&&Number(v.quantity)>0);
