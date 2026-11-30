@@ -33,3 +33,55 @@
 .xtank-account-dialog .xtank-auth #xtankAuthSubmit{display:block;width:100%;min-height:46px;margin-top:22px;background:var(--ui-accent)!important;border-color:var(--ui-accent)!important;color:#181818!important;font-weight:800}
 .xtank-account-dialog .xtank-auth-hint{font-size:12px;color:#aeb0b0;line-height:1.7;margin-bottom:20px}
 .xtank-account-dialog #xtankSignupConfirm[hidden]{display:none!important}
+
+/* Original UI reference: restrained metal framing, distinct selection, compact inventory. */
+:root{--ui-line:#55595c;--ui-panel:#1c1e20;--ui-muted:#b4b7b9;--ui-accent:#e5b83e;--ui-selected:#56d4e6}
+.lobby-header,.xtank-account-dialog header{background:linear-gradient(#3a3d40,#202224 48%,#151719 49%)!important;border-bottom:2px solid #75797c!important}
+.lobby-brand{color:#f2c14d;text-shadow:0 2px #0a0b0c}
+.lobby-body .lobby-mode-card,.lobby-rooms,.lobby-create,.lobby-settings,.lobby-local-room,.vehicle-sidebar,.vehicle-showcase,.vehicle-detail{border:1px solid #666a6d!important;box-shadow:inset 0 1px 0 #ffffff18;border-radius:5px!important}
+.vehicle-stage{grid-template-columns:minmax(230px,300px) minmax(260px,1fr) minmax(260px,340px)}
+.vehicle-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-height:48vh;gap:6px}
+.xtank-account-dialog .vehicle-card{min-width:0;min-height:86px;flex-direction:column;gap:4px;padding:8px;text-align:center;background:linear-gradient(#303336,#17191b)!important;border:1px solid #65696b!important}
+.vehicle-card.is-focused{border-color:var(--ui-selected)!important;box-shadow:inset 0 -4px 0 var(--ui-selected)}
+.vehicle-card strong,.vehicle-card small{max-width:100%;overflow-wrap:anywhere}
+.vehicle-letter{background:linear-gradient(#6a6d70,#333638);border:1px solid #85898b}
+.vehicle-showcase .xtank-garage-preview{border:1px solid #555!important;background:#101112}
+.vehicle-showcase h2{letter-spacing:2px}.vehicle-metrics div{border-bottom:2px solid #777}
+.xtank-account-dialog .vehicle-enter,.xtank-account-dialog .shop-buy{background:linear-gradient(#f1ca5b,#c29424)!important;border:1px solid #e8c456!important;color:#151719!important}
+.classic-shop{display:grid;grid-template-columns:minmax(300px,1.35fr) minmax(230px,1fr) minmax(175px,.65fr);gap:12px;align-items:start}
+.classic-shop>section,.classic-shop>aside{min-width:0;border:1px solid #777c7f;border-radius:5px;background:#131516;padding:12px;box-shadow:inset 0 1px #ffffff26}
+.classic-shop h3{margin:-12px -12px 12px!important;padding:9px 12px;background:linear-gradient(#424548,#282b2d);border-bottom:1px solid #777;font-size:15px}
+.classic-shop h4{font-size:13px;padding:6px 9px;margin:12px 0 6px;background:#42401f;color:#f6d85c;border-left:3px solid #e6c447}
+.classic-shop [data-shop-group="item"] h4{background:#193b40;color:#9fe5ef;border-color:#56d4e6}
+.shop-tools label{display:flex;align-items:center;gap:8px;width:100%;white-space:nowrap}.shop-tools select{margin:0}
+.shop-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:6px}
+.xtank-account-dialog .shop-tile{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:102px;padding:6px!important;background:linear-gradient(145deg,#414447,#181a1b)!important;border:1px solid #74787b!important;border-bottom:3px solid #c9a63d!important}
+.xtank-account-dialog .shop-tile[data-shop-category="item"]{border-bottom-color:#46aebc!important}
+.xtank-account-dialog .shop-tile[aria-pressed="true"]{border-color:#56d4e6!important;box-shadow:0 0 0 1px #56d4e6}
+.shop-tile strong{font-size:12px;line-height:1.3;overflow-wrap:anywhere}.shop-tile small{font-size:11px;color:#e6c86e}
+.shop-emblem{font-size:32px;color:#e7edf0;line-height:1.1;text-shadow:1px 2px #000}
+.shop-detail .shop-product-art{display:grid;place-items:center;height:155px;margin-bottom:15px;border:1px solid #62676b;background:radial-gradient(ellipse,#51575a,#1a1c1d 72%)}.shop-detail .shop-emblem{font-size:76px}
+.shop-detail h3{margin:0 0 10px!important;background:none;border:0;padding:0;font-size:20px}
+.shop-detail dl{display:grid;grid-template-columns:1fr auto;gap:10px;border-top:1px solid #555;border-bottom:1px solid #555;padding:12px 0}.shop-detail dd{margin:0;color:#f4d168;font-weight:700}
+.shop-detail .shop-buy{width:100%;min-height:40px}
+.shop-owned-list{max-height:52vh;overflow:auto;min-height:120px}.shop-owned{display:flex;justify-content:space-between;gap:6px;padding:8px 4px;border-bottom:1px solid #444;font-size:13px}.shop-owned b{white-space:nowrap;color:#8bdce7}
+.shop-balance{display:flex;justify-content:space-between;border:1px solid #6e6337;background:#292613;color:#f4d168;padding:10px;margin-top:12px}
+.classic-shop [hidden]{display:none!important}
+@media(max-width:1000px){.vehicle-stage{grid-template-columns:220px minmax(0,1fr)}.classic-shop{grid-template-columns:minmax(250px,1fr) minmax(200px,.8fr)}.shop-inventory{grid-column:1/-1}}
+@media(max-width:620px){.vehicle-stage,.classic-shop{grid-template-columns:1fr}.shop-inventory{grid-column:auto}.vehicle-list{max-height:36vh}.shop-tiles{grid-template-columns:repeat(auto-fit,minmax(75px,1fr))}}
+/* Keep the combat view clear; move desktop instruments toward the bottom corners. */
+@media(pointer:fine) and (min-width:1050px){
+ #app:has(#hud:not([hidden])) #topbar{height:44px;padding:0 16px;background:linear-gradient(#292b2de8,#11131480)}
+ #hud{inset:44px 0 0}
+ #minimap{top:auto;right:auto;left:16px;bottom:18px;width:clamp(135px,13vw,192px);height:auto;aspect-ratio:3/2;border:2px solid #a3a7a8;border-radius:3px;background:#101416}
+ #hud .stats{top:auto;left:auto;right:16px;bottom:18px;width:clamp(175px,15vw,230px);padding:9px 12px;background:#111315e8;border:2px solid #92989c;border-radius:3px}
+ #hud .stats .meter{height:11px;border-radius:2px;background:#343739}
+ #hud .stats .status{font-size:10px;line-height:1.35;margin-top:6px}
+ #hud .weapons{bottom:12px;width:calc(100vw - 2 * clamp(220px,19vw,260px));max-width:960px}
+ #weaponList{gap:4px}.weapons .slot{min-width:66px;padding:5px 7px;font-size:11px;border-radius:2px;background:linear-gradient(#383c40ed,#131517ed);border:1px solid #757b80}
+ .weapons .slot.selected{border-color:#eac14c;box-shadow:inset 0 -3px #eac14c}
+ #itemList{gap:3px}.item-slot{font-size:10px;padding:3px 5px;border-radius:2px;background:#16191be6}
+ #hud .controls{font-size:10px;margin-top:5px}
+ #hud .score{top:8px;border-radius:3px;padding:5px 14px;background:#151718d9;border-color:#7a7c7e;font-size:15px}
+ .xtank-battle-chat{bottom:200px;max-width:280px;border-radius:3px;background:#151719de;border-color:#777}
+}
