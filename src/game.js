@@ -282,7 +282,7 @@ function renderBindings(){
   row.append(name,button);editor.append(row);
  }
  const hint=el('controlHint');
- if(hint)hint.textContent=`${displayCode(bindings.forward)}/${displayCode(bindings.left)}/${displayCode(bindings.backward)}/${displayCode(bindings.right)} 移動 · 滑鼠瞄準 · ${displayCode(bindings.fire)}/左鍵射擊 · 7 種武器與 6 種道具快捷鍵可自訂 · ${displayCode(bindings.ability)} 技能 · ${displayCode(bindings.pause)} 暫停 · Esc 選單`;
+ if(hint)hint.textContent=`${displayCode(bindings.forward)}/${displayCode(bindings.left)}/${displayCode(bindings.backward)}/${displayCode(bindings.right)} 移動 · 滑鼠瞄準 · ${displayCode(bindings.fire)}/左鍵射擊 · 1–7 選武器 · F1–F7 選道具 · ${displayCode(bindings.useItem)}/右鍵使用道具 · ${displayCode(bindings.ability)} 技能 · ${displayCode(bindings.pause)} 暫停 · ${displayCode(bindings.menu)} 選單`;
 }
 el('resetControlBindings')?.addEventListener('click',()=>{
  waitingForBinding=null;bindings={...DEFAULT_BINDINGS};keyboard.clear();
@@ -295,14 +295,16 @@ window.addEventListener('keydown',event=>{
  event.preventDefault();event.stopImmediatePropagation();
  if(event.code==='Escape'){waitingForBinding=null;renderBindings();return}
  if(!isAllowedCode(event.code))return;
- bindings=assignBinding(bindings,waitingForBinding,event.code);
+ try{bindings=assignBinding(bindings,waitingForBinding,event.code)}catch{return;}
  waitingForBinding=null;keyboard.clear();fireHeld=false;fireQueued=false;
  try{saveBindings(window.localStorage,bindings)}catch{}
  persistBindings();
  renderBindings();
 },true);
 renderBindings();
-let fireHeld=false, fireQueued=false, itemQueue=0, abilityQueue=false, mouseX=innerWidth*.5,mouseY=innerHeight*.53, selectedWeapon=0;
+let fireHeld=false, fireQueued=false, itemQueue=0, abilityQueue=false, mouseX=innerWidth*.5,mouseY=innerHeight*.53, selectedWeapon=0,selectedItem=1;
+const fireKey=code=>code===bindings.fire||(bindings.fire==='ControlLeft'&&code==='ControlRight'&&!Object.entries(bindings).some(([a,k])=>a!=='fire'&&k===code));
+const useSelectedItem=()=>{if(match&&!paused&&!resultShown&&selectedItem<=6)itemQueue=selectedItem;};
 const raycaster=new THREE.Raycaster(), ground=new THREE.Plane(new THREE.Vector3(0,1,0),-.2), cursor=new THREE.Vector3();
 const cameraTarget=new THREE.Vector3(WIDTH/2,0,DEPTH/2);
 const cameraRaycaster=new THREE.Raycaster();
@@ -418,7 +420,7 @@ function start(){
     cameraMode=4;needsSpawnAim=false;
     fpsYaw=headingToward(match.tanks[0].x,match.tanks[0].z,WIDTH/2,DEPTH*.36);
     refreshFirstPersonModel(match.tanks[0].kind);showCameraMode();
-   resultShown=false;accum=0;keyboard.clear();fireHeld=false;fireQueued=false;itemQueue=0;abilityQueue=false;selectedWeapon=Math.max(0,weaponKeys.indexOf(match.tanks[0].weapon));
+   resultShown=false;accum=0;keyboard.clear();fireHeld=false;fireQueued=false;itemQueue=0;abilityQueue=false;selectedWeapon=Math.max(0,weaponKeys.indexOf(match.tanks[0].weapon));selectedItem=1;
     el('startMenu').hidden=true;el('resultMenu').hidden=true;el('hud').hidden=false;el('pauseBadge').hidden=true;
     camera.position.set(match.tanks[0].x,1.2,match.tanks[0].z+.8);cameraTarget.set(match.tanks[0].x,1.2,match.tanks[0].z-15);
     viewUpdate(0);renderer.render(scene,camera);
@@ -639,19 +641,11 @@ function updateHUD(){
   else if(performance.now()<lastHitUntil)el('statusText').textContent=lastHitText;
   else if(match.mode==='FLAG_HOLD'&&match.flag.holder===p.id)el('statusText').textContent='持旗中 '+match.flag.holdTime.toFixed(1)+'/180 秒';
   else if(p.abilityTime>0)el('statusText').textContent='技能 '+({invisible:'隱形',radar:'雷達',defense:'防禦',nitro:'火力強化',accel:'加速'}[TANKS[p.kind].ability]||TANKS[p.kind].ability)+' '+p.abilityTime.toFixed(1)+'s';
-  else el('statusText').textContent=[
-   `${displayCode(bindings.item1)} 修理(${p.repair})`,
-   `${displayCode(bindings.item2)} 加速`,
-   `${displayCode(bindings.item3)} 護盾(${p.shieldCells})`,
-   `${displayCode(bindings.item4)} 雷達`,
-   `${displayCode(bindings.item5)} 煙霧`,
-   `${displayCode(bindings.item6)} 團隊修復`,
-   `${displayCode(bindings.ability)} 技能`
-  ].join('　');
+  else el('statusText').textContent='技能：'+(p.abilityCooldown>0?Math.ceil(p.abilityCooldown)+' 秒':'就緒');
    const weapons=weaponKeys.map((k,i)=>{
     const w=WEAPONS[k],ammo=w.ammo<0?'∞':p.ammo[k]||0;
      const locked=officialWeaponAllowlist&&!officialWeaponAllowlist.has(k);
-    return '<div class="slot '+(k===p.weapon?'selected':'')+(locked?' locked':'')+'">'+(i+1)+'. '+equipmentIcon(k)+'<span class="weapon-name">'+w.name+'</span>'+'<small>'+(locked?'未配裝':'彈量 '+ammo)+'</small></div>';
+    return '<div class="slot '+(k===p.weapon?'selected':'')+(locked?' locked':'')+'">'+displayCode(bindings['weapon'+(i+1)])+'. '+equipmentIcon(k)+'<span class="weapon-name">'+w.name+'</span>'+'<small>'+(locked?'未配裝':'彈量 '+ammo)+'</small></div>';
   }).join('');
   const weaponList=el('weaponList');if(weaponList.dataset.lastMarkup!==weapons){weaponList.innerHTML=weapons;weaponList.dataset.lastMarkup=weapons;}
   const items=[
@@ -663,12 +657,12 @@ function updateHUD(){
    ['✦','團隊修復','teamRepairCooldown',null]
   ];
   const itemList=el('itemList');
-  if(itemList)itemList.innerHTML=items.map(([glyph,name,cooldown,count],i)=>{
+  if(itemList){const markup=items.map(([glyph,name,cooldown,count],i)=>{
    const remaining=p.itemsRemaining?.[['repair','speed_boost','shield_cell','radar_ping','smoke','team_repair'][i]]??count;
    const seconds=Math.ceil(p[cooldown]||0);
    const state=remaining===0?'耗盡':seconds>0?seconds+'秒':'就緒';
-   return '<div class="item-slot '+(remaining===0?'empty':seconds>0?'cooldown':'')+'"><b>'+glyph+'</b> '+displayCode(bindings['item'+(i+1)])+' '+name+'<small>'+state+(remaining===null?'':' · '+remaining)+'</small></div>';
-  }).join('');
+   return '<div class="item-slot '+(remaining===0?'empty':seconds>0?'cooldown':'')+(selectedItem===i+1?' selected':'')+'" data-item-slot="'+(i+1)+'">'+equipmentIcon(['repair','speed_boost','shield_cell','radar_ping','smoke','team_repair'][i])+' '+displayCode(bindings['item'+(i+1)])+' '+name+'<small>'+state+(remaining===null?'':' · '+remaining)+'</small></div>';
+  }).join('')+'<div class="item-slot empty '+(selectedItem===7?'selected':'')+'" data-item-slot="7">'+displayCode(bindings.item7)+' 空槽<small>未開放</small></div>';if(itemList.dataset.lastMarkup!==markup){itemList.innerHTML=markup;itemList.dataset.lastMarkup=markup;}}
   drawMap();
 }
 function drawMap(){
@@ -736,7 +730,7 @@ applyGraphicsQuality();
 document.addEventListener('xtank-player-preferences',event=>{
  const settings=event.detail||{};
  if(settings.keybindings&&typeof settings.keybindings==='object'
-     &&Object.keys(settings.keybindings).length===Object.keys(DEFAULT_BINDINGS).length){
+     &&[21,Object.keys(DEFAULT_BINDINGS).length].includes(Object.keys(settings.keybindings).length)){
    bindings=normalizeBindings(settings.keybindings);
    keyboard.clear();fireHeld=false;fireQueued=false;waitingForBinding=null;
    try{saveBindings(window.localStorage,bindings)}catch{}
@@ -1002,7 +996,7 @@ function onlineMessage(msg){
   match.mode=msg.mode||match.mode;
   paused=false;resultShown=false;accum=0;
   keyboard.clear();fireHeld=false;fireQueued=false;itemQueue=0;abilityQueue=false;
-  selectedWeapon=officialWeaponAllowlist?Math.max(0,weaponKeys.findIndex(k=>officialWeaponAllowlist.has(k))):0;
+  selectedWeapon=officialWeaponAllowlist?Math.max(0,weaponKeys.findIndex(k=>officialWeaponAllowlist.has(k))):0;selectedItem=1;
   el('startMenu').hidden=true;el('resultMenu').hidden=true;el('hud').hidden=false;
   el('battleChat').hidden=spectating;
   el('pauseBadge').hidden=true;
@@ -1115,12 +1109,12 @@ el('hostServerButton').addEventListener('click',async()=>{
 });
 window.addEventListener('keydown',e=>{
   if(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable="true"]'))return;
-  if(match&&!resultShown&&(Object.values(bindings).includes(e.code)||e.code==='Escape'))e.preventDefault();
-  if(e.repeat&&(e.code==='Escape'||e.code===bindings.pause||e.code===bindings.ability||
+  if(match&&!resultShown&&(Object.values(bindings).includes(e.code)||fireKey(e.code)||e.code==='Escape'))e.preventDefault();
+  if(e.repeat&&(e.code==='Escape'||e.code===bindings.menu||e.code===bindings.useItem||e.code===bindings.pause||e.code===bindings.ability||
     Object.keys(bindings).some(action=>(action.startsWith('item')||action==='camera')&&bindings[action]===e.code)))return;
   keyboard.add(e.code);
   if(e.code===bindings.pause&&match&&!resultShown){paused=!paused;el('pauseBadge').hidden=!paused;fireHeld=false;fireQueued=false;if(paused&&document.pointerLockElement)document.exitPointerLock();}
-  if(e.code==='Escape'&&match&&!resultShown){if(document.pointerLockElement)document.exitPointerLock();paused=!paused;el('pauseBadge').hidden=!paused;fireHeld=false;fireQueued=false;keyboard.clear();itemQueue=0;abilityQueue=false;el('pauseTitle').textContent=online?'選單 · 連線對局持續進行':`暫停中 · 按 ${displayCode(bindings.pause)} 繼續`;}
+  if((e.code===bindings.menu||e.code==='Escape')&&match&&!resultShown){if(document.pointerLockElement)document.exitPointerLock();paused=!paused;el('pauseBadge').hidden=!paused;fireHeld=false;fireQueued=false;keyboard.clear();itemQueue=0;abilityQueue=false;el('pauseTitle').textContent=online?'選單 · 連線對局持續進行':`暫停中 · 按 ${displayCode(bindings.pause)} 繼續`;}
   if(!match||paused)return;
   if(e.code===bindings.camera)cycleCamera();
   for(let index=1;index<=7;index++)if(e.code===bindings['weapon'+index]){
@@ -1130,11 +1124,12 @@ window.addEventListener('keydown',e=>{
       if(match.tanks[0])match.tanks[0].weapon=weaponKeys[selectedWeapon];
     }else el('statusText').textContent='此武器尚未裝備，請到機庫配裝';
   }
-  for(let index=1;index<=6;index++)if(e.code===bindings['item'+index])itemQueue=index;
+  for(let index=1;index<=7;index++)if(e.code===bindings['item'+index])selectedItem=index;
+  if(e.code===bindings.useItem&&!e.repeat)useSelectedItem();
   if(e.code===bindings.ability)abilityQueue=true;
-  if(e.code===bindings.fire){fireHeld=true;fireQueued=true;}
+  if(fireKey(e.code)){fireHeld=true;fireQueued=true;}
 });
-window.addEventListener('keyup',e=>{keyboard.delete(e.code);if(e.code===bindings.fire)fireHeld=false;});
+window.addEventListener('keyup',e=>{keyboard.delete(e.code);if(fireKey(e.code))fireHeld=[...keyboard].some(fireKey);});
 
 /* Touch buttons update the same keyboard and fire state as desktop inputs. */
 for(const button of document.querySelectorAll('[data-touch]')){
@@ -1151,7 +1146,8 @@ for(const button of document.querySelectorAll('[data-touch]')){
   if(['forward','backward','left','right'].includes(action))keyboard.add(bindings[action]);
   if(action==='fire'&&!paused){fireHeld=true;fireQueued=true;}
   if(action==='ability')abilityQueue=true;
-  if(/^item[1-6]$/.test(action))itemQueue=Number(action.slice(4));
+  if(/^item[1-7]$/.test(action))selectedItem=Number(action.slice(4));
+   if(action==='useItem')useSelectedItem();
   if(action==='weapon'){
    for(let i=1;i<=weaponKeys.length;i++){
     const n=(selectedWeapon+i)%weaponKeys.length;
@@ -1200,8 +1196,8 @@ renderer.domElement.addEventListener('click',event=>{
   try{renderer.domElement.requestPointerLock?.()?.catch?.(()=>{});}catch{}
  }
 });
-renderer.domElement.addEventListener('mousedown',e=>{if(e.button===0&&match&&!paused){fireHeld=true;fireQueued=true;}});
-window.addEventListener('mouseup',e=>{if(e.button===0)fireHeld=false;});
+renderer.domElement.addEventListener('mousedown',e=>{if(e.button===0&&match&&!paused){fireHeld=true;fireQueued=true;}if(e.button===2&&match&&!paused){e.preventDefault();useSelectedItem();}});
+window.addEventListener('mouseup',e=>{if(e.button===0)fireHeld=[...keyboard].some(fireKey);});
 renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
 function onWindowUnfocused(){
  keyboard.clear();fireHeld=false;fireQueued=false;itemQueue=0;abilityQueue=false;touchLook.reset();
@@ -1230,7 +1226,7 @@ handleEvents=function(events){
  return qaHandle(events);
 };
 Object.defineProperty(window,'xtankDiagnostics',{value:()=>JSON.parse(JSON.stringify({
- now:performance.now()/1000,gpuRenderer,softwareGPU,frameMs,viewport:{width:innerWidth,height:innerHeight},view:{mode:cameraMode,name:CAMERA_VIEWS[cameraMode].name,yaw:fpsYaw},mapBounds:{width:WIDTH,depth:DEPTH},qualityReduced,graphics:{quality:graphicsQuality,pixelRatio:renderer.getPixelRatio(),shadows:renderer.shadowMap.enabled,highContrast},paused,online:!!online,networkSlot,networkRoomId,
+ now:performance.now()/1000,gpuRenderer,softwareGPU,frameMs,viewport:{width:innerWidth,height:innerHeight},view:{mode:cameraMode,name:CAMERA_VIEWS[cameraMode].name,yaw:fpsYaw},mapBounds:{width:WIDTH,depth:DEPTH},qualityReduced,graphics:{quality:graphicsQuality,pixelRatio:renderer.getPixelRatio(),shadows:renderer.shadowMap.enabled,highContrast},paused,controls:{bindings,selectedItem,selectedWeapon},online:!!online,networkSlot,networkRoomId,
  match:match?{mode:match.mode,mapId:match.mapId,time:match.time,tick:match.tick,ended:match.ended,
  tanks:match.tanks,projectiles:match.projectiles,scores:match.scores,flag:match.flag,
  smokes:match.smokes,repairFields:match.repairFields}:null,

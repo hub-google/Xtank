@@ -29,8 +29,8 @@ const modes=['FFA','TDM','FLAG_HOLD'],maps=['desk','chess','circuit'],tanks=['X'
     // Direction W has open space from the initial spawn in all three P maps.
     await page.keyboard.down('w');
     try{await page.waitForFunction(({x,z})=>{const t=window.xtankDiagnostics()?.match?.tanks[0];return t&&Math.hypot(t.x-x,t.z-z)>.30},{x:p.x,z:p.z},{timeout:30000})}finally{await page.keyboard.up('w')}
-    await page.keyboard.down('Space');
-    try{await page.waitForFunction(()=>window.xtankDiagnostics()?.events.some(e=>e.type==='fire'&&e.owner==='player'),null,{timeout:30000})}finally{await page.keyboard.up('Space')}
+    await page.keyboard.down('Control');
+    try{await page.waitForFunction(()=>window.xtankDiagnostics()?.events.some(e=>e.type==='fire'&&e.owner==='player'),null,{timeout:30000})}finally{await page.keyboard.up('Control')}
     await page.screenshot({path:'matrix-results/'+id+'.png',timeout:20000});
     await page.keyboard.press('Escape');await page.locator('#pauseHomeButton').click();await page.locator('#startButton').waitFor({state:'visible'});
     if(errors.length)throw Error(errors.join(' | '));

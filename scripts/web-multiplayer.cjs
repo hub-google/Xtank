@@ -85,10 +85,10 @@ async function main(){
     throw Error('Remote player position divergence: '+JSON.stringify(report.remoteMovement));
   });
   await check('two-browser-live-fire-and-rendered-hud',async()=>{
-   await owner.keyboard.down('Space');
+   await owner.keyboard.down('Control');
    try{
     await owner.waitForFunction(()=>window.xtankDiagnostics().events.some(e=>e.type==='fire'&&e.owner==='player'),null,{timeout:15000});
-   }finally{await owner.keyboard.up('Space')}
+   }finally{await owner.keyboard.up('Control')}
    if(await owner.locator('#hud').isHidden()||await guest.locator('#hud').isHidden())throw Error('battle HUD hidden');
    await owner.screenshot({path:path.join(out,'host.png'),timeout:25000});
    await guest.screenshot({path:path.join(out,'guest.png'),timeout:25000});

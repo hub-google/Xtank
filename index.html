@@ -26,7 +26,7 @@
       </div>
       <div class="score" id="scoreText"></div>
       <canvas id="minimap" width="192" height="128" aria-label="戰場小地圖"></canvas>
-      <div class="weapons"><div id="weaponList"></div><div id="itemList" aria-label="道具與冷卻"></div><div class="controls" id="controlHint">WASD 移動 · 滑鼠瞄準 · 左鍵射擊 · 1–7 換武器 · F1–F6 道具 · E 技能 · P 暫停 · Esc 選單</div></div>
+      <div class="weapons"><div id="weaponList"></div><div id="itemList" aria-label="道具與冷卻"></div><div class="controls" id="controlHint">WASD 移動 · Ctrl／左鍵射擊 · 1–7 選武器 · F1–F7 選道具 · Space／右鍵使用道具 · E 技能 · C 視角 · Esc 選單</div></div>
       <div id="touchControls" aria-label="手機觸控控制">
         <div class="touch-pad" aria-label="方向操作">
           <button data-touch="forward" class="touch-up" type="button" aria-label="前進">▲</button>
@@ -36,7 +36,7 @@
         </div>
         <div class="touch-actions">
           <button data-touch="weapon" type="button">切換武器</button>
-          <button data-touch="ability" type="button">技能</button>
+          <button data-touch="useItem" type="button">使用道具</button><button data-touch="ability" type="button">技能</button>
           <button data-touch="fire" class="touch-fire" type="button">射擊</button>
           <button data-touch="pause" type="button">暫停</button>
           <button data-touch="item1" type="button">修理</button><button data-touch="item2" type="button">加速</button><button data-touch="item3" type="button">護盾</button><button data-touch="item4" type="button">雷達</button><button data-touch="item5" type="button">煙霧</button><button data-touch="item6" type="button">團隊修復</button>
@@ -88,14 +88,14 @@
         </nav>
 <section class="lobby-chat" aria-label="大廳聊天"><h2>大廳聊天室</h2><p id="globalChatStatus" role="status">尚未連線</p><div id="globalChatLog" role="log" aria-live="polite"></div><button id="globalChatConnect" class="secondary" type="button">重新連線</button><form id="globalChatForm"><input id="globalChatInput" maxlength="140" required autocomplete="off" placeholder="輸入大廳訊息"><button type="submit" disabled id="globalChatSend">發送</button></form></section>
         <button id="startButton" class="primary" type="button">立即與 AI 對戰</button>
-        <p class="web-play-note">登入後選擇坦克。預設第一人稱：點擊戰場鎖定滑鼠瞄準；WASD 移動、Space／左鍵射擊、P／Esc 暫停、C 切換鏡頭。</p>
+        <p class="web-play-note">登入後選擇坦克。預設第一人稱：點擊戰場鎖定滑鼠瞄準；WASD 移動、Ctrl／左鍵射擊、F1–F7 選道具、Space／右鍵使用道具、P／Esc 暫停、C 切換鏡頭。</p>
         <div class="web-audio-display"><label>音量 <input id="masterVolume" type="range" min="0" max="100" value="70"> <span id="volumeValue">70%</span></label><button id="fullscreenMenu" class="secondary" type="button">全螢幕</button></div>
         <section class="map-preview" aria-label="目前選取的戰場預覽">
           <strong id="mapPreviewTitle">巨型書桌</strong>
           <canvas id="mapPreview" width="240" height="160" aria-label="地圖障礙與出生位置預覽"></canvas>
         </section>
         <details class="control-settings">
-          <summary>自訂鍵位（儲存於本機）</summary>
+          <summary>自訂快捷鍵</summary><p class="keybind-help">點選動作右方按鍵後按下新鍵；重複鍵位將交換。Esc 取消設定，左鍵射擊及右鍵使用道具仍可使用。</p>
           <div id="controlsEditor" class="controls-grid"></div>
           <button id="resetControlBindings" class="secondary" type="button">恢復預設鍵位</button>
         </details>

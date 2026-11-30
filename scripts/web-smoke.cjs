@@ -64,10 +64,12 @@ const {chromium}=require('playwright');
   }finally{await page.keyboard.up('w');}
   const after=await page.evaluate(()=>window.xtankDiagnostics().match.tanks.find(t=>t.id==='player'));
   console.log('Player moved:',JSON.stringify({before:{x:before.x,z:before.z},after:{x:after.x,z:after.z}}));
-  await page.keyboard.down('Space');
+  await page.keyboard.press('F2');await page.waitForFunction(()=>window.xtankDiagnostics().controls.selectedItem===2);if(await page.evaluate(()=>window.xtankDiagnostics().events.some(e=>e.type==='boost'&&e.id==='player')))throw Error('Selecting an item consumed it');await page.keyboard.press('Space');await page.waitForFunction(()=>window.xtankDiagnostics().events.some(e=>e.type==='boost'&&e.id==='player'),null,{timeout:15000});
+  await page.keyboard.press('F7');await page.waitForFunction(()=>window.xtankDiagnostics().controls.selectedItem===7);await page.keyboard.press('Space');
+  await page.keyboard.down('Control');
   try{
    await page.waitForFunction(()=>window.xtankDiagnostics?.().events.some(e=>e.type==='fire'&&e.owner==='player'),null,{timeout:45000});
-  }finally{await page.keyboard.up('Space');}
+  }finally{await page.keyboard.up('Control');}
   await page.screenshot({path:'test-results/web-battle.png',fullPage:true});
   if(errors.length)throw Error('Browser errors: '+errors.join(' | '));
   const mobileContext=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});

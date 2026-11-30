@@ -37,11 +37,11 @@ async function main(){
   for(const weapon of ['laser','skull_thunder','flak','flak_2','flak_3','tomahawk','mine','cloaking_mine']){
     await start(weapon);await page.keyboard.press('c');await wait(()=>window.xtankDiagnostics().view.mode===2);
     await wait(k=>window.xtankDiagnostics().match.tanks[0].weapon===k,weapon);
-    await page.keyboard.down('Space');
+    await page.keyboard.down('Control');
     try{
       await wait(k=>window.xtankDiagnostics().events.some(e=>e.owner==='player'&&e.weapon===k&&e.type===(k==='laser'||k==='skull_thunder'?'beam':'fire')),weapon);
       await capture('weapon-'+weapon);
-    }finally{await page.keyboard.up('Space')}
+    }finally{await page.keyboard.up('Control')}
   }
  }finally{if(browser)await browser.close();server.kill('SIGTERM')}
 }

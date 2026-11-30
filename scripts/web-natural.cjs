@@ -19,8 +19,8 @@ const {chromium}=require('playwright');
   await page.selectOption('#graphicsQuality','low');await page.selectOption('#modeSelect',mode);await page.selectOption('#mapSelect',map);
   await page.locator('#startButton').click();
   await page.waitForFunction(()=>window.xtankDiagnostics()?.match?.tick>.3,null,{timeout:30000});
-  await page.keyboard.down('Space');
-  try{await page.waitForFunction(()=>window.xtankDiagnostics()?.events.some(e=>e.type==='fire'&&e.owner==='player'),null,{timeout:45000})}finally{await page.keyboard.up('Space')}
+  await page.keyboard.down('Control');
+  try{await page.waitForFunction(()=>window.xtankDiagnostics()?.events.some(e=>e.type==='fire'&&e.owner==='player'),null,{timeout:45000})}finally{await page.keyboard.up('Control')}
   await page.screenshot({path:prefix+'-battle.png'});
   // No modification of the game, simulation clock, HP, score or test-only match duration.
   await page.locator('#resultMenu').waitFor({state:'visible',timeout:11*60*1000});

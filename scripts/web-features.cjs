@@ -33,9 +33,9 @@ async function main(){
    await check('weapon-'+weapon,async()=>{
     await page.keyboard.press(String(i+1));
     await wait(k=>window.xtankDiagnostics().match.tanks[0].weapon===k,weapon);
-    await page.keyboard.down('Space');
+    await page.keyboard.down('Control');
     try{await wait(k=>window.xtankDiagnostics().events.some(e=>e.type==='fire'&&e.owner==='player'&&e.weapon===k),weapon)}
-    finally{await page.keyboard.up('Space')}
+    finally{await page.keyboard.up('Control')}
     await page.screenshot({path:'feature-results/weapon-'+weapon+'.png'});
    });
   }
@@ -45,8 +45,8 @@ async function main(){
     await start();
     await wait(k=>window.xtankDiagnostics().match.tanks[0].weapon===k,weapon);
     if(!(await page.locator('#weaponList').innerText()).includes(name))throw Error('Missing new weapon HUD label');
-    await page.keyboard.down('Space');
-    try{await wait(k=>window.xtankDiagnostics().events.some(e=>e.type==='fire'&&e.owner==='player'&&e.weapon===k),weapon)}finally{await page.keyboard.up('Space');}
+    await page.keyboard.down('Control');
+    try{await wait(k=>window.xtankDiagnostics().events.some(e=>e.type==='fire'&&e.owner==='player'&&e.weapon===k),weapon)}finally{await page.keyboard.up('Control');}
     await page.screenshot({path:'feature-results/weapon-'+weapon+'.png'});
    });
   }
@@ -64,7 +64,7 @@ async function main(){
   for(const [key,event] of [['F2','boost'],['F4','radar'],['F5','smoke'],['F6','teamRepair']]){
    await check('item-'+event,async()=>{
     await start();
-    await page.keyboard.press(key);
+    await page.keyboard.press(key);await page.keyboard.press('Space');
     await wait(type=>window.xtankDiagnostics().events.some(e=>e.type===type&&e.id==='player'),event);
     await page.screenshot({path:'feature-results/item-'+event+'.png'});
    });
@@ -78,7 +78,7 @@ async function main(){
     try{
      await page.waitForFunction(({field,max})=>{const t=window.xtankDiagnostics()?.match?.tanks?.[0];return t&&t.alive&&t[field]<t[max]}, {field,max},{timeout:120000});
     }finally{await page.keyboard.up('d');}
-    await page.keyboard.press(key);
+    await page.keyboard.press(key);await page.keyboard.press('Space');
     await wait(type=>window.xtankDiagnostics().events.some(e=>e.type===type&&e.id==='player'),event);
     await page.screenshot({path:'feature-results/item-'+event+'.png'});
    });
@@ -103,12 +103,12 @@ async function main(){
     if(a)await canvas.dispatchEvent('mousemove',{movementX:a.mx,clientX:683,clientY:384});return a;
    };
    let firstHit=false,death=false;const until=Date.now()+180000;
-   await page.keyboard.down('Space');
-   try{while(Date.now()<until){const a=await aim();if(a&&a.hp<65)await page.keyboard.press('F1');
+   await page.keyboard.down('Control');
+   try{while(Date.now()<until){const a=await aim();if(a&&a.hp<65){await page.keyboard.press('F1');await page.keyboard.press('Space');}
     const result=await page.evaluate(()=>{const d=window.xtankDiagnostics();return {hit:d.events.some(e=>e.type==='hit'&&e.owner==='player'&&e.id!=='player'&&e.hpDamage>0),death:d.events.some(e=>e.type==='death'&&e.owner==='player'&&e.id!=='player'),kills:d.match.tanks[0].kills};});
     if(result.hit&&!firstHit){firstHit=true;await page.screenshot({path:'feature-results/npc-hit.png'});}
     if(result.death&&result.kills>0){death=true;break;}await page.waitForTimeout(50);
-   }}finally{await page.keyboard.up('Space');}
+   }}finally{await page.keyboard.up('Control');}
    if(!firstHit||!death)throw Error('Browser failed actual NPC damage/kill: '+JSON.stringify({firstHit,death}));
    await page.screenshot({path:'feature-results/npc-kill.png'});
   });
