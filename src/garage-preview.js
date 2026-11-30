@@ -12,7 +12,7 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTar
  const camera=new THREE.PerspectiveCamera(38,1.8,.1,100);
  const cameraDirection=new THREE.Vector3(3.1,2.3,4.8).normalize();
  const sphere=new THREE.Sphere();
- const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
+ const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true,powerPreference:'high-performance'});
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
  renderer.outputColorSpace=THREE.SRGBColorSpace;
  renderer.toneMapping=THREE.ACESFilmicToneMapping;
