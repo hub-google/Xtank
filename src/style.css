@@ -144,3 +144,5 @@
  .touch-actions button{font-size:11px!important}
  .touch-actions .touch-fire{background:#c89336!important;color:#13273c!important;border-color:#f3d17c!important;font-weight:900!important}
 }
+
+#startMenu .panel{width:min(1080px,96vw);padding:24px 32px}#startMenu .fields{grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0}.lobby-chat{background:#0d2034;border:1px solid #476078;border-radius:10px;padding:12px;margin:12px 0}.lobby-chat h2{font-size:16px;margin:0}#globalChatLog{height:90px;overflow:auto;overflow-wrap:anywhere}#globalChatForm{display:flex;gap:8px}#globalChatInput{min-width:0;flex:1;padding:9px;color:white;background:#1c324b;border:1px solid #496581}#globalChatConnect{width:auto;margin:4px 0;padding:6px 12px}@media(max-width:610px){#startMenu .panel{padding:16px}#startMenu .fields{grid-template-columns:1fr}}

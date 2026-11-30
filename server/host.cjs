@@ -39,6 +39,10 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
   engine=await import(pathToFileURL(path.join(__dirname,'../src/simulation.js')).href);}
  const {Game,TANKS,MAPS}=engine;
  const rooms=new Map();
+ const lobbyChat=new Set(),lobbyHistory=[];
+ const configOf=m=>({capacity:m.capacity??8,minutes:m.minutes??10,flagTarget:m.flagTarget??5});
+ const configOK=c=>Number.isInteger(c.capacity)&&c.capacity>=2&&c.capacity<=8&&Number.isInteger(c.minutes)&&c.minutes>=1&&c.minutes<=60&&Number.isInteger(c.flagTarget)&&c.flagTarget>=1&&c.flagTarget<=20;
+ const teamLimit=(r,t)=>t===0?Math.ceil(r.capacity/2):Math.floor(r.capacity/2);
  const serverRegion=String(process.env.XTANK_SERVER_REGION||'').trim().slice(0,40).replace(/[\u0000-\u001f\u007f]/g,'');
  let shuttingDown=false;
  const official=officialService({onSettlement:(payload,saved)=>{
@@ -86,7 +90,7 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
  const accountHasSeat=accountId=>!!accountId&&[...rooms.values()]
   .some(room=>members(room).some(player=>player.accountUserId===accountId));
  const roomSummary=r=>({roomId:r.id,name:r.name||'未命名房間',mode:r.mode,mapId:r.mapId,ruleClass:r.ruleClass||'growth',region:serverRegion||null,phase:r.phase,
-   players:members(r).filter(p=>p.ws).length,capacity:8,passwordRequired:!!r.password});
+   players:members(r).filter(p=>p.ws).length,capacity:r.capacity,minutes:r.minutes,flagTarget:r.flagTarget,passwordRequired:!!r.password});
  function passwordDigest(password,salt){return new Promise((resolve,reject)=>crypto.scrypt(password,salt,32,(error,key)=>error?reject(error):resolve(key)));}
  async function roomPasswordValid(r,password){
    if(!r.password)return true;
@@ -98,13 +102,13 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
  }
  function broadcast(r,msg){for(const p of members(r))send(p.ws,msg);}
  function broadcastSpectators(r,msg){for(const ws of r.spectators||[])send(ws,msg);}
- function lobby(r){broadcast(r,{type:'LOBBY',roomId:r.id,name:r.name||'未命名房間',mode:r.mode,mapId:r.mapId,ruleClass:r.ruleClass||'growth',region:serverRegion||null,phase:r.phase,hostId:r.hostId,slowModeMs:r.slowModeMs||0,
+ function lobby(r){broadcast(r,{type:'LOBBY',roomId:r.id,name:r.name||'未命名房間',mode:r.mode,mapId:r.mapId,ruleClass:r.ruleClass||'growth',region:serverRegion||null,phase:r.phase,hostId:r.hostId,capacity:r.capacity,minutes:r.minutes,flagTarget:r.flagTarget,slowModeMs:r.slowModeMs||0,
   people:members(r).map(p=>({id:p.id,name:p.name,tank:p.tank,team:p.team,connected:!!p.ws,ready:!!p.ready,host:p.id===r.hostId}))});}
  function selectTeam(r,requested){
    if(r.mode==='FFA')return 0;
    const counts=[0,0];for(const x of members(r))if(x.team===0||x.team===1)counts[x.team]++;
-   if((requested===0||requested===1)&&counts[requested]<4)return requested;
-   return counts[0]<=counts[1]&&counts[0]<4?0:1;
+   if((requested===0||requested===1)&&counts[requested]<teamLimit(r,requested))return requested;
+   return counts[0]<teamLimit(r,0)&&(counts[0]<=counts[1]||counts[1]>=teamLimit(r,1))?0:1;
  }
  function maybeReturnToLobby(r){
   if(r.phase!=='finished'||(official&&!r.officialMatchId))return false;
@@ -208,7 +212,7 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
   // An invalid loadout/slot must not strand some players inside a phantom match.
   const seed=crypto.randomBytes(4).readUInt32LE();
   const rulesetCode='prototype_0_2_2';
-  const game=new Game({mode:r.mode,mapId:r.mapId,selectedTank:'X',size:8,seed});
+  const game=new Game({mode:r.mode,mapId:r.mapId,selectedTank:'X',size:r.capacity,minutes:r.minutes,flagTarget:r.flagTarget,seed});
   if(testRoundSeconds!==null)game.time=testRoundSeconds;
   game.humanIds=new Set();
   const inputs=new Map(),accountBySlot=new Map(),starts=[];
@@ -270,7 +274,7 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
   if(wss.clients.size>maxConnections){ws.close(1013,'server full');return;}
   let p=null,r=null,observedRoom=null,received=0,windowStart=Date.now();
   const joinTimeout=setTimeout(()=>{
-   if(!p&&!observedRoom&&ws.readyState===WebSocket.OPEN)ws.close(1008,'join timeout');
+   if(!p&&!observedRoom&&!lobbyChat.has(ws)&&ws.readyState===WebSocket.OPEN)ws.close(1008,'join timeout');
   },unjoinedTimeoutMs);
   joinTimeout.unref?.();
   ws.isAlive=true;ws.on('pong',()=>{ws.isAlive=true;});
@@ -279,6 +283,26 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
    if(++received>60){ws.close(1008,'rate limit');return;}
    let m;try{m=JSON.parse(raw.toString());}catch{return send(ws,{type:'ERROR',code:'BAD_JSON'});}
    if(!m||typeof m.type!=='string')return;
+   if(m.type==='LOBBY_CHAT_CONNECT'&&!p&&!observedRoom){lobbyChat.add(ws);clearTimeout(joinTimeout);return send(ws,{type:'LOBBY_CHAT_HISTORY',messages:lobbyHistory});}
+   if(lobbyChat.has(ws)){
+     if(m.type!=='LOBBY_CHAT_SEND')return send(ws,{type:'ERROR',code:'LOBBY_CHAT_ONLY'});
+     const body=typeof m.text==='string'?m.text.trim():'';
+     if(!body||body.length>140||/[\u0000-\u001f\u007f]/.test(body))return send(ws,{type:'ERROR',code:'INVALID_CHAT'});
+     if(ws._lobbyChatPending||Date.now()-(ws._lobbyChatSent||0)<1500)return send(ws,{type:'ERROR',code:'CHAT_RATE_LIMIT'});
+     ws._lobbyChatPending=true;
+     try{
+       if(!official)return send(ws,{type:'ERROR',code:'OFFICIAL_CHAT_REQUIRED'});
+       const who=await official.authenticateSpectator(m.accessToken);
+       if(await official.chatMutedUntil(who.player_id)>Date.now())return send(ws,{type:'ERROR',code:'GLOBAL_CHAT_MUTED'});
+       if(ws.readyState!==WebSocket.OPEN)return;
+       ws._lobbyChatSent=Date.now();
+       const entry={type:'LOBBY_CHAT_MESSAGE',name:who.name,text:body,time:Date.now()};
+       lobbyHistory.push(entry);if(lobbyHistory.length>50)lobbyHistory.shift();
+       for(const client of lobbyChat)send(client,entry);
+     }catch(error){send(ws,{type:'ERROR',code:'LOBBY_CHAT_AUTH',message:error.message});}
+     finally{ws._lobbyChatPending=false;}
+     return;
+   }
    if(official&&serviceStatus.enabled&&['CREATE','JOIN','QUICK_MATCH','SPECTATE'].includes(m.type))
     return send(ws,{type:'ERROR',code:'SERVER_MAINTENANCE',message:serviceStatus.notice});
    if(observedRoom){
@@ -305,7 +329,7 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
        }
     }
     if(m.type==='QUICK_MATCH'&&!p){
-      const candidates=[...rooms.values()].filter(room=>room.phase==='lobby'&&!room.password&&members(room).length<8&&room.mode===m.mode
+      const candidates=[...rooms.values()].filter(room=>room.phase==='lobby'&&!room.password&&members(room).length<room.capacity&&room.mode===m.mode&& (m.capacity==null||m.capacity===room.capacity)&&(m.minutes==null||m.minutes===room.minutes)&&(m.flagTarget==null||m.flagTarget===room.flagTarget)
         &&(m.mapId==null||room.mapId===m.mapId)
         &&(!m.ruleClass||room.ruleClass===m.ruleClass));
       candidates.sort((a,b)=>members(b).length-members(a).length);
@@ -330,7 +354,8 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
     let code;do{code=crypto.randomBytes(3).toString('hex').toUpperCase();}while(rooms.has(code));
     const requestedName=typeof m.roomName==='string'?m.roomName.trim():'';
     if(requestedName.length>32||/[\u0000-\u001f\u007f]/.test(requestedName))return send(ws,{type:'ERROR',code:'INVALID_ROOM_NAME'});
-    r={id:code,name:requestedName||String(m.name||'Player').slice(0,20)+' 的房間',ruleClass:['growth','standard'].includes(m.ruleClass)?m.ruleClass:'growth',spectators:new Set(),slowModeMs:0,mode:['FFA','TDM','FLAG_HOLD'].includes(m.mode)?m.mode:'FFA',
+    const config=configOf(m);if(!configOK(config))return send(ws,{type:'ERROR',code:'INVALID_ROOM_RULES'});
+     r={...config,id:code,name:requestedName||String(m.name||'Player').slice(0,20)+' 的房間',ruleClass:['growth','standard'].includes(m.ruleClass)?m.ruleClass:'growth',spectators:new Set(),slowModeMs:0,mode:['FFA','TDM','FLAG_HOLD'].includes(m.mode)?m.mode:'FFA',
       mapId:typeof m.mapId==='string'&&Object.hasOwn(MAPS,m.mapId)?m.mapId:'desk',
       phase:'lobby',people:new Map(),hostId:null,game:null,inputs:null,roundId:null,events:[],snapCount:0,created:Date.now()};
     if(typeof m.password==='string'&&m.password.length>0){
@@ -355,7 +380,7 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
     const found=rooms.get(String(m.roomId||'').toUpperCase());
     if(!found)return send(ws,{type:'ERROR',code:'ROOM_NOT_FOUND'});
     if(found.phase!=='lobby')return send(ws,{type:'ERROR',code:'ROUND_RUNNING'});
-    if(found.people.size>=8)return send(ws,{type:'ERROR',code:'ROOM_FULL'});
+    if(found.people.size>=found.capacity)return send(ws,{type:'ERROR',code:'ROOM_FULL'});
     ws._xtankJoinPending=true;
     let correct;
     try{correct=await roomPasswordValid(found,m.password);}
@@ -365,7 +390,7 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
     if(!correct)return send(ws,{type:'ERROR',code:'BAD_ROOM_PASSWORD'});
     // Verify mutable room state again after asynchronous password checking.
     if(found.phase!=='lobby')return send(ws,{type:'ERROR',code:'ROUND_RUNNING'});
-    if(found.people.size>=8)return send(ws,{type:'ERROR',code:'ROOM_FULL'});
+    if(found.people.size>=found.capacity)return send(ws,{type:'ERROR',code:'ROOM_FULL'});
     if(official&&accountHasSeat(m.accountUserId))
       return send(ws,{type:'ERROR',code:'ACCOUNT_ALREADY_IN_ROOM'});
     r=found;p=makePlayer(m,ws);p.team=selectTeam(r,m.team);r.people.set(p.id,p);
@@ -432,14 +457,15 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
        !['growth','standard'].includes(m.ruleClass))
       return send(ws,{type:'ERROR',code:'INVALID_ROOM_RULES'});
     const previousMode=r.mode;
-    const changed=r.mode!==m.mode||r.mapId!==m.mapId||r.ruleClass!==m.ruleClass;
+    const config=configOf({capacity:m.capacity??r.capacity,minutes:m.minutes??r.minutes,flagTarget:m.flagTarget??r.flagTarget});if(!configOK(config)||config.capacity<r.people.size)return send(ws,{type:'ERROR',code:'INVALID_ROOM_RULES'});
+     const changed=r.mode!==m.mode||r.mapId!==m.mapId||r.ruleClass!==m.ruleClass||r.capacity!==config.capacity||r.minutes!==config.minutes||r.flagTarget!==config.flagTarget;Object.assign(r,config);
     r.name=m.name.trim();r.mode=m.mode;r.mapId=m.mapId;r.ruleClass=m.ruleClass;
     if(changed){
       let nextTeam=0;
       for(const member of members(r)){
         member.ready=false;
         if(r.mode==='FFA')member.team=0;
-        else if((member.team!==0&&member.team!==1)||previousMode!==r.mode){member.team=nextTeam;nextTeam=1-nextTeam;}
+        else {member.team=nextTeam;nextTeam=1-nextTeam;}
       }
     }
     lobby(r);
@@ -452,7 +478,7 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
       if(r.mode==='FFA')return send(ws,{type:'ERROR',code:'NO_TEAMS_IN_FFA'});
       if(m.team!==0&&m.team!==1)return send(ws,{type:'ERROR',code:'INVALID_TEAM'});
       const teamSize=members(r).filter(member=>member.id!==p.id&&member.team===m.team).length;
-      if(teamSize>=4)return send(ws,{type:'ERROR',code:'TEAM_FULL'});
+      if(teamSize>=teamLimit(r,m.team))return send(ws,{type:'ERROR',code:'TEAM_FULL'});
       p.team=m.team;p.ready=false;lobby(r);
     }
     else if(m.type==='CHAT'&&(r.phase==='lobby'||r.phase==='live')){
@@ -531,7 +557,7 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
    }else if(m.type==='PING')send(ws,{type:'PONG',serverTime:Date.now(),clientTime:Number.isSafeInteger(m.clientTime)?m.clientTime:null});
   });
   ws.on('close',()=>{
-   clearTimeout(joinTimeout);
+   clearTimeout(joinTimeout);lobbyChat.delete(ws);
    if(observedRoom)observedRoom.spectators?.delete(ws);
    if(!p||p.ws!==ws)return;
    p.ws=null;p.lastSeen=Date.now();

@@ -404,7 +404,7 @@ function start(){
   online?.close();online=null;networkSlot=null;
   try {
     clearModels();
-    match=new Game({mode:el('modeSelect').value,selectedTank:el('tankSelect').value,mapId:el('mapSelect').value,seed:Date.now()>>>0});
+    match=new Game({mode:el('modeSelect').value,selectedTank:el('tankSelect').value,mapId:el('mapSelect').value,seed:Date.now()>>>0,size:Number(el('roomCapacity').value),minutes:Number(el('roomMinutes').value),flagTarget:Number(el('roomFlagTarget').value)});
     buildLevel(match.mapId,match.obstacles);
     const practice=readPracticeGear(window.localStorage);
      match.tanks[0].weapon=practice.weapon;
@@ -610,11 +610,11 @@ function updateHUD(){
   const mode=match.mode==='FFA'?'個人死鬥':match.mode==='TDM'?'團隊戰':'持旗戰';
   el('matchInfo').textContent=mode+' · '+MAPS[match.mapId].name+' · '+match.tanks.length+' 台坦克';
   const ffa=[...match.tanks].sort((a,b)=>b.score-a.score);
-  const score=match.mode==='FFA'?'你的擊殺 '+p.kills+' / '+match.target+'　|　榜首 '+ffa[0].score:
+  const score=match.mode==='FFA'?'你的擊殺 '+p.kills+'　|　榜首 '+ffa[0].score:
     '紅 '+match.scores[0]+' : '+match.scores[1]+' 藍　|　目標 '+match.target;
-  el('scoreText').textContent=score+'　　'+timeFmt(match.time);
+  el('scoreText').textContent=score+'　　'+(match.time===null?'不限時':timeFmt(match.time));
   if(!p.alive)el('statusText').textContent='重生倒數 '+Math.ceil(p.respawn)+' 秒';
-  else if(match.mode==='FLAG_HOLD'&&match.flag.holder===p.id)el('statusText').textContent='持旗中 '+match.flag.holdTime.toFixed(1)+'/15 秒';
+  else if(match.mode==='FLAG_HOLD'&&match.flag.holder===p.id)el('statusText').textContent='持旗中 '+match.flag.holdTime.toFixed(1)+'/180 秒';
   else if(p.abilityTime>0)el('statusText').textContent='技能 '+TANKS[p.kind].ability+' '+p.abilityTime.toFixed(1)+'s';
   else el('statusText').textContent=[
    `${displayCode(bindings.item1)} 修理(${p.repair})`,
@@ -922,7 +922,7 @@ function onlineMessage(msg){
     settings.elements.name.value=msg.name||'';
     settings.elements.mode.value=msg.mode;
     settings.elements.ruleClass.value=msg.ruleClass||'growth';
-    settings.elements.mapId.value=msg.mapId;
+    settings.elements.mapId.value=msg.mapId;settings.elements.capacity.value=msg.capacity??8;settings.elements.minutes.value=msg.minutes??10;settings.elements.flagTarget.value=msg.flagTarget??5;
    }
   }
   el('roomPeople').textContent=msg.people.map(p=>(p.host?'房主 ':'')+p.name+(msg.mode==='FFA'?'':p.team===0?' [紅隊]':' [藍隊]')+(p.ready?' ✓已準備':' · 未準備')+(p.connected?' ●':' ○')).join('、');
@@ -1030,7 +1030,7 @@ async function establishNetwork(action){
   online.open(address,{
     type:action,name:el('playerName').value.trim()||'Player',roomName:el('roomName').value.trim(),ruleClass:el('ruleClass').value,accessToken,
     tank:el('tankSelect').value,mode:el('modeSelect').value,mapId:el('mapSelect').value,
-    roomId:el('roomCode').value.trim().toUpperCase(),password:el('roomPassword').value
+    capacity:Number(el('roomCapacity').value),minutes:Number(el('roomMinutes').value),flagTarget:Number(el('roomFlagTarget').value),roomId:el('roomCode').value.trim().toUpperCase(),password:el('roomPassword').value
   });
  }catch(e){onlineStatus('設定錯誤：'+e.message);online=null;}
 }
@@ -1038,7 +1038,7 @@ el('xtankRoomSettings').addEventListener('submit',event=>{
  event.preventDefault();
  const form=event.currentTarget;
  online?.send({type:'ROOM_SETTINGS',name:form.elements.name.value.trim(),
-  mode:form.elements.mode.value,mapId:form.elements.mapId.value,ruleClass:form.elements.ruleClass.value});
+  mode:form.elements.mode.value,mapId:form.elements.mapId.value,ruleClass:form.elements.ruleClass.value,capacity:Number(form.elements.capacity.value),minutes:Number(form.elements.minutes.value),flagTarget:Number(form.elements.flagTarget.value)});
 });
 el('makeRoomButton').addEventListener('click',()=>establishNetwork('CREATE'));
 el('spectateRoomButton').addEventListener('click',()=>{
@@ -1215,3 +1215,20 @@ Object.defineProperty(window,'xtankDiagnostics',{value:()=>JSON.parse(JSON.strin
 
 el('resumeButton').addEventListener('click',()=>{paused=false;el('pauseBadge').hidden=true;});
 el('pauseHomeButton').addEventListener('click',goHome);
+
+let globalChatSocket=null;
+const globalStatus=t=>{el('globalChatStatus').textContent=t;};
+function connectGlobalChat(){
+ const address=el('serverAddress').value.trim();
+ if(!address||(location.protocol==='https:'&&!address.startsWith('wss://'))){globalStatus('尚無可用的官方 WSS 聊天伺服器');return;}
+ globalChatSocket?.close();let socket;try{socket=new WebSocket(address);}catch(e){globalStatus('連線設定錯誤');return;}
+ globalChatSocket=socket;el('globalChatSend').disabled=true;
+ const append=m=>{const p=document.createElement('p');p.textContent=(m.name||'玩家')+'：'+m.text;const log=el('globalChatLog');log.append(p);while(log.childElementCount>50)log.firstElementChild.remove();log.scrollTop=log.scrollHeight;};
+ socket.onopen=()=>{if(globalChatSocket===socket)socket.send(JSON.stringify({type:'LOBBY_CHAT_CONNECT'}));};
+ socket.onmessage=e=>{if(globalChatSocket!==socket)return;let m;try{m=JSON.parse(e.data)}catch{return;}if(m.type==='LOBBY_CHAT_HISTORY'){el('globalChatLog').replaceChildren();m.messages.forEach(append);globalStatus('已連線；登入正式帳號後可發言');el('globalChatSend').disabled=false;}else if(m.type==='LOBBY_CHAT_MESSAGE'){append(m);globalStatus('已連線');}else if(m.type==='ERROR')globalStatus(m.message||({GLOBAL_CHAT_MUTED:'目前禁言中',CHAT_RATE_LIMIT:'發言太快',OFFICIAL_CHAT_REQUIRED:'發言需要官方伺服器'}[m.code]||m.code));};
+ socket.onclose=()=>{if(globalChatSocket===socket){globalStatus('大廳聊天已離線，可重新連線');el('globalChatSend').disabled=true;}};
+ socket.onerror=()=>{if(globalChatSocket===socket)globalStatus('無法連接大廳聊天');};
+}
+el('globalChatConnect').addEventListener('click',connectGlobalChat);
+el('globalChatForm').addEventListener('submit',async e=>{e.preventDefault();const input=el('globalChatInput'),text=input.value.trim(),socket=globalChatSocket;if(!text||socket?.readyState!==WebSocket.OPEN)return;const token=await window.xtankAccount?.getAccessToken?.().catch(()=>null);if(!token){globalStatus('請先登入正式玩家帳號');return;}if(socket!==globalChatSocket||socket.readyState!==WebSocket.OPEN)return;socket.send(JSON.stringify({type:'LOBBY_CHAT_SEND',text,accessToken:token}));input.value='';});
+if(officialWss)connectGlobalChat();

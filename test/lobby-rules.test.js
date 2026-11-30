@@ -1,0 +1,5 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Game} from '../src/simulation.js';
+test('timed FFA has no kill cap',()=>{const g=new Game({mode:'FFA',size:2,minutes:10});assert.equal(g.time,600);assert.equal(g.target,null);const [p,b]=g.tanks;p.score=12;g.damage(b,10000,p);assert.equal(g.ended,false);g.time=.01;g.humanIds=new Set(g.tanks.map(t=>t.id));g.update(.05,{});assert.equal(g.ended,true);});
+test('flag persists after score and drops at death',()=>{const g=new Game({mode:'FLAG_HOLD',size:2,flagTarget:2});assert.equal(g.time,null);assert.equal(g.tanks.length,2);const [p,b]=g.tanks;g.humanIds=new Set(g.tanks.map(t=>t.id));g.flag.holder=p.id;g.flag.holdTime=179.9;g.update(.05,{});assert.equal(p.score,0);g.update(.05,{});assert.equal(p.score,1);assert.equal(g.flag.holder,p.id);assert.equal(g.ended,false);const [x,z]=[p.x,p.z];g.damage(p,10000,b);assert.equal(g.flag.holder,null);assert.equal(g.flag.respawn,0);assert.equal(g.flag.x,x);assert.equal(g.flag.z,z);assert.equal(b.score,0);});

@@ -190,7 +190,7 @@ function panel(){
  <button type="submit">完成升級並保留原玩家 ID</button></form>`;
  if(tab==='home')return `<h2>玩家總覽</h2><dl class="xtank-stats">${Object.entries({等級:dashboard.progress.level,經驗:dashboard.progress.total_xp,剩餘升級點:dashboard.progress.unspent_points,已玩場次:dashboard.stats.matches_played,勝場:dashboard.stats.wins,擊殺:dashboard.stats.kills}).map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
  <p>此處資料會永久保存至 Supabase；單機與玩家自架 LAN 不發放官方獎勵。</p>`;
- if(tab==='garage')return `<h2>機庫：8 種坦克</h2>
+ if(tab==='garage')return `<h2>機庫：8 種坦克</h2><p>可分配升級點：${dashboard.progress.unspent_points} 點。每台坦克獨立升級。</p>
   <p>可拖曳旋轉查看自製坦克 3D 模型，選擇款式會同步更新準備出戰的坦克。</p>
   <div id="xtankGaragePreview" class="xtank-garage-preview" role="group" aria-label="可旋轉坦克模型"></div>
   <div class="xtank-card-grid">${dashboard.tanks.map(x=>{
@@ -199,7 +199,7 @@ function panel(){
  <p>HP ${t?.base_hp??'-'}／護盾 ${t?.base_shield??'-'}／速度 ${t?.speed??'-'}</p>
  <p>升級：${levels.map(v=>escaped(v.attribute)+' '+v.level).join('、')||'尚未升級'}</p>
  ${button('選用此坦克','tank:'+x.tank_id)}
- <div class="xtank-upgrades">${['speed','attack','defense','energy','collision'].map(a=>button(a+' +1','upgrade:'+x.tank_id+':'+a)).join('')}</div>
+ <div class="xtank-upgrades">${['speed','attack','defense','energy','collision'].map(a=>button(({speed:'速度',attack:'攻擊',defense:'防禦',energy:'護盾',collision:'撞擊'})[a]+' +1','upgrade:'+x.tank_id+':'+a)).join('')}</div>
  </article>`}).join('')}</div>`;
  if(tab==='inventory')return `<h2>背包及配裝</h2><p>已持有物品：</p>
  <div class="xtank-inventory">${dashboard.inventory.length?dashboard.inventory.map(x=>`<span>${escaped(x.weapon_id||x.item_id||x.cosmetic_id)} × ${x.quantity}</span>`).join(''):'目前沒有購買的物品'}</div>

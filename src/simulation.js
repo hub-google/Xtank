@@ -83,15 +83,15 @@ function tank(id,kind,team,x,z){
     lastDamage:0,aiDir:0,aiThink:0,aiStrafe:1,vx:0,vz:0};
 }
 export class Game {
-  constructor({mode='FFA',selectedTank='X',seed=42,size,mapId='desk'}={}){
+  constructor({mode='FFA',selectedTank='X',seed=42,size,mapId='desk',minutes=10,flagTarget=5}={}){
     if(!['FFA','TDM','FLAG_HOLD'].includes(mode))throw Error('invalid mode');
     if(!TANKS[selectedTank])throw Error('invalid tank');
     if(!MAPS[mapId])throw Error('invalid map');
     this.mapId=mapId;this.obstacles=MAPS[mapId].obstacles;
     // Objective spawns must not shift merely because an AI fires or draws a
     // random tactical decision. Keep a separate deterministic flag sequence.
-    this.mode=mode;this.rng=seeded(seed);this.flagRng=seeded((seed^0x6fa04d31)>>>0);this.time=mode==='FFA'?300:480;this.tick=0;this.ended=false;
-    this.events=[];this.projectiles=[];this.smokes=[];this.repairFields=[];this.scores=[0,0];this.humanIds=null;this.collisionTimes=new Map();this.damageContributors=new Map();this.nextBullet=0;this.updateStep=0;this.target=mode==='FFA'?12:mode==='TDM'?30:5;
+    this.mode=mode;this.rng=seeded(seed);this.flagRng=seeded((seed^0x6fa04d31)>>>0);this.time=mode==='FLAG_HOLD'?null:Math.max(1,Math.min(60,Number.isInteger(minutes)?minutes:10))*60;this.tick=0;this.ended=false;
+    this.events=[];this.projectiles=[];this.smokes=[];this.repairFields=[];this.scores=[0,0];this.humanIds=null;this.collisionTimes=new Map();this.damageContributors=new Map();this.nextBullet=0;this.updateStep=0;this.target=mode==='FFA'?null:mode==='TDM'?30:Math.max(1,Math.min(20,Number.isInteger(flagTarget)?flagTarget:5));
     const kinds=['X','D','M','R','H','A','O','S'];
     this.tanks=[tank('player',selectedTank,RED,4*MAP_SCALE,13*MAP_SCALE)];
     if(mode==='FFA'){
@@ -117,6 +117,7 @@ export class Game {
         this.tanks.push(tank('bot'+i,available[i],BLUE,...p));i++;
       }
     }
+    if(mode!=='FFA'&&Number.isInteger(size)){const count=Math.max(2,Math.min(8,size));this.tanks=[...this.tanks.filter(t=>t.team===RED).slice(0,Math.ceil(count/2)),...this.tanks.filter(t=>t.team===BLUE).slice(0,Math.floor(count/2))];}
     this.flag={x:24*MAP_SCALE,z:4*MAP_SCALE,holder:null,holdTime:0,respawn:0,spawnIndex:0};
     this.spawnFlag();
   }
@@ -225,9 +226,9 @@ export class Game {
       }
       this.damageContributors.delete(t.id);
       for(const b of this.projectiles)if(b.owner===t.id&&b.kind==='mine')b.expireAt=Math.min(b.expireAt??Infinity,this.tick+5);
-      if(source&&source.id!==t.id){source.kills++;source.score++;if(this.mode==='FFA'){if(source.score>=this.target)this.ended=true;}
+      if(source&&source.id!==t.id){source.kills++;if(this.mode!=='FLAG_HOLD')source.score++;if(this.mode==='FFA'){/* timed only */}
         else if(this.mode==='TDM'){this.scores[source.team]++;if(this.scores[source.team]>=this.target)this.ended=true;}}
-      if(this.flag.holder===t.id){this.flag.holder=null;this.flag.respawn=3;this.flag.holdTime=0;this.flag.x=t.x;this.flag.z=t.z;}
+      if(this.flag.holder===t.id){this.flag.holder=null;this.flag.respawn=0;this.flag.holdTime=0;this.flag.x=t.x;this.flag.z=t.z;}
       this.events.push({type:'death',x:t.x,z:t.z,id:t.id,owner});
     }
   }
@@ -357,7 +358,7 @@ export class Game {
   }
   update(dt,input={},inputsById={}){
     if(this.ended)return [];
-    dt=clamp(dt,0,.05);this.events=[];this.tick+=dt;this.time=Math.max(0,this.time-dt);
+    dt=clamp(dt,0,.05);this.events=[];this.tick+=dt;if(this.time!==null)this.time=Math.max(0,this.time-dt);
     // Red tanks are listed before blue in the fixed roster. Updating in that
     // order every 50 ms gives the later team fresher target positions.
     // Alternate the authority's actor order each tick without rearranging
@@ -430,10 +431,10 @@ export class Game {
       if(this.flag.respawn>0){this.flag.respawn=Math.max(0,this.flag.respawn-dt);if(!this.flag.respawn)this.spawnFlag();}
       else if(this.flag.holder){
         const h=this.tanks.find(t=>t.id===this.flag.holder);
-        if(!h||!h.alive){this.flag.holder=null;this.flag.respawn=3;this.flag.holdTime=0;}
+        if(!h||!h.alive){this.flag.holder=null;this.flag.respawn=0;this.flag.holdTime=0;}
         else {this.flag.x=h.x;this.flag.z=h.z;this.flag.holdTime+=dt;
-          if(this.flag.holdTime>=15){this.scores[h.team]++;h.score++;this.events.push({type:'flagScore',team:h.team});
-            if(this.scores[h.team]>=this.target)this.ended=true;else this.spawnFlag();}}
+          if(this.flag.holdTime>=180-1e-8){this.scores[h.team]++;h.score++;this.flag.holdTime=Math.max(0,this.flag.holdTime-180);this.events.push({type:'flagScore',team:h.team,id:h.id});
+            if(this.scores[h.team]>=this.target)this.ended=true;}}
       } else {
         // The previous Array.find() always awarded contested flags to the
         // first tank in the roster even when an opponent was much closer.
@@ -450,7 +451,7 @@ export class Game {
         if(picker){this.flag.holder=picker.id;this.flag.holdTime=0;this.events.push({type:'flagPickup',id:picker.id});}
       }
     }
-    if(this.time<=0)this.ended=true;
+    if(this.time!==null&&this.time<=0)this.ended=true;
     if(this.ended)this.events.push({type:'gameover'});
     return this.events;
   }
