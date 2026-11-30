@@ -70,7 +70,7 @@ function officialService({onSettlement}={}){
         body:vehicleId?{p_player_id:playerId,p_vehicle_id:vehicleId}:{p_player_id:playerId,p_tank_id:tankId}
       });
       if(vehicleId&&state.tank_id!==tankId)throw Error('VEHICLE_TYPE_MISMATCH');
-      const allowed=['hurricane','death_knight','vulcan','plasma','chemical','ion_missile','mine','flak','tomahawk'];
+      const allowed=['hurricane','death_knight','vulcan','plasma','chemical','ion_missile','mine','flak','tomahawk','emp','fireball','assassin','ion_cannon','blade','laser','skull_thunder','roller','napalm','humming_missile','harpoon_missile','nuke','cloaking_mine','nitromethane'];
       if(!Array.isArray(state?.weapons)||!state.weapons.length||state.weapons.length>7||
          state.weapons.some(weapon=>!allowed.includes(weapon)))
         throw Error('INVALID_ROUND_WEAPONS');
@@ -143,7 +143,7 @@ function officialService({onSettlement}={}){
       if(!dash.tanks?.some(t=>t.tank_id===tankId))throw Error('TANK_NOT_OWNED');
       const active=dash.loadouts?.find(l=>l.tank_id===tankId&&l.is_selected);
       const equipment=active?dash.slots.filter(s=>s.loadout_id===active.loadout_id&&s.slot_type==='weapon').map(s=>s.weapon_id):['hurricane'];
-      const free=new Set(['hurricane','death_knight','vulcan','plasma']);
+      const free=new Set(['hurricane','death_knight','vulcan','plasma','emp']);
       const owned=new Set((dash.inventory||[]).filter(v=>v.quantity>0&&v.weapon_id).map(v=>v.weapon_id));
       if(equipment.some(weapon=>!free.has(weapon)&&!owned.has(weapon)))
         throw Error('LOADOUT_WEAPON_NOT_OWNED');

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Game,TANKS,WEAPONS,isWalkable,MAP_SCALE,MAP_SCALE_Z} from './simulation.js';
 test('eight distinct selectable tanks and weapon definitions',()=>{
- assert.equal(Object.keys(TANKS).length,8);assert.equal(Object.keys(WEAPONS).length,9);
+ assert.equal(Object.keys(TANKS).length,8);assert.equal(Object.keys(WEAPONS).length,23);
  for(const kind of Object.keys(TANKS)) assert.equal(new Game({selectedTank:kind}).tanks[0].kind,kind);
 });
 test('tanks cannot move through giant desk obstacles or off map',()=>{

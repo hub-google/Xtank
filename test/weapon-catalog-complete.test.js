@@ -1,0 +1,7 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Game,WEAPONS,initialAmmo,BASIC_WEAPON} from '../src/simulation.js';
+import {GUEST_WEAPONS} from '../src/guest-gear.js';
+test('all 23 catalog weapons spawn, consume configured ammo, and survive a simulation tick',()=>{assert.equal(Object.keys(WEAPONS).length,23);assert.equal(GUEST_WEAPONS.length,23);for(const [id,w] of Object.entries(WEAPONS)){const g=new Game({size:2});g.obstacles=[];g.humanIds=new Set(g.tanks.map(t=>t.id));const p=g.tanks[0];p.x=100;p.z=100;p.weapon=id;p.cooldown=0;assert.ok(g.fire(p),id);assert.equal(g.projectiles[0].kind,id);if(w.ammo>=0)assert.equal(p.ammo[id],w.ammo-1);g.update(.05,{},{});assert.ok(g.projectiles.every(b=>Number.isFinite(b.x)&&Number.isFinite(b.z)),id);assert.equal(initialAmmo()[id],w.ammo<0?undefined:w.ammo);}});
+test('H uses EMP and has 50% plasma/laser resistance',()=>{assert.equal(BASIC_WEAPON.H,'emp');const g=new Game({size:2});const [p,e]=g.tanks;p.kind='H';e.kind='X';p.shield=0;const before=p.hp;g.hit(p,20,e.id,'laser');assert.equal(before-p.hp,10);});
+test('hidden mine still triggers on enemy contact',()=>{const g=new Game({size:2});g.obstacles=[];g.humanIds=new Set(g.tanks.map(t=>t.id));const [p,e]=g.tanks;Object.assign(p,{x:100,z:100,weapon:'cloaking_mine',cooldown:0});Object.assign(e,{x:100,z:103});assert.ok(g.fire(p));assert.ok(WEAPONS.cloaking_mine.hidden);for(let i=0;i<18;i++)g.update(.05,{},{});e.z=101;const hp=e.hp;g.update(.05,{},{});assert.ok(e.hp<hp);});

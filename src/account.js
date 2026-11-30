@@ -263,7 +263,7 @@ function panel(){
  <label>坦克<select name="tank_id">${dashboard.tanks.map(t=>`<option value="${escaped(t.tank_id)}">${escaped(t.tank_id)}-TANK</option>`).join('')}</select></label>
  <label>配裝名稱<input name="name" maxlength="40" value="標準配置" required></label>
  <div class="xtank-slot-grid">${Array.from({length:7},(_,i)=>`<label>武器 ${i+1}<select name="weapon_${i+1}">
- <option value="">— 空槽 —</option>${catalog.weapons.filter(w=>['hurricane','death_knight','vulcan','plasma'].includes(w.weapon_id)||dashboard.inventory.some(v=>v.weapon_id===w.weapon_id)).map(w=>`<option value="${escaped(w.weapon_id)}">${escaped(w.display_name)}</option>`).join('')}
+ <option value="">— 空槽 —</option>${catalog.weapons.filter(w=>['hurricane','death_knight','vulcan','plasma','emp'].includes(w.weapon_id)||dashboard.inventory.some(v=>v.weapon_id===w.weapon_id)).map(w=>`<option value="${escaped(w.weapon_id)}">${escaped(w.display_name)}</option>`).join('')}
  </select></label>`).join('')}</div>
 
  <p>道具欄與 F1–F6 快捷鍵按道具類型固定對應。只會在正式對戰使用已裝備且持有的道具；第 7 欄保留給新增道具。</p>
@@ -600,7 +600,7 @@ const attrs=[['speed','速度'],['attack','攻擊'],['defense','防禦'],['energ
 const typeNames={X:'均衡型',D:'重裝型',M:'撞擊型',R:'極速型',H:'高速型',A:'雷達型',O:'重盾型',S:'隱形型'};
 function rosterView(){
  const owned=(kind,id)=>dashboard.inventory.some(v=>v[kind]===id&&Number(v.quantity)>0);
- const eq=(v)=>'<details><summary>裝備設定</summary><form data-equip="'+v.vehicle_id+'"><strong>武器（至少一種）</strong><div class="vehicle-equip">'+catalog.weapons.filter(x=>['hurricane','death_knight','vulcan','plasma'].includes(x.weapon_id)||owned('weapon_id',x.weapon_id)).map(x=>'<label><input type="checkbox" name="weapon" value="'+escaped(x.weapon_id)+'" '+(v.weapons.includes(x.weapon_id)?'checked':'')+'>'+escaped(x.display_name)+'</label>').join('')+'</div><strong>道具</strong><div class="vehicle-equip">'+catalog.items.filter(x=>owned('item_id',x.item_id)&&['repair','speed_boost','shield_cell','radar_ping','smoke','team_repair'].includes(x.item_id)).map(x=>'<label><input type="checkbox" name="item" value="'+escaped(x.item_id)+'" '+(v.items.includes(x.item_id)?'checked':'')+'>'+escaped(x.display_name)+'</label>').join('')+'</div><button type="submit">儲存裝備</button></form></details>';
+ const eq=(v)=>'<details><summary>裝備設定</summary><form data-equip="'+v.vehicle_id+'"><strong>武器（至少一種）</strong><div class="vehicle-equip">'+catalog.weapons.filter(x=>['hurricane','death_knight','vulcan','plasma','emp'].includes(x.weapon_id)||owned('weapon_id',x.weapon_id)).map(x=>'<label><input type="checkbox" name="weapon" value="'+escaped(x.weapon_id)+'" '+(v.weapons.includes(x.weapon_id)?'checked':'')+'>'+escaped(x.display_name)+'</label>').join('')+'</div><strong>道具</strong><div class="vehicle-equip">'+catalog.items.filter(x=>owned('item_id',x.item_id)&&['repair','speed_boost','shield_cell','radar_ping','smoke','team_repair'].includes(x.item_id)).map(x=>'<label><input type="checkbox" name="item" value="'+escaped(x.item_id)+'" '+(v.items.includes(x.item_id)?'checked':'')+'>'+escaped(x.display_name)+'</label>').join('')+'</div><button type="submit">儲存裝備</button></form></details>';
  const focused=vehicles.find(v=>v.vehicle_id===focusVehicleId)||vehicles.find(v=>v.vehicle_id===activeVehicle?.vehicle_id)||vehicles[0]||null;
  if(focused)focusVehicleId=focused.vehicle_id;
  const t=TANKS[focused?.tank_id||'X'],u=focused?.upgrades||{};

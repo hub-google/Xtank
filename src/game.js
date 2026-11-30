@@ -354,10 +354,10 @@ function updateFollowCamera(player,dt){
  camera.lookAt(cameraTarget);
 }
 const legacyWeaponKeys=['hurricane','death_knight','vulcan','plasma','chemical','ion_missile','mine'];
-const allWeaponKeys=[...legacyWeaponKeys,'flak','tomahawk'];
+const allWeaponKeys=Object.keys(WEAPONS);
 let weaponKeys=[...legacyWeaponKeys];
 function battleWeaponKeys(allowed,preferred){
- if(!allowed){const keys=[...legacyWeaponKeys];if(preferred==='flak')keys[4]='flak';if(preferred==='tomahawk')keys[5]='tomahawk';return keys;}
+ if(!allowed){const keys=[...legacyWeaponKeys];if(preferred==='flak')keys[4]='flak';if(preferred==='tomahawk')keys[5]='tomahawk';else if(allWeaponKeys.includes(preferred)&&!keys.includes(preferred))keys[4]=preferred;return keys;}
  const requested=[...allowed].filter(k=>allWeaponKeys.includes(k));
  if(allowed&&!requested.some(k=>!legacyWeaponKeys.includes(k)))return [...legacyWeaponKeys];
  return [...new Set([...requested,...legacyWeaponKeys])].slice(0,7);
@@ -373,15 +373,17 @@ function tankModel(t){
   group.userData.teamRing=teamRing;scene.add(group);return group;
 }
 const materialBullets={hurricane:mat(0xffbe61,.3,.1),vulcan:mat(0xe9efff,.2,.2),chemical:mat(0x5de8b6,.24,.12),death_knight:mat(0xff5476),plasma:mat(0x82a9ff),ion_missile:mat(0x62fff5),mine:mat(0xc3bb4d),flak:mat(0xffb24c),tomahawk:mat(0xff7357)};
+for(const [id,w] of Object.entries(WEAPONS))if(!materialBullets[id])materialBullets[id]=mat(w.color||0xffce75,.25,.15);
 for(const shared of Object.values(materialBullets))permanentMaterials.add(shared);
 function bulletModel(b){
   const radius=WEAPONS[b.kind].radius*1.5;
   const k=b.kind;
-  const geom=k==='mine'?new THREE.CylinderGeometry(.32,.40,.16,12)
+  const w=WEAPONS[k];
+   const geom=w.mine?new THREE.CylinderGeometry(.32,.40,.16,12)
    :k==='vulcan'?new THREE.CapsuleGeometry(.045,.36,3,6)
    :k==='plasma'?new THREE.SphereGeometry(radius*1.4,12,8)
-   :(k==='chemical'||k==='flak')?new THREE.IcosahedronGeometry(radius,1)
-   :(k==='ion_missile'||k==='tomahawk')?new THREE.ConeGeometry(radius*.68,.75,8)
+   :(w.arc||k==='flak')?new THREE.IcosahedronGeometry(radius,1)
+   :w.homing?new THREE.ConeGeometry(radius*.68,.75,8)
    :new THREE.CapsuleGeometry(radius*.62,k==='death_knight'?.70:.42,3,8);
   const mesh=new THREE.Mesh(geom,materialBullets[k]);
   if(k!=='mine'&&k!=='chemical'&&k!=='plasma')mesh.rotation.x=Math.PI/2;
@@ -463,7 +465,7 @@ function handleEvents(events){
       const colors={hurricane:0xffb45b,death_knight:0xff526e,vulcan:0xfff2cc,plasma:0x769cff,chemical:0x56ffc7,ion_missile:0x58eaff,mine:0xf0d44e,flak:0xffb24c,tomahawk:0xff7357};
       const t=match?.tanks.find(t=>t.id===e.owner);
       const x=e.x-(t?Math.sin(t.aimYaw)*1.0:0),z=e.z-(t?Math.cos(t.aimYaw)*1.0:0);
-      flash(colors[e.weapon]||0xffd16c,x,z,e.weapon==='death_knight'?.28:.17);
+      flash(colors[e.weapon]||WEAPONS[e.weapon]?.color||0xffd16c,x,z,e.weapon==='death_knight'?.28:.17);
     }
     if(e.type==='death'){
       pulseRing(0xff7739,e.x,e.z,1.65);
@@ -524,8 +526,11 @@ function viewUpdate(dt){
   for(const b of match.projectiles){
     let mesh=bulletModels.get(b.id);
     if(!mesh){mesh=bulletModel(b);bulletModels.set(b.id,mesh);}
-    mesh.position.set(b.x,b.kind==='mine'?.13:.84,b.z);
-    if(b.kind!=='mine'&&b.kind!=='chemical'&&b.kind!=='plasma'&&Number.isFinite(b.vx)&&Number.isFinite(b.vz)){
+    const w=WEAPONS[b.kind];
+    const own=match.tanks[0];
+    mesh.visible=!w.hidden||b.owner==='player'||(match.mode!=='FFA'&&b.team===own.team);
+    mesh.position.set(b.x,b.y??(w.mine?.13:.84),b.z);
+    if(!w.mine&&!w.arc&&b.kind!=='plasma'&&Number.isFinite(b.vx)&&Number.isFinite(b.vz)){
       mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(b.vx,0,b.vz).normalize());
     }
     if(b.kind==='chemical')mesh.rotation.y+=dt*6;
@@ -644,7 +649,7 @@ function updateHUD(){
    const weapons=weaponKeys.map((k,i)=>{
     const w=WEAPONS[k],ammo=w.ammo<0?'∞':p.ammo[k]||0;
      const locked=officialWeaponAllowlist&&!officialWeaponAllowlist.has(k);
-    return '<div class="slot '+(k===p.weapon?'selected':'')+(locked?' locked':'')+'">'+(i+1)+'. '+weaponGlyph[k]+' '+w.name+'<small>'+(locked?'未配裝':'彈量 '+ammo)+'</small></div>';
+    return '<div class="slot '+(k===p.weapon?'selected':'')+(locked?' locked':'')+'">'+(i+1)+'. '+(weaponGlyph[k]||(w.mine?'⊙':w.homing?'➤':w.beam?'─':w.splash?'✹':'◆'))+' '+w.name+'<small>'+(locked?'未配裝':'彈量 '+ammo)+'</small></div>';
   }).join('');
   el('weaponList').innerHTML=weapons;
   const items=[

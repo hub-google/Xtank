@@ -12,7 +12,7 @@ test('saved practice gear is applied after a reload',()=>{
 });
 test('malformed data cannot activate imaginary weapons or items',()=>{
  assert.equal(readPracticeGear({getItem:()=>'{bad'}).weapon,'hurricane');
- const g=normalizePracticeGear({weapon:'nuke',items:{nuke:true,repair:false}});
+ const g=normalizePracticeGear({weapon:'imaginary_weapon',items:{nuke:true,repair:false}});
  assert.equal(g.weapon,'hurricane');assert.equal(g.items.repair,false);
  assert.equal(Object.keys(g.items).length,GUEST_ITEMS.length);
 });

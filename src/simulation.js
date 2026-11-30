@@ -51,15 +51,30 @@ export const MAPS=Object.freeze({
 export const WEAPONS = Object.freeze({
   hurricane: {name:'颶風飛彈',cooldown:.68,speed:110,damage:23,radius:.19,range:120,splash:0,ammo:-1},
   vulcan: {name:'火神機炮',cooldown:.13,speed:150,damage:7,radius:.11,range:90,splash:0,ammo:-1},
-  chemical: {name:'化學爆破彈',cooldown:1.55,speed:80,damage:37,radius:.30,range:105,splash:3.5,ammo:18},
+  chemical: {name:'化學爆破彈',cooldown:1.55,speed:80,damage:37,radius:.30,range:105,splash:3.5,ammo:18,arc:12,shieldShare:.45},
   death_knight: {name:'死亡騎士',cooldown:.85,speed:125,damage:30,radius:.18,range:140,splash:0,ammo:-1},
   plasma: {name:'電漿炮',cooldown:.19,speed:140,damage:10,radius:.14,range:100,splash:0,ammo:-1},
   ion_missile: {name:'離子導彈',cooldown:2.5,speed:75,damage:42,radius:.25,range:115,splash:2.1,ammo:8,homing:true},
   flak: {name:'高射炮',cooldown:1.35,speed:90,damage:36,radius:.28,range:100,splash:5.5,ammo:16,proximity:2.8},
   tomahawk: {name:'戰斧飛彈',cooldown:3.2,speed:65,damage:55,radius:.28,range:170,splash:3,ammo:6,homing:true,lockRange:125,turnRate:3.2},
+  emp: {"name":"EMP 電磁炮","cooldown":0.22,"speed":145,"damage":11,"radius":0.12,"range":115,"splash":0,"ammo":-1,"shieldShare":0.8,"color":8642298},
+  fireball: {"name":"火球飛彈","cooldown":0.82,"speed":105,"damage":27,"radius":0.2,"range":110,"splash":0,"ammo":40,"color":16742195},
+  assassin: {"name":"刺客飛彈","cooldown":1.05,"speed":135,"damage":39,"radius":0.17,"range":155,"splash":0,"ammo":24,"color":14342399},
+  ion_cannon: {"name":"離子炮","cooldown":0.32,"speed":130,"damage":17,"radius":0.14,"range":105,"splash":0,"ammo":60,"shieldShare":0.95,"color":5888255},
+  blade: {"name":"刀鋒機炮","cooldown":0.085,"speed":160,"damage":5,"radius":0.1,"range":75,"splash":0,"ammo":180,"color":16777215},
+  laser: {"name":"雷射炮","cooldown":1.15,"speed":450,"damage":44,"radius":0.12,"range":185,"splash":0,"ammo":24,"beam":true,"color":16727374},
+  skull_thunder: {"name":"骷髏雷射","cooldown":1.5,"speed":450,"damage":55,"radius":0.14,"range":190,"splash":0,"ammo":18,"beam":true,"shieldShare":0.95,"color":11826431},
+  roller: {"name":"滾輪炮","cooldown":1.7,"speed":65,"damage":43,"radius":0.3,"range":95,"splash":5,"ammo":16,"arc":12,"shieldShare":0.95,"color":7385087},
+  napalm: {"name":"凝固汽油彈","cooldown":2.4,"speed":55,"damage":48,"radius":0.3,"range":110,"splash":9,"ammo":10,"arc":16,"color":16747314},
+  humming_missile: {"name":"蜂鳴飛彈","cooldown":1.6,"speed":80,"damage":29,"radius":0.2,"range":105,"splash":1.5,"ammo":14,"homing":true,"lockRange":65,"turnRate":2,"color":8450751},
+  harpoon_missile: {"name":"魚叉飛彈","cooldown":2.9,"speed":70,"damage":48,"radius":0.25,"range":155,"splash":2.5,"ammo":8,"homing":true,"lockRange":105,"turnRate":2.8,"color":6793215},
+  nuke: {"name":"核彈炮","cooldown":5,"speed":45,"damage":85,"radius":0.45,"range":130,"splash":13,"ammo":3,"arc":22,"color":15131723},
+  cloaking_mine: {"name":"隱形地雷","cooldown":1.8,"speed":0,"damage":50,"radius":0.25,"range":0,"splash":3,"ammo":4,"mine":true,"hidden":true,"color":8031379},
+  nitromethane: {"name":"硝基甲烷彈","cooldown":1.45,"speed":85,"damage":38,"radius":0.28,"range":105,"splash":4.5,"ammo":18,"arc":10,"shieldShare":0.45,"color":16766556},
   mine: {name:'接觸地雷',cooldown:1.3,speed:0,damage:45,radius:.25,range:0,splash:2.6,ammo:5,mine:true},
 });
-export const BASIC_WEAPON={X:'hurricane',D:'death_knight',M:'hurricane',R:'vulcan',H:'plasma',A:'hurricane',O:'hurricane',S:'plasma'};
+export const initialAmmo=()=>Object.fromEntries(Object.entries(WEAPONS).filter(([,w])=>w.ammo>=0).map(([id,w])=>[id,w.ammo]));
+export const BASIC_WEAPON={X:'hurricane',D:'death_knight',M:'hurricane',R:'vulcan',H:'emp',A:'hurricane',O:'hurricane',S:'plasma'};
 const RED = 0, BLUE = 1;
 const SPAWN_RED=scaleSpawns([[4,6],[4,13],[4,19],[4,26]]);
 const SPAWN_BLUE=scaleSpawns([[44,6],[44,13],[44,19],[44,26]]);
@@ -83,7 +98,7 @@ function tank(id,kind,team,x,z){
   const cfg=TANKS[kind];
   return {id,kind,team,x,z,yaw:0,aimYaw:0,hp:cfg.hp,shield:cfg.shield,maxHp:cfg.hp,maxShield:cfg.shield,
     alive:true,respawn:0,kills:0,deaths:0,assists:0,score:0,damage:0,cooldown:0,weapon:BASIC_WEAPON[kind],
-    ammo:{chemical:18,ion_missile:8,mine:5,flak:16,tomahawk:6}, repair:2,repairCooldown:0,boostCooldown:0,boostTime:0,shieldCells:2,shieldCooldown:0,radarCooldown:0,radarTime:0,smokeCooldown:0,teamRepairCooldown:0,abilityCooldown:0,abilityTime:0,
+    ammo:initialAmmo(), repair:2,repairCooldown:0,boostCooldown:0,boostTime:0,shieldCells:2,shieldCooldown:0,radarCooldown:0,radarTime:0,smokeCooldown:0,teamRepairCooldown:0,abilityCooldown:0,abilityTime:0,
     lastDamage:0,aiDir:0,aiThink:0,aiStrafe:1,vx:0,vz:0};
 }
 export class Game {
@@ -196,12 +211,12 @@ export class Game {
     t.cooldown=w.cooldown;
     const dx=-Math.sin(t.aimYaw), dz=-Math.cos(t.aimYaw);
     if(w.mine){
-      const owned=this.projectiles.filter(p=>p.alive&&p.kind==='mine'&&p.owner===t.id);
+      const owned=this.projectiles.filter(p=>p.alive&&WEAPONS[p.kind]?.mine&&p.owner===t.id);
       if(owned.length>=3)owned[0].alive=false;
     }
     this.projectiles.push({id:++this.nextBullet,owner:t.id,team:t.team,kind:t.weapon,
       x:w.mine?t.x:t.x+dx*.95,z:w.mine?t.z:t.z+dz*.95,
-      vx:dx*w.speed,vz:dz*w.speed,travel:0,age:0,alive:true});
+      vx:dx*w.speed,vz:dz*w.speed,travel:0,age:0,y:w.mine?.13:.84,alive:true});
     this.events.push({type:'fire',x:t.x,z:t.z,owner:t.id,weapon:t.weapon});
     return true;
   }
@@ -213,7 +228,8 @@ export class Game {
     if(t.abilityTime>0&&TANKS[t.kind].ability==='defense')damage*=.75;
     damage*=Math.max(.5,1-.015*(t.upgrades?.defense||0));
     const hpBefore=t.hp;
-    const absorb=Math.min(t.shield,damage*.7);
+    if(t.kind==='H'&&(WEAPONS[weapon]?.beam||weapon==='plasma'))damage*=.5;
+    const absorb=Math.min(t.shield,damage*(WEAPONS[weapon]?.shieldShare??.7));
     t.shield-=absorb;t.hp=Math.max(0,t.hp-(damage-absorb));t.lastDamage=this.tick;
     if(source&&source.id!==t.id){
       source.damage+=absorb+hpBefore-t.hp;
@@ -229,7 +245,7 @@ export class Game {
         if(helper&&id!==source.id&&id!==t.id&&(this.mode==='FFA'||helper.team===source.team))helper.assists++;
       }
       this.damageContributors.delete(t.id);
-      for(const b of this.projectiles)if(b.owner===t.id&&b.kind==='mine')b.expireAt=Math.min(b.expireAt??Infinity,this.tick+5);
+      for(const b of this.projectiles)if(b.owner===t.id&&WEAPONS[b.kind]?.mine)b.expireAt=Math.min(b.expireAt??Infinity,this.tick+5);
       if(source&&source.id!==t.id){source.kills++;if(this.mode!=='FLAG_HOLD')source.score++;if(this.mode==='FFA'){/* timed only */}
         else if(this.mode==='TDM'){this.scores[source.team]++;if(this.scores[source.team]>=this.target)this.ended=true;}}
       if(this.flag.holder===t.id){this.flag.holder=null;this.flag.respawn=0;this.flag.holdTime=0;this.flag.x=t.x;this.flag.z=t.z;}
@@ -255,7 +271,7 @@ export class Game {
     if(!spots.length){t.respawn=.25;return;}
     [t.x,t.z]=spots[0];
     this.damageContributors.delete(t.id);t.vx=0;t.vz=0;t.aiRoute=null;t.aiGoalX=null;t.aiGoalZ=null;
-    t.hp=t.maxHp;t.shield=t.maxShield;t.alive=true;t.respawn=0;t.cooldown=.8;t.boostTime=0;t.abilityTime=0;t.ammo={chemical:18,ion_missile:8,mine:5,flak:16,tomahawk:6};
+    t.hp=t.maxHp;t.shield=t.maxShield;t.alive=true;t.respawn=0;t.cooldown=.8;t.boostTime=0;t.abilityTime=0;t.ammo=initialAmmo();
     // Repair/shield charges are per-life caps. Official matches additionally
     // obey the actual reserved inventory left from all previous lives.
     t.repair=Math.min(2,t.itemsRemaining?.repair??2);
@@ -411,9 +427,9 @@ export class Game {
         const enemies=this.tanks.filter(t=>t.alive&&t.id!==b.owner&&(this.mode==='FFA'||t.team!==b.team));
         enemies.sort((a,c)=>Math.hypot(a.x-b.x,a.z-b.z)-Math.hypot(c.x-b.x,c.z-b.z));
         const valid=t=>!(t.kind==='S'&&t.abilityTime>0)&&this.lineClear(b.x,b.z,t.x,t.z)&&!this.smokes.some(z=>Math.hypot(t.x-z.x,t.z-z.z)<z.radius)&&Math.hypot(t.x-b.x,t.z-b.z)<(w.lockRange||75);
-         const target=b.kind==='tomahawk'&&b.targetId?enemies.find(t=>t.id===b.targetId&&valid(t)):enemies.find(valid);
+         const target=b.kind!=='ion_missile'&&b.targetId?enemies.find(t=>t.id===b.targetId&&valid(t)):enemies.find(valid);
          if(target){
-           if(b.kind==='tomahawk')b.targetId=target.id;
+           if(b.kind!=='ion_missile')b.targetId=target.id;
            const wanted=Math.atan2(target.z-b.z,target.x-b.x);
            const current=Math.atan2(b.vz,b.vx);
            const difference=Math.atan2(Math.sin(wanted-current),Math.cos(wanted-current));
@@ -425,11 +441,14 @@ export class Game {
       const step=Math.max(1,Math.ceil(w.speed*dt/.15)),dx=b.vx*dt/step,dz=b.vz*dt/step;
       for(let k=0;k<step;k++){
         b.x+=dx;b.z+=dz;b.travel+=Math.hypot(dx,dz);
-        if(this.blocked(b.x,b.z,w.radius)||b.travel>w.range){
+        if(w.arc)b.y=.84+4*w.arc*Math.max(0,b.travel/w.range)*Math.max(0,1-b.travel/w.range);
+        const inBounds=b.x>w.radius+.8&&b.x<WIDTH-w.radius-.8&&b.z>w.radius+.8&&b.z<DEPTH-w.radius-.8;
+        const terrainBlocked=w.arc&&inBounds?blocked(b.x,b.z,w.radius,this.obstacles.filter(o=>o.height>=b.y-w.radius)):this.blocked(b.x,b.z,w.radius);
+        if(terrainBlocked||b.travel>w.range){
           b.alive=false;this.detonate(b);break;
         }
         if(w.proximity&&this.tanks.some(t=>t.alive&&t.id!==b.owner&&(this.mode==='FFA'||t.team!==b.team)&&Math.hypot(t.x-b.x,t.z-b.z)<=w.proximity&&this.lineClear(b.x,b.z,t.x,t.z))){b.alive=false;this.detonate(b);break;}
-         const hit=this.tanks.find(t=>t.alive&&t.id!==b.owner&&(this.mode==='FFA'||t.team!==b.team)&&tankHit(b.x,b.z,t,w.radius));
+         const hit=b.y>1.5+w.radius?undefined:this.tanks.find(t=>t.alive&&t.id!==b.owner&&(this.mode==='FFA'||t.team!==b.team)&&tankHit(b.x,b.z,t,w.radius));
         if(hit){b.directHit=hit.id;this.hit(hit,w.damage*TANKS[this.tanks.find(t=>t.id===b.owner)?.kind||'X'].power*(this.tanks.find(t=>t.id===b.owner)?.abilityTime>0&&TANKS[this.tanks.find(t=>t.id===b.owner)?.kind||'X'].ability==='nitro'?1.2:1),b.owner,b.kind);
           b.alive=false;this.detonate(b);break;}
       }
