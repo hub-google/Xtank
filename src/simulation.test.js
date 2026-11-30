@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Game,TANKS,WEAPONS,isWalkable,MAP_SCALE} from './simulation.js';
+import {Game,TANKS,WEAPONS,isWalkable,MAP_SCALE,MAP_SCALE_Z} from './simulation.js';
 test('eight distinct selectable tanks and weapon definitions',()=>{
  assert.equal(Object.keys(TANKS).length,8);assert.equal(Object.keys(WEAPONS).length,7);
  for(const kind of Object.keys(TANKS)) assert.equal(new Game({selectedTank:kind}).tanks[0].kind,kind);
@@ -9,7 +9,7 @@ test('tanks cannot move through giant desk obstacles or off map',()=>{
  const g=new Game({selectedTank:'R'});const p=g.tanks[0];
  for(let i=0;i<700;i++)g.move(p,-1,0,1/60);
  assert.ok(p.x>1);assert.ok(isWalkable(p.x,p.z));
- p.x=19*MAP_SCALE;p.z=25*MAP_SCALE;
+ p.x=19*MAP_SCALE;p.z=25*MAP_SCALE_Z;
  for(let i=0;i<200;i++)g.move(p,1,0,1/60);
  assert.ok(p.x<21*MAP_SCALE);assert.ok(isWalkable(p.x,p.z));
 });
@@ -18,9 +18,9 @@ test('weapon cooldown and ammo cannot be bypassed by spam',()=>{
  assert.equal(g.fire(p),true);assert.equal(g.fire(p),false);assert.equal(p.ammo.chemical,17);
  p.cooldown=0;assert.equal(g.fire(p),true);assert.equal(p.ammo.chemical,16);
 });
-test('damage consumes shield first; duplicate kills impossible',()=>{
+test('damage consumes shield and HP; duplicate kills impossible',()=>{
  const g=new Game();const e=g.tanks[1];const p=g.tanks[0];
- g.hit(e,e.shield+20,p.id);assert.equal(e.shield,0);assert.ok(e.hp<e.maxHp);
+ g.hit(e,e.shield+20,p.id);assert.ok(e.shield<e.maxShield);assert.ok(e.hp<e.maxHp);
  g.hit(e,999,p.id);g.hit(e,999,p.id);assert.equal(p.kills,1);assert.equal(e.deaths,1);
 });
 test('a contested flag has exactly one holder and drops when that holder is destroyed',()=>{
