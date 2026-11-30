@@ -597,7 +597,7 @@ function gate(){
  if(activeVehicle){sel.value=activeVehicle.tank_id;$('#playerName').value=activeVehicle.name;const label=$('#activeVehicleLabel');if(label)label.textContent=activeVehicle.name+' · '+activeVehicle.tank_id+'-TANK';}
 }
 const attrs=[['speed','速度'],['attack','攻擊'],['defense','防禦'],['energy','護盾'],['collision','碰撞傷害']];
-const typeNames={X:'均衡型',D:'重裝型',M:'撞擊型',R:'極速型',H:'高速型',A:'雷達型',O:'重盾型',S:'火力型'};
+const typeNames={X:'均衡型',D:'重裝型',M:'撞擊型',R:'極速型',H:'高速型',A:'雷達型',O:'重盾型',S:'隱形型'};
 function rosterView(){
  const owned=(kind,id)=>dashboard.inventory.some(v=>v[kind]===id&&Number(v.quantity)>0);
  const eq=(v)=>'<details><summary>裝備設定</summary><form data-equip="'+v.vehicle_id+'"><strong>武器（至少一種）</strong><div class="vehicle-equip">'+catalog.weapons.filter(x=>['hurricane','death_knight','vulcan','plasma'].includes(x.weapon_id)||owned('weapon_id',x.weapon_id)).map(x=>'<label><input type="checkbox" name="weapon" value="'+escaped(x.weapon_id)+'" '+(v.weapons.includes(x.weapon_id)?'checked':'')+'>'+escaped(x.display_name)+'</label>').join('')+'</div><strong>道具</strong><div class="vehicle-equip">'+catalog.items.filter(x=>owned('item_id',x.item_id)&&['repair','speed_boost','shield_cell','radar_ping','smoke','team_repair'].includes(x.item_id)).map(x=>'<label><input type="checkbox" name="item" value="'+escaped(x.item_id)+'" '+(v.items.includes(x.item_id)?'checked':'')+'>'+escaped(x.display_name)+'</label>').join('')+'</div><button type="submit">儲存裝備</button></form></details>';

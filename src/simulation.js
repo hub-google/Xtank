@@ -55,6 +55,8 @@ export const WEAPONS = Object.freeze({
   death_knight: {name:'死亡騎士',cooldown:.85,speed:125,damage:30,radius:.18,range:140,splash:0,ammo:-1},
   plasma: {name:'電漿炮',cooldown:.19,speed:140,damage:10,radius:.14,range:100,splash:0,ammo:-1},
   ion_missile: {name:'離子導彈',cooldown:2.5,speed:75,damage:42,radius:.25,range:115,splash:2.1,ammo:8,homing:true},
+  flak: {name:'高射炮',cooldown:1.35,speed:90,damage:36,radius:.28,range:100,splash:5.5,ammo:16,proximity:2.8},
+  tomahawk: {name:'戰斧飛彈',cooldown:3.2,speed:65,damage:55,radius:.28,range:170,splash:3,ammo:6,homing:true,lockRange:125,turnRate:3.2},
   mine: {name:'接觸地雷',cooldown:1.3,speed:0,damage:45,radius:.25,range:0,splash:2.6,ammo:5,mine:true},
 });
 export const BASIC_WEAPON={X:'hurricane',D:'death_knight',M:'hurricane',R:'vulcan',H:'plasma',A:'hurricane',O:'hurricane',S:'plasma'};
@@ -81,7 +83,7 @@ function tank(id,kind,team,x,z){
   const cfg=TANKS[kind];
   return {id,kind,team,x,z,yaw:0,aimYaw:0,hp:cfg.hp,shield:cfg.shield,maxHp:cfg.hp,maxShield:cfg.shield,
     alive:true,respawn:0,kills:0,deaths:0,assists:0,score:0,damage:0,cooldown:0,weapon:BASIC_WEAPON[kind],
-    ammo:{chemical:18,ion_missile:8,mine:5}, repair:2,repairCooldown:0,boostCooldown:0,boostTime:0,shieldCells:2,shieldCooldown:0,radarCooldown:0,radarTime:0,smokeCooldown:0,teamRepairCooldown:0,abilityCooldown:0,abilityTime:0,
+    ammo:{chemical:18,ion_missile:8,mine:5,flak:16,tomahawk:6}, repair:2,repairCooldown:0,boostCooldown:0,boostTime:0,shieldCells:2,shieldCooldown:0,radarCooldown:0,radarTime:0,smokeCooldown:0,teamRepairCooldown:0,abilityCooldown:0,abilityTime:0,
     lastDamage:0,aiDir:0,aiThink:0,aiStrafe:1,vx:0,vz:0};
 }
 export class Game {
@@ -253,7 +255,7 @@ export class Game {
     if(!spots.length){t.respawn=.25;return;}
     [t.x,t.z]=spots[0];
     this.damageContributors.delete(t.id);t.vx=0;t.vz=0;t.aiRoute=null;t.aiGoalX=null;t.aiGoalZ=null;
-    t.hp=t.maxHp;t.shield=t.maxShield;t.alive=true;t.respawn=0;t.cooldown=.8;t.boostTime=0;t.abilityTime=0;t.ammo={chemical:18,ion_missile:8,mine:5};
+    t.hp=t.maxHp;t.shield=t.maxShield;t.alive=true;t.respawn=0;t.cooldown=.8;t.boostTime=0;t.abilityTime=0;t.ammo={chemical:18,ion_missile:8,mine:5,flak:16,tomahawk:6};
     // Repair/shield charges are per-life caps. Official matches additionally
     // obey the actual reserved inventory left from all previous lives.
     t.repair=Math.min(2,t.itemsRemaining?.repair??2);
@@ -305,7 +307,7 @@ export class Game {
   }
   ai(t,dt){
     t.aiThink-=dt;
-    const enemies=this.tanks.filter(v=>v.alive&&v.id!==t.id&&(this.mode==='FFA'||v.team!==t.team));
+    const enemies=this.tanks.filter(v=>v.alive&&v.id!==t.id&&(this.mode==='FFA'||v.team!==t.team)&&!(v.kind==='S'&&v.abilityTime>0));
     if(!enemies.length)return;
     enemies.sort((a,b)=>Math.hypot(a.x-t.x,a.z-t.z)-Math.hypot(b.x-t.x,b.z-t.z));
     let target=enemies[0];
@@ -408,13 +410,16 @@ export class Game {
       if(w.homing){
         const enemies=this.tanks.filter(t=>t.alive&&t.id!==b.owner&&(this.mode==='FFA'||t.team!==b.team));
         enemies.sort((a,c)=>Math.hypot(a.x-b.x,a.z-b.z)-Math.hypot(c.x-b.x,c.z-b.z));
-        const target=enemies.find(t=>!(t.kind==='S'&&t.abilityTime>0)&&this.lineClear(b.x,b.z,t.x,t.z)&&!this.smokes.some(z=>Math.hypot(t.x-z.x,t.z-z.z)<z.radius));
-        if(target&&Math.hypot(target.x-b.x,target.z-b.z)<75){
-          const wanted=Math.atan2(target.z-b.z,target.x-b.x);
-          const current=Math.atan2(b.vz,b.vx);
-          let difference=Math.atan2(Math.sin(wanted-current),Math.cos(wanted-current));
-          const next=current+clamp(difference,-2.4*dt,2.4*dt);
-          b.vx=Math.cos(next)*w.speed;b.vz=Math.sin(next)*w.speed;
+        const valid=t=>!(t.kind==='S'&&t.abilityTime>0)&&this.lineClear(b.x,b.z,t.x,t.z)&&!this.smokes.some(z=>Math.hypot(t.x-z.x,t.z-z.z)<z.radius)&&Math.hypot(t.x-b.x,t.z-b.z)<(w.lockRange||75);
+         const target=b.kind==='tomahawk'&&b.targetId?enemies.find(t=>t.id===b.targetId&&valid(t)):enemies.find(valid);
+         if(target){
+           if(b.kind==='tomahawk')b.targetId=target.id;
+           const wanted=Math.atan2(target.z-b.z,target.x-b.x);
+           const current=Math.atan2(b.vz,b.vx);
+           const difference=Math.atan2(Math.sin(wanted-current),Math.cos(wanted-current));
+           const turn=w.turnRate||2.4;
+           const next=current+clamp(difference,-turn*dt,turn*dt);
+           b.vx=Math.cos(next)*w.speed;b.vz=Math.sin(next)*w.speed;
         }
       }
       const step=Math.max(1,Math.ceil(w.speed*dt/.15)),dx=b.vx*dt/step,dz=b.vz*dt/step;
@@ -423,7 +428,8 @@ export class Game {
         if(this.blocked(b.x,b.z,w.radius)||b.travel>w.range){
           b.alive=false;this.detonate(b);break;
         }
-        const hit=this.tanks.find(t=>t.alive&&t.id!==b.owner&&(this.mode==='FFA'||t.team!==b.team)&&tankHit(b.x,b.z,t,w.radius));
+        if(w.proximity&&this.tanks.some(t=>t.alive&&t.id!==b.owner&&(this.mode==='FFA'||t.team!==b.team)&&Math.hypot(t.x-b.x,t.z-b.z)<=w.proximity&&this.lineClear(b.x,b.z,t.x,t.z))){b.alive=false;this.detonate(b);break;}
+         const hit=this.tanks.find(t=>t.alive&&t.id!==b.owner&&(this.mode==='FFA'||t.team!==b.team)&&tankHit(b.x,b.z,t,w.radius));
         if(hit){b.directHit=hit.id;this.hit(hit,w.damage*TANKS[this.tanks.find(t=>t.id===b.owner)?.kind||'X'].power*(this.tanks.find(t=>t.id===b.owner)?.abilityTime>0&&TANKS[this.tanks.find(t=>t.id===b.owner)?.kind||'X'].ability==='nitro'?1.2:1),b.owner,b.kind);
           b.alive=false;this.detonate(b);break;}
       }

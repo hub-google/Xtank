@@ -23,7 +23,7 @@ const sanitizeInput=m=>{
  if(!['dx','dz','aimYaw'].every((k)=>typeof m[k]==='number'&&Number.isFinite(m[k])))return null;
  if(Math.abs(m.dx)>1||Math.abs(m.dz)>1||Math.abs(m.aimYaw)>Math.PI*2)return null;
  return {dx:m.dx,dz:m.dz,aimYaw:m.aimYaw,fire:m.fire===true,
-  weapon:['hurricane','death_knight','vulcan','plasma','chemical','ion_missile','mine'].includes(m.weapon)?m.weapon:undefined,
+  weapon:['hurricane','death_knight','vulcan','plasma','chemical','ion_missile','mine','flak','tomahawk'].includes(m.weapon)?m.weapon:undefined,
   item:[1,2,3,4,5,6].includes(m.item)?m.item:0,ability:m.ability===true};
 };
 async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxConnections=512,unjoinedTimeoutMs=45000}={}){
@@ -232,7 +232,7 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
    tank.kind=player.tank;tank.hp=tank.maxHp=cfg.hp;
    tank.upgrades=official&&r.ruleClass==='growth'?{...player.upgrades}:undefined;
    tank.maxShield=Math.round(cfg.shield*(1+.02*(tank.upgrades?.energy||0)));
-   tank.shield=tank.maxShield;tank.ammo={chemical:18,ion_missile:8,mine:5};
+   tank.shield=tank.maxShield;tank.ammo={chemical:18,ion_missile:8,mine:5,flak:16,tomahawk:6};
    if(official){
     if(!player.accountUserId)throw Error('OFFICIAL_PLAYER_NOT_AUTHENTICATED');
     if(!player.allowedWeapons?.size)throw Error('OFFICIAL_EMPTY_LOADOUT');

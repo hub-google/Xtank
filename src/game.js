@@ -353,7 +353,14 @@ function updateFollowCamera(player,dt){
  camera.position.lerp(desired,Math.min(1,dt*7));
  camera.lookAt(cameraTarget);
 }
-const weaponKeys=['hurricane','death_knight','vulcan','plasma','chemical','ion_missile','mine'];
+const legacyWeaponKeys=['hurricane','death_knight','vulcan','plasma','chemical','ion_missile','mine'];
+const allWeaponKeys=[...legacyWeaponKeys,'flak','tomahawk'];
+let weaponKeys=[...legacyWeaponKeys];
+function battleWeaponKeys(allowed,preferred){
+ const requested=allowed?[...allowed]:[preferred,'flak','tomahawk'].filter(k=>allWeaponKeys.includes(k));
+ if(allowed&&!requested.some(k=>!legacyWeaponKeys.includes(k)))return [...legacyWeaponKeys];
+ return [...new Set([...requested,...legacyWeaponKeys])].slice(0,7);
+}
 function tankModel(t){
   const group=createTankVisual(t.kind);
   const teamRing=new THREE.Mesh(new THREE.RingGeometry(.92,1.06,32),new THREE.MeshBasicMaterial({color:t.team===0?0xff655d:0x65a9fc,side:THREE.DoubleSide,transparent:true,opacity:.9}));
@@ -364,7 +371,7 @@ function tankModel(t){
   }
   group.userData.teamRing=teamRing;scene.add(group);return group;
 }
-const materialBullets={hurricane:mat(0xffbe61,.3,.1),vulcan:mat(0xe9efff,.2,.2),chemical:mat(0x5de8b6,.24,.12),death_knight:mat(0xff5476),plasma:mat(0x82a9ff),ion_missile:mat(0x62fff5),mine:mat(0xc3bb4d)};
+const materialBullets={hurricane:mat(0xffbe61,.3,.1),vulcan:mat(0xe9efff,.2,.2),chemical:mat(0x5de8b6,.24,.12),death_knight:mat(0xff5476),plasma:mat(0x82a9ff),ion_missile:mat(0x62fff5),mine:mat(0xc3bb4d),flak:mat(0xffb24c),tomahawk:mat(0xff7357)};
 for(const shared of Object.values(materialBullets))permanentMaterials.add(shared);
 function bulletModel(b){
   const radius=WEAPONS[b.kind].radius*1.5;
@@ -372,8 +379,8 @@ function bulletModel(b){
   const geom=k==='mine'?new THREE.CylinderGeometry(.32,.40,.16,12)
    :k==='vulcan'?new THREE.CapsuleGeometry(.045,.36,3,6)
    :k==='plasma'?new THREE.SphereGeometry(radius*1.4,12,8)
-   :k==='chemical'?new THREE.IcosahedronGeometry(radius,1)
-   :k==='ion_missile'?new THREE.ConeGeometry(radius*.68,.75,8)
+   :(k==='chemical'||k==='flak')?new THREE.IcosahedronGeometry(radius,1)
+   :(k==='ion_missile'||k==='tomahawk')?new THREE.ConeGeometry(radius*.68,.75,8)
    :new THREE.CapsuleGeometry(radius*.62,k==='death_knight'?.70:.42,3,8);
   const mesh=new THREE.Mesh(geom,materialBullets[k]);
   if(k!=='mine'&&k!=='chemical'&&k!=='plasma')mesh.rotation.x=Math.PI/2;
@@ -408,8 +415,9 @@ function start(){
     match=new Game({mode:el('modeSelect').value,selectedTank:el('tankSelect').value,mapId:el('mapSelect').value,seed:Date.now()>>>0,size:Number(el('roomCapacity').value),minutes:Number(el('roomMinutes').value),flagTarget:Number(el('roomFlagTarget').value)});
     buildLevel(match.mapId,match.obstacles);
     const practice=readPracticeGear(window.localStorage);
-     officialWeaponAllowlist=vehicle?new Set(vehicle.weapons.filter(k=>weaponKeys.includes(k))):null;
-     if(vehicle&&!officialWeaponAllowlist.size)throw Error('此坦克未配裝武器');
+     officialWeaponAllowlist=vehicle?new Set(vehicle.weapons.filter(k=>allWeaponKeys.includes(k))):null;
+     weaponKeys=battleWeaponKeys(officialWeaponAllowlist,practice.weapon);
+      if(vehicle&&!officialWeaponAllowlist.size)throw Error('此坦克未配裝武器');
      match.tanks[0].weapon=vehicle?[...officialWeaponAllowlist][0]:practice.weapon;
      if(vehicle){const t=match.tanks[0];t.upgrades=el('ruleClass').value==='growth'?vehicle.upgrades:{};t.maxShield=Math.round(t.maxShield*(1+.02*(t.upgrades.energy||0)));t.shield=t.maxShield;}
      match.tanks[0].itemsRemaining=Object.fromEntries(Object.entries(practice.items).map(([id,on])=>[id,(vehicle?vehicle.items.includes(id):on)?999:0]));
@@ -451,7 +459,7 @@ function handleEvents(events){
   for(const e of events){
     battleAudio.event(e,e.id==='player'||e.owner==='player');
     if(e.type==='fire'){
-      const colors={hurricane:0xffb45b,death_knight:0xff526e,vulcan:0xfff2cc,plasma:0x769cff,chemical:0x56ffc7,ion_missile:0x58eaff,mine:0xf0d44e};
+      const colors={hurricane:0xffb45b,death_knight:0xff526e,vulcan:0xfff2cc,plasma:0x769cff,chemical:0x56ffc7,ion_missile:0x58eaff,mine:0xf0d44e,flak:0xffb24c,tomahawk:0xff7357};
       const t=match?.tanks.find(t=>t.id===e.owner);
       const x=e.x-(t?Math.sin(t.aimYaw)*1.0:0),z=e.z-(t?Math.cos(t.aimYaw)*1.0:0);
       flash(colors[e.weapon]||0xffd16c,x,z,e.weapon==='death_knight'?.28:.17);
@@ -463,7 +471,7 @@ function handleEvents(events){
     if(e.type==='shield'||e.type==='radar'||e.type==='ability'||e.type==='teamRepair')
       pulseRing(e.type==='radar'?0x72e8ed:e.type==='ability'?0xf9d65d:0x6ba8ff,e.x,e.z,e.type==='radar'?2.8:1.25);
     if(e.type==='explosion'){
-      pulseRing(0xff923d,e.x,e.z,1.25);
+      pulseRing(0xff923d,e.x,e.z,WEAPONS[e.weapon]?.splash||1.25);
       for(let i=0;i<5;i++){const a=i*Math.PI*2/5;flash(0xff9d3f,e.x+Math.cos(a)*.35,e.z+Math.sin(a)*.35,.20);}
     }
     if(e.type==='hit'){
@@ -621,7 +629,7 @@ function updateHUD(){
   if(!p.alive)el('statusText').textContent='重生倒數 '+Math.ceil(p.respawn)+' 秒';
   else if(performance.now()<lastHitUntil)el('statusText').textContent=lastHitText;
   else if(match.mode==='FLAG_HOLD'&&match.flag.holder===p.id)el('statusText').textContent='持旗中 '+match.flag.holdTime.toFixed(1)+'/180 秒';
-  else if(p.abilityTime>0)el('statusText').textContent='技能 '+TANKS[p.kind].ability+' '+p.abilityTime.toFixed(1)+'s';
+  else if(p.abilityTime>0)el('statusText').textContent='技能 '+({invisible:'隱形',radar:'雷達',defense:'防禦',nitro:'火力強化',accel:'加速'}[TANKS[p.kind].ability]||TANKS[p.kind].ability)+' '+p.abilityTime.toFixed(1)+'s';
   else el('statusText').textContent=[
    `${displayCode(bindings.item1)} 修理(${p.repair})`,
    `${displayCode(bindings.item2)} 加速`,
@@ -631,7 +639,7 @@ function updateHUD(){
    `${displayCode(bindings.item6)} 團隊修復`,
    `${displayCode(bindings.ability)} 技能`
   ].join('　');
-  const weaponGlyph={hurricane:'➤',death_knight:'◆',vulcan:'≋',plasma:'✦',chemical:'◉',ion_missile:'⌁',mine:'⊙'};
+  const weaponGlyph={hurricane:'➤',death_knight:'◆',vulcan:'≋',plasma:'✦',chemical:'◉',ion_missile:'⌁',mine:'⊙',flak:'✹',tomahawk:'➤'};
    const weapons=weaponKeys.map((k,i)=>{
     const w=WEAPONS[k],ammo=w.ammo<0?'∞':p.ammo[k]||0;
      const locked=officialWeaponAllowlist&&!officialWeaponAllowlist.has(k);
@@ -975,6 +983,7 @@ function onlineMessage(msg){
   qaEvents.length=0;
   networkSlot=msg.slotId;networkSeq=0;networkAccumulator=0;
    officialWeaponAllowlist=msg.official&&Array.isArray(msg.allowedWeapons)?new Set(msg.allowedWeapons):null;
+    weaponKeys=battleWeaponKeys(officialWeaponAllowlist,readPracticeGear(window.localStorage).weapon);
   clearModels();
   match=new Game({mode:msg.mode||el('modeSelect').value,selectedTank:el('tankSelect').value,mapId:msg.mapId||'desk'});
   cameraMode=4;needsSpawnAim=true;fpsYaw=0;
