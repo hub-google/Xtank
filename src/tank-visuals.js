@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {TANK_SIZE} from './simulation.js';
 
 // Hand-built low-poly meshes based on the eight 2002 vehicle images supplied by the player.
@@ -13,14 +14,23 @@ export const TANK_VISUALS=Object.freeze({
  O:{w:1.73,l:1.48,h:.29,shape:'hover-ring',gun:1.50},
  S:{w:1.55,l:1.70,h:.38,shape:'twin',gun:1.25}
 });
-function paint(color,metalness=.55,roughness=.38,emissive=0){
- return new THREE.MeshStandardMaterial({color,metalness,roughness,emissive,emissiveIntensity:emissive?.55:0});
+// Layered automotive-style paint and soft bevels rather than flat toy blocks.
+function paint(color,metalness=.30,roughness=.40,emissive=0){
+ return new THREE.MeshPhysicalMaterial({
+  color,metalness,roughness,clearcoat:.34,clearcoatRoughness:.34,
+  emissive,emissiveIntensity:emissive?.35:0
+ });
 }
 function mesh(parent,geometry,material,x=0,y=0,z=0){
- const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+ const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);
+ m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
 }
-const box=(p,m,w,h,d,x=0,y=0,z=0)=>mesh(p,new THREE.BoxGeometry(w,h,d),m,x,y,z);
-const cyl=(p,m,r1,r2,h,x=0,y=0,z=0,n=12)=>mesh(p,new THREE.CylinderGeometry(r1,r2,h,n),m,x,y,z);
+function box(p,m,w,h,d,x=0,y=0,z=0){
+ const r=Math.max(.001,Math.min(.048,Math.min(w,h,d)*.19));
+ return mesh(p,new RoundedBoxGeometry(w,h,d,3,r),m,x,y,z);
+}
+const cyl=(p,m,r1,r2,h,x=0,y=0,z=0,n=20)=>
+ mesh(p,new THREE.CylinderGeometry(r1,r2,h,n,1,false),m,x,y,z);
 function hull(parent,material,w,l,h,y,shape){
  // Bevelled polygon plate, not a rectangular block; each silhouette differs.
  const outline=shape==='racer'||shape==='hunter'
@@ -39,9 +49,9 @@ export function createTankVisual(kind){
  // This is a procedural reconstruction, not the original asset or original stats.
  const colors={X:0xbfc9ca,A:0x7136a8,H:0xd72d30,M:0x246ab8,D:0xc6a252,O:0x39834e,R:0x3983b9,S:0xdd342f};
  const color=colors[kind]||colors.X;
- const armor=paint(color),edge=paint(new THREE.Color(color).multiplyScalar(.62)),metal=paint(0xb8c7ce,.72,.34),dark=paint(0x17222d,.40,.72);
+ const armor=paint(color,.38,.35),edge=paint(new THREE.Color(color).multiplyScalar(.70),.38,.45),metal=paint(0xb9c3c9,.66,.28),dark=paint(0x111923,.24,.67);
  const light=paint(0x96e7ff,.25,.28,0x278fe9),warm=paint(0xe9972a,.3,.4,0xe87724);
- const white=paint(0xe2e6dc,.48,.43),black=paint(0x1c222b,.32,.55),wheels=[],treads=[],barrels=[];
+ const white=paint(0xe8ecec,.35,.33),black=paint(0x151b23,.19,.63),wheels=[],treads=[],barrels=[];
  const hover=kind==='X'||kind==='A'||kind==='O';
  let radar=null; // A-TANK moving sensor: self-made P-design, not confirmed historical motion.
  function track(x,length,width=.29){
@@ -53,33 +63,73 @@ export function createTankVisual(kind){
   for(let i=0;i<5;i++)treads.push(box(body,edge,width+.015,.043,.11,x,.407,(i-2)*length*.17));
  }
  function barrel(x,y,z,length,material=metal,r=.09){
-  const b=cyl(turret,material,r,r*.95,length,x,y,z-length/2,12);b.rotation.x=Math.PI/2;barrels.push(b);
-  const ring=cyl(turret,black,r*1.22,r*1.18,.11,x,y,z-length,12);ring.rotation.x=Math.PI/2;return b;
+  // Correct gun bore: metallic barrel, collar, black recessed muzzle, bright thin rim.
+  const b=cyl(turret,material,r,r*.94,length,x,y,z-length/2,24);
+  b.rotation.x=Math.PI/2;barrels.push(b);
+  const collar=cyl(turret,edge,r*1.32,r*1.34,.095,x,y,z-.045,20);
+  collar.rotation.x=Math.PI/2;
+  const muzzle=cyl(turret,metal,r*1.19,r*1.15,.09,x,y,z-length+.005,24);
+  muzzle.rotation.x=Math.PI/2;
+  const bore=mesh(turret,new THREE.CircleGeometry(r*.78,24),dark,x,y,z-length-.049);
+  bore.rotation.y=Math.PI;
+  const lip=mesh(turret,new THREE.TorusGeometry(r*.89,r*.145,7,24),black,x,y,z-length-.052);
+  lip.rotation.y=Math.PI;
+  return b;
  }
  function pod(x,z,material=dark){cyl(body,material,.17,.20,.25,x,.23,z,8);cyl(body,metal,.12,.16,.09,x,.34,z,8)}
  // Sloped solid armor: top and bottom rectangular sections with independent dimensions.
+ // Rounded chamfered tapered armor: eight-point corner-cut rings with a bevel
+ // along BOTH top and bottom edges, so silhouette still matches the original.
  function wedge(p,m,x,y,z,bw,bd,tw,td,height,shift=0){
-  const v=[-bw/2,0,-bd/2,bw/2,0,-bd/2,bw/2,0,bd/2,-bw/2,0,bd/2,-tw/2,height,-td/2+shift,tw/2,height,-td/2+shift,tw/2,height,td/2+shift,-tw/2,height,td/2+shift];
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));
-  g.setIndex([0,1,5,0,5,4,1,2,6,1,6,5,2,3,7,2,7,6,3,0,4,3,4,7,4,5,6,4,6,7,3,2,1,3,1,0]);g.computeVertexNormals();
-  // Triangle winding above faces inward for this coordinate order.
-  const idx=g.index.array;for(let i=0;i<idx.length;i+=3){const q=idx[i];idx[i]=idx[i+2];idx[i+2]=q;}g.computeVertexNormals();
-  const flat=g.toNonIndexed();g.dispose();flat.computeVertexNormals();return mesh(p,flat,m,x,y,z);
+  const bevel=Math.min(.055,height*.24);
+  const corner=Math.min(.065,bw*.13,bd*.13,tw*.13,td*.13);
+  const rings=[
+   [bw-.038,bd-.038,0,0],
+   [bw,bd,bevel,0],
+   [tw,td,height-bevel,shift],
+   [tw-.038,td-.038,height,shift]
+  ];
+  const pts=[];
+  for(const [w,d,yy,zz] of rings){
+   const hx=w/2,hz=d/2,c=Math.min(corner,hx*.45,hz*.45);
+   const outline=[
+    [-hx+c,-hz],[hx-c,-hz],[hx,-hz+c],[hx,hz-c],
+    [hx-c,hz],[-hx+c,hz],[-hx,hz-c],[-hx,-hz+c]
+   ];
+   for(const [px,pz] of outline)pts.push(px,yy,pz+zz);
+  }
+  // Two cap centers allow the top face to stay broad and perfectly flat.
+  pts.push(0,0,0, 0,height,shift);
+  const ids=[];
+  for(let ring=0;ring<3;ring++)for(let i=0;i<8;i++){
+   const j=(i+1)%8,a=ring*8+i,b=ring*8+j,c=(ring+1)*8+i,d=(ring+1)*8+j;
+   ids.push(a,c,d,a,d,b);
+  }
+  for(let i=0;i<8;i++){
+   ids.push(32,i,(i+1)%8);
+   ids.push(33,24+(i+1)%8,24+i);
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
+  geo.setIndex(ids);
+  geo.computeVertexNormals();
+  const finished=geo.toNonIndexed();geo.dispose();
+  // Faceted chamfers, smoothly shaded large body panels.
+  return mesh(p,finished,m,x,y,z);
  }
- const orange=paint(0xe88b26,.4,.48),gold=paint(0xc7a15e,.43,.48);
  if(kind==='X'){
   // Silver faceted magnetic-hover cone, orange crown and right/left armor accents.
   cyl(body,black,.60,.68,.16,0,.20,0,8);
-  cyl(body,white,.43,.72,.49,0,.52,0,8);
-  cyl(body,metal,.32,.43,.26,0,.87,0,8);
-  cyl(body,orange,.27,.32,.075,0,1.04,0,8);
-  cyl(body,black,.10,.10,.035,0,1.09,0,10);
+  cyl(body,white,.46,.73,.41,0,.48,0,12);
+  cyl(body,metal,.31,.46,.19,0,.76,0,12);
+  cyl(body,orange,.27,.32,.075,0,.89,0,12);
+  cyl(body,black,.10,.10,.035,0,.94,0,14);
   for(const side of [-1,1]){
    wedge(body,black,side*.62,.12,.10,.32,.55,.23,.43,.23);
    wedge(body,orange,side*.54,.45,.08,.25,.38,.16,.28,.13);
   }
   wedge(body,metal,0,.13,-.63,.35,.42,.25,.31,.32);
-  turret.position.set(0,.86,0);
+  turret.position.set(0,.79,0);
   box(turret,black,.27,.25,.19,0,0,-.37);
   barrel(0,0,-.43,.23,black,.075);
  }else if(kind==='A'){
@@ -142,7 +192,7 @@ export function createTankVisual(kind){
   hull(body,black,1.27,1.51,.24,.36,'hover-ring');
   hull(body,white,1.10,1.30,.16,.54,'hover-ring');
   turret.position.set(0,.60,.10);
-  const housing=cyl(turret,metal,.29,.29,.53,0,.26,.02,14);housing.rotation.x=Math.PI/2;
+  const housing=cyl(turret,metal,.29,.29,.53,0,.26,.02,24);housing.rotation.x=Math.PI/2;
   const ring=mesh(turret,new THREE.TorusGeometry(.30,.075,8,16),armor,0,.51,.35);
   for(let i=0;i<4;i++){const a=i*Math.PI/2;const spoke=box(turret,armor,.065,.25,.07,Math.sin(a)*.14,.51+Math.cos(a)*.14,.35);spoke.rotation.z=-a;}
   cyl(turret,edge,.08,.08,.09,0,.51,.35,8).rotation.x=Math.PI/2;
@@ -160,7 +210,7 @@ export function createTankVisual(kind){
   wedge(turret,armor,0,0,.03,.51,.91,.40,.46,.35,.18);
   box(turret,black,.32,.13,.16,0,.12,-.39);
   barrel(0,.12,-.43,.23,black,.063);
-  box(body,metal,1.02,.085,.27,0,1.00,.44);
+  box(body,armor,1.02,.085,.27,0,1.00,.44);
   box(body,armor,.13,.12,.32,-.50,1.02,.44);
   box(body,armor,.13,.12,.32,.50,1.02,.44);
  }else if(kind==='S'){
