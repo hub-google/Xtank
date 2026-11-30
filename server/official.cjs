@@ -70,7 +70,7 @@ function officialService({onSettlement}={}){
         body:vehicleId?{p_player_id:playerId,p_vehicle_id:vehicleId}:{p_player_id:playerId,p_tank_id:tankId}
       });
       if(vehicleId&&state.tank_id!==tankId)throw Error('VEHICLE_TYPE_MISMATCH');
-      const allowed=['hurricane','death_knight','vulcan','plasma','chemical','ion_missile','mine','flak','tomahawk','emp','fireball','assassin','ion_cannon','blade','laser','skull_thunder','roller','napalm','humming_missile','harpoon_missile','nuke','cloaking_mine','nitromethane'];
+      const allowed=['hurricane','death_knight','vulcan','plasma','chemical','ion_missile','mine','flak','flak_2','flak_3','tomahawk','emp','fireball','assassin','ion_cannon','blade','laser','skull_thunder','roller','napalm','humming_missile','harpoon_missile','nuke','cloaking_mine','nitromethane'];
       if(!Array.isArray(state?.weapons)||!state.weapons.length||state.weapons.length>7||
          state.weapons.some(weapon=>!allowed.includes(weapon)))
         throw Error('INVALID_ROUND_WEAPONS');

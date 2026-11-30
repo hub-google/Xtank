@@ -39,7 +39,7 @@ async function main(){
     await page.screenshot({path:'feature-results/weapon-'+weapon+'.png'});
    });
   }
-  for(const [weapon,name] of [['flak','高射炮'],['tomahawk','戰斧飛彈'],["emp","EMP 電磁炮"],["fireball","火球飛彈"],["assassin","刺客飛彈"],["ion_cannon","離子炮"],["blade","刀鋒機炮"],["laser","雷射炮"],["skull_thunder","骷髏雷射"],["roller","滾輪炮"],["napalm","凝固汽油彈"],["humming_missile","蜂鳴飛彈"],["harpoon_missile","魚叉飛彈"],["nuke","核彈炮"],["cloaking_mine","隱形地雷"],["nitromethane","硝基甲烷彈"]]){
+  for(const [weapon,name] of [['flak','高射炮'],['flak_2','高射炮 II'],['flak_3','高射炮 III'],['tomahawk','戰斧飛彈'],["emp","EMP 電磁炮"],["fireball","火球飛彈"],["assassin","刺客飛彈"],["ion_cannon","離子炮"],["blade","刀鋒機炮"],["laser","雷射炮"],["skull_thunder","骷髏雷射"],["roller","滾輪炮"],["napalm","凝固汽油彈"],["humming_missile","蜂鳴飛彈"],["harpoon_missile","魚叉飛彈"],["nuke","核彈炮"],["cloaking_mine","隱形地雷"],["nitromethane","硝基甲烷彈"]]){
    await check('weapon-'+weapon,async()=>{
     await page.evaluate(weapon=>localStorage.setItem('xtank_practice_gear_v1',JSON.stringify({weapon})),weapon);
     await start();
@@ -52,11 +52,11 @@ async function main(){
   }
   await page.evaluate(()=>localStorage.removeItem('xtank_practice_gear_v1'));
   await start();
-  for(let i=0;i<5;i++){
+  for(let i=0;i<2;i++){
    await check('camera-'+(i+1),async()=>{
     await page.keyboard.press('c');
-    await wait(i=>document.getElementById('cameraModeBadge').textContent.includes('視角 '+i+'/5'),i+1);
-    await page.screenshot({path:'feature-results/camera-'+(i+1)+'.png'});
+    await wait(i=>document.getElementById('cameraModeBadge').textContent.includes('視角 '+i+'/2'),i===0?2:1);
+    await page.screenshot({path:'feature-results/camera-'+(i===0?'overhead':'near')+'.png'});
    });
   }
   // Each item needs a fresh, living player; a previous five-minute bot match

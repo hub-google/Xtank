@@ -23,7 +23,7 @@ const sanitizeInput=m=>{
  if(!['dx','dz','aimYaw'].every((k)=>typeof m[k]==='number'&&Number.isFinite(m[k])))return null;
  if(Math.abs(m.dx)>1||Math.abs(m.dz)>1||Math.abs(m.aimYaw)>Math.PI*2)return null;
  return {dx:m.dx,dz:m.dz,aimYaw:m.aimYaw,fire:m.fire===true,
-  weapon:['hurricane','death_knight','vulcan','plasma','chemical','ion_missile','mine','flak','tomahawk','emp','fireball','assassin','ion_cannon','blade','laser','skull_thunder','roller','napalm','humming_missile','harpoon_missile','nuke','cloaking_mine','nitromethane'].includes(m.weapon)?m.weapon:undefined,
+  weapon:['hurricane','death_knight','vulcan','plasma','chemical','ion_missile','mine','flak','flak_2','flak_3','tomahawk','emp','fireball','assassin','ion_cannon','blade','laser','skull_thunder','roller','napalm','humming_missile','harpoon_missile','nuke','cloaking_mine','nitromethane'].includes(m.weapon)?m.weapon:undefined,
   item:[1,2,3,4,5,6].includes(m.item)?m.item:0,ability:m.ability===true};
 };
 async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxConnections=512,unjoinedTimeoutMs=45000}={}){

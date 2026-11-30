@@ -1,6 +1,6 @@
 import {battleAudio} from './audio.js';
 import {version as appVersion} from '../package.json';
-import {CAMERA_VIEWS,cameraPose,normalizeAimYaw,headingToward} from './camera-presets.js';
+import {CAMERA_MODES,CAMERA_VIEWS,cameraPose,normalizeAimYaw,headingToward} from './camera-presets.js';
 import {TouchLookTracker} from './touch-look.js';
 import {yawAfterPlayerRespawn} from './respawn-aim.js';
 import {createArenaBackdrop} from './world-environment.js';
@@ -318,13 +318,13 @@ function refreshFirstPersonModel(kind){
  camera.add(firstPersonModel);firstPersonKind=kind;
 }
 function showCameraMode(){
- el('cameraModeBadge').textContent='視角 '+(cameraMode+1)+'/5 · '+CAMERA_VIEWS[cameraMode].name+(cameraMode===4?' · 點擊戰場鎖定滑鼠':'');
+ el('cameraModeBadge').textContent='視角 '+(CAMERA_MODES.indexOf(cameraMode)+1)+'/2 · '+CAMERA_VIEWS[cameraMode].name+' · C 切換視角';
  if(firstPersonModel)firstPersonModel.visible=cameraMode===4;
  document.body.classList.toggle('xtank-first-person',cameraMode===4);
 }
 function cycleCamera(){
- cameraMode=(cameraMode+1)%CAMERA_VIEWS.length;
- if(cameraMode===4)fpsYaw=normalizeAimYaw(match?.tanks?.[0]?.aimYaw??fpsYaw);
+ cameraMode=cameraMode===4?2:4;
+ fpsYaw=normalizeAimYaw(match?.tanks?.[0]?.aimYaw??fpsYaw);
  showCameraMode();
 }
 function updateFollowCamera(player,dt){
@@ -334,22 +334,11 @@ function updateFollowCamera(player,dt){
   camera.lookAt(cameraTarget);
   return;
  }
- const pose=cameraPose(cameraMode===4?{...player,aimYaw:fpsYaw}:player,cameraMode);
+ const pose=cameraPose({...player,aimYaw:fpsYaw},cameraMode);
  const desired=new THREE.Vector3(pose.position.x,pose.position.y,pose.position.z);
  const target=new THREE.Vector3(pose.target.x,pose.target.y,pose.target.z);
  cameraTarget.lerp(target,Math.min(1,dt*5.2));
  if(cameraMode===4){camera.position.copy(desired);cameraTarget.copy(target);camera.lookAt(target);return;}
- if(cameraMode!==4){
-  const direction=desired.clone().sub(cameraTarget);
-  const distance=direction.length();
-  if(distance>.01){
-   cameraRaycaster.set(cameraTarget,direction.normalize());
-   cameraRaycaster.far=distance;
-   const wall=cameraRaycaster.intersectObjects(levelGroup.children,true)
-    .find(hit=>hit.distance>.05&&hit.distance<distance);
-   if(wall)desired.copy(cameraTarget).addScaledVector(direction,Math.max(.55,wall.distance-.4));
-  }
- }
  camera.position.lerp(desired,Math.min(1,dt*7));
  camera.lookAt(cameraTarget);
 }
@@ -467,6 +456,19 @@ function handleEvents(events){
       const x=e.x-(t?Math.sin(t.aimYaw)*1.0:0),z=e.z-(t?Math.cos(t.aimYaw)*1.0:0);
       flash(colors[e.weapon]||WEAPONS[e.weapon]?.color||0xffd16c,x,z,e.weapon==='death_knight'?.28:.17);
     }
+    if(e.type==='beam'){
+      const dx=e.endX-e.x,dz=e.endZ-e.z,length=Math.hypot(dx,dz);
+      if(length>.01){
+        const color=WEAPONS[e.weapon]?.color||0xff4040;
+        for(const [radius,opacity,col] of [[.075,1,0xfff6ee],[.20,.55,color],[.42,.18,color]]){
+          const mesh=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,length,10),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity,depthWrite:false}));
+          mesh.position.set((e.x+e.endX)/2,.84,(e.z+e.endZ)/2);
+          mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(dx,0,dz).normalize());scene.add(mesh);
+          sparks.push({mesh,life:.65,total:.65,beam:true,opacity});
+        }
+        flash(color,e.endX,e.endZ,.38);
+      }
+    }
     if(e.type==='death'){
       pulseRing(0xff7739,e.x,e.z,1.65);
       for(let j=0;j<8;j++){const a=j*Math.PI/4;flash(j%2?0xffa13f:0xffe1a0,e.x+Math.cos(a)*.6,e.z+Math.sin(a)*.6,.24);}
@@ -474,7 +476,7 @@ function handleEvents(events){
     if(e.type==='shield'||e.type==='radar'||e.type==='ability'||e.type==='teamRepair')
       pulseRing(e.type==='radar'?0x72e8ed:e.type==='ability'?0xf9d65d:0x6ba8ff,e.x,e.z,e.type==='radar'?2.8:1.25);
     if(e.type==='explosion'){
-      pulseRing(0xff923d,e.x,e.z,WEAPONS[e.weapon]?.splash||1.25);
+      pulseRing(WEAPONS[e.weapon]?.color||0xff923d,e.x,e.z,WEAPONS[e.weapon]?.splash||1.25);
       for(let i=0;i<5;i++){const a=i*Math.PI*2/5;flash(0xff9d3f,e.x+Math.cos(a)*.35,e.z+Math.sin(a)*.35,.20);}
     }
     if(e.type==='hit'){
@@ -503,7 +505,7 @@ function handleEvents(events){
   }
 }
 function viewUpdate(dt){
-  for(const s of sparks){s.life-=dt;s.mesh.material.opacity=Math.max(0,s.life/s.total);s.mesh.scale.setScalar(1+(1-s.life/s.total)*2);}
+  for(const s of sparks){s.life-=dt;s.mesh.material.opacity=Math.max(0,s.life/s.total)*(s.opacity??1);if(!s.beam)s.mesh.scale.setScalar(1+(1-s.life/s.total)*2);}
   for(let i=sparks.length-1;i>=0;i--){if(sparks[i].life<=0){removeAndRelease(sparks[i].mesh);sparks.splice(i,1);}}
   if(!match||!match.tanks.length)return;
   // First-person cockpit is animated using the same weapon cooldown as the outside model.
@@ -562,8 +564,8 @@ function viewUpdate(dt){
   updateFollowCamera(match.tanks[0],dt);
 }
 function aimYaw(){
-  const reticle=el('aimReticle');if(reticle){reticle.style.left=cameraMode===4?'50%':mouseX+'px';reticle.style.top=cameraMode===4?'50%':mouseY+'px';}
-  if(cameraMode===4)return normalizeAimYaw(fpsYaw);
+  const reticle=el('aimReticle');if(reticle){reticle.style.left='50%';reticle.style.top='50%';}
+  if(CAMERA_MODES.includes(cameraMode))return normalizeAimYaw(fpsYaw);
   const r=renderer.domElement.getBoundingClientRect();
   const x=((mouseX-r.left)/r.width)*2-1,y=-((mouseY-r.top)/r.height)*2+1;
   raycaster.setFromCamera(new THREE.Vector2(x,y),camera);
@@ -574,8 +576,8 @@ function aimYaw(){
 function tick(dt){
   const dx=paused?0:Number(keyboard.has(bindings.right))-Number(keyboard.has(bindings.left));
   const dz=paused?0:Number(keyboard.has(bindings.backward))-Number(keyboard.has(bindings.forward));
-  const moveX=cameraMode===4?Math.cos(fpsYaw)*dx+Math.sin(fpsYaw)*dz:dx;
-  const moveZ=cameraMode===4?-Math.sin(fpsYaw)*dx+Math.cos(fpsYaw)*dz:dz;
+  const moveX=Math.cos(fpsYaw)*dx+Math.sin(fpsYaw)*dz;
+  const moveZ=-Math.sin(fpsYaw)*dx+Math.cos(fpsYaw)*dz;
   if(online){
     if(spectating)return;
     networkAccumulator+=dt;
@@ -1170,7 +1172,7 @@ for(const button of document.querySelectorAll('[data-touch]')){
 renderer.domElement.addEventListener('pointerdown',event=>{
  if(event.pointerType==='touch'){
   mouseX=event.clientX;mouseY=event.clientY;
-  if(cameraMode===4&&match&&!paused&&touchLook.begin(event.pointerId,event.clientX)){
+  if(CAMERA_MODES.includes(cameraMode)&&match&&!paused&&touchLook.begin(event.pointerId,event.clientX)){
    lastTouchLookAt=performance.now();
    event.preventDefault();
   }
@@ -1179,7 +1181,7 @@ renderer.domElement.addEventListener('pointerdown',event=>{
 renderer.domElement.addEventListener('pointermove',event=>{
  if(event.pointerType!=='touch'||!event.buttons)return;
  mouseX=event.clientX;mouseY=event.clientY;
- if(cameraMode===4&&match&&!paused){
+ if(CAMERA_MODES.includes(cameraMode)&&match&&!paused){
   const delta=touchLook.move(event.pointerId,event.clientX);
   if(delta){fpsYaw=normalizeAimYaw(fpsYaw-delta*.006);lastTouchLookAt=performance.now();}
  }
@@ -1187,14 +1189,14 @@ renderer.domElement.addEventListener('pointermove',event=>{
 renderer.domElement.addEventListener('pointerup',event=>{if(event.pointerType==='touch')touchLook.end(event.pointerId);});
 renderer.domElement.addEventListener('pointercancel',event=>{if(event.pointerType==='touch')touchLook.end(event.pointerId);});
 renderer.domElement.addEventListener('mousemove',event=>{
- if(cameraMode===4&&match&&!paused&&performance.now()-lastTouchLookAt>300)
+ if(CAMERA_MODES.includes(cameraMode)&&match&&!paused&&performance.now()-lastTouchLookAt>300)
    fpsYaw=normalizeAimYaw(fpsYaw-Math.max(-150,Math.min(150,event.movementX||0))*.0026);
  mouseX=event.clientX;mouseY=event.clientY;
 });
 renderer.domElement.addEventListener('click',event=>{
  // Touchscreen gestures must never trigger desktop mouse pointer lock.
  if(event.pointerType==='touch'||event.sourceCapabilities?.firesTouchEvents)return;
- if(match&&!paused&&cameraMode===4&&document.pointerLockElement!==renderer.domElement){
+ if(match&&!paused&&CAMERA_MODES.includes(cameraMode)&&document.pointerLockElement!==renderer.domElement){
   try{renderer.domElement.requestPointerLock?.()?.catch?.(()=>{});}catch{}
  }
 });

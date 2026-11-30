@@ -11,21 +11,18 @@ export function headingToward(x,z,targetX,targetZ){
  if(Math.hypot(x-targetX,z-targetZ)<1e-5)return 0;
  return normalizeAimYaw(Math.atan2(-(targetX-x),-(targetZ-z)));
 }
-// Five freely authored camera layouts (not claims about the original game's naming).
-export const CAMERA_VIEWS=Object.freeze([
- Object.freeze({name:'近距第三人稱',distance:5,height:2}),
- Object.freeze({name:'中距第三人稱',distance:8,height:3.5}),
- Object.freeze({name:'戰術俯角',distance:10,height:7}),
- Object.freeze({name:'低角高速',distance:6,height:1.5}),
- Object.freeze({name:'第一人稱',distance:-0.3,height:1.2})
-]);
+// Retain existing protocol/diagnostics mode IDs, expose only two player views.
+export const CAMERA_MODES=Object.freeze([4,2]);
+export const CAMERA_VIEWS=Object.freeze({
+ 4:Object.freeze({name:'第一人稱・近距',distance:-.3,height:1.2}),
+ 2:Object.freeze({name:'第一人稱・俯視',distance:8,height:22})
+});
 export function cameraPose(player,mode){
- if(!Number.isInteger(mode)||mode<0||mode>=CAMERA_VIEWS.length)throw Error('INVALID_CAMERA_MODE');
- const preset=CAMERA_VIEWS[mode];
- const angle=normalizeAimYaw(mode===4?(player.aimYaw||0):(player.yaw||0));
+ if(!CAMERA_MODES.includes(mode))throw Error('INVALID_CAMERA_MODE');
+ const preset=CAMERA_VIEWS[mode],angle=normalizeAimYaw(player.aimYaw||0);
  const dx=Math.sin(angle),dz=Math.cos(angle);
  return {
   position:{x:player.x+dx*preset.distance,y:preset.height,z:player.z+dz*preset.distance},
-  target:mode===4?{x:player.x-dx*15,y:1.2,z:player.z-dz*15}:{x:player.x,y:.85,z:player.z}
+  target:mode===4?{x:player.x-dx*15,y:1.2,z:player.z-dz*15}:{x:player.x-dx*5,y:0,z:player.z-dz*5}
  };
 }
