@@ -8,6 +8,7 @@ const {createHost}=require('../server/host.cjs');
 const A='a'.repeat(120),B='b'.repeat(120);
 const UID_A='00000000-0000-4000-8000-000000000001';
 const UID_B='00000000-0000-4000-8000-000000000002';
+const VEH_A='00000000-0000-4000-8000-000000000011',VEH_B='00000000-0000-4000-8000-000000000012';
 const sleep=ms=>new Promise(done=>setTimeout(done,ms));
 async function connect(url){
  const socket=new WebSocket(url);socket.queue=[];
@@ -49,6 +50,7 @@ test('two authenticated WebSocket players naturally finish a short official matc
    }),{status:200});
    if(endpoint.endsWith('/rest/v1/rpc/xtank_service_maintenance'))
     return new Response(JSON.stringify({enabled:false,notice:''}),{status:200});
+   if(endpoint.endsWith('/rest/v1/rpc/xtank_official_vehicle_snapshot')){const {p_player_id,p_vehicle_id}=JSON.parse(opts.body);if(p_vehicle_id!==(p_player_id===UID_A?VEH_A:VEH_B))return new Response(JSON.stringify({message:'VEHICLE_NOT_SELECTED'}),{status:403});return new Response(JSON.stringify({tank_id:'X',name:p_player_id===UID_A?'QA-A':'QA-B',weapons:['hurricane'],items:{repair:2},upgrades:p_player_id===UID_A?{energy:5,speed:6}:{}}),{status:200});}
    if(endpoint.endsWith('/rest/v1/rpc/xtank_official_loadout_snapshot'))
     return new Response(JSON.stringify({weapons:['hurricane'],items:{repair:2},upgrades:JSON.parse(opts.body).p_player_id===UID_A?{energy:5,speed:6}:{}}),{status:200});
    if(endpoint.endsWith('/rest/v1/rpc/xtank_recover_abandoned_items'))
@@ -69,10 +71,10 @@ test('two authenticated WebSocket players naturally finish a short official matc
   host=await createHost({host:'127.0.0.1',port:0,testRoundSeconds:1.5});
   const url='ws://127.0.0.1:'+host.port;
   const a=await connect(url),b=await connect(url);sockets.push(a,b);
-  send(a,{type:'CREATE',accessToken:A,mode:'FFA',mapId:'desk',tank:'X',name:'forged-name'});
+  send(a,{type:'CREATE',accessToken:A,mode:'FFA',mapId:'desk',tank:'X',vehicleId:VEH_A,name:'forged-name'});
   const joinedA=await waitFor(a,'JOINED');
   await waitFor(a,'LOBBY');
-  send(b,{type:'JOIN',accessToken:B,roomId:joinedA.roomId,tank:'X'});
+  send(b,{type:'JOIN',accessToken:B,roomId:joinedA.roomId,tank:'X',vehicleId:VEH_B});
   const joinedB=await waitFor(b,'JOINED');
   await waitFor(b,'LOBBY');
   await waitFor(a,'LOBBY',{check:m=>m.people.length===2});
@@ -108,8 +110,8 @@ test('two authenticated WebSocket players naturally finish a short official matc
   assert.equal(payload.reservation_version,'1');
   assert.equal(payload.mode_id,'FFA');assert.equal(payload.map_id,'desk');
   assert.equal(payload.participants.length,8);
-  assert(payload.participants.some(p=>p.player_id===UID_A));
-  assert(payload.participants.some(p=>p.player_id===UID_B));
+  assert(payload.participants.some(p=>p.player_id===UID_A&&p.vehicle_id===VEH_A));
+  assert(payload.participants.some(p=>p.player_id===UID_B&&p.vehicle_id===VEH_B));
   assert.equal(fs.readdirSync(dir).filter(f=>f.endsWith('.json')).length,0,'successful delivery clears durable outbox');
   // A non-host player may start the next lobby, but only after the
   // official result is durable. Neither player should become disconnected.
