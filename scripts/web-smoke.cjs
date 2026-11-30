@@ -17,6 +17,7 @@ const {chromium}=require('playwright');
   browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl','--disable-dev-shm-usage']});
   const page=await browser.newPage({viewport:{width:1280,height:800}});
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  const login=await browser.newPage({viewport:{width:1280,height:800}});await login.goto(url.split('?')[0],{waitUntil:'domcontentloaded'});await login.locator('#xtankAuthForm').waitFor({state:'visible'});if(await login.locator('#startButton').isVisible())throw Error('Public homepage exposed game');await login.keyboard.press('Escape');if(!(await login.locator('#xtankAuthForm').isVisible()))throw Error('Escape bypassed login');await login.screenshot({path:'test-results/login-home.png'});await login.close();
   const response=await page.goto(url,{waitUntil:'networkidle',timeout:45000});
   if(response.status()!==200)throw Error('Page status '+response.status());
   if(!(await page.locator('#xtankAccountOverlay').isHidden()))throw Error('Account overlay blocked anonymous play');

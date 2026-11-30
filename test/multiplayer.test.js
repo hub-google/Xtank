@@ -190,7 +190,6 @@ test('TDM humans spawn in selected red/blue teams and team choices clear ready',
  send(b,{type:'JOIN',roomId:room,name:'Blue',tank:'X'});await message(b,'JOINED');await message(b,'LOBBY');await message(a,'LOBBY');
  send(b,{type:'READY',ready:true});await message(a,'LOBBY');
  send(b,{type:'TEAM',team:0});const change=await message(a,'LOBBY');assert(!change.people.find(p=>p.name==='Blue').ready);
- send(a,{type:'START'});assert.equal((await message(a,'ERROR')).code,'NEED_BOTH_TEAMS');
  send(b,{type:'TEAM',team:1});await message(a,'LOBBY');
  send(a,{type:'START'});const aa=await message(a,'START'),bb=await message(b,'START');
  const snap=await message(a,'SNAPSHOT');
@@ -265,3 +264,5 @@ test('password-protected room serializes concurrent JOIN checks and remains usab
  assert.equal(lobby.people.length,2);
  assert.equal(JSON.stringify(lobby).includes('not-a-public-secret'),false);
 });
+
+test('one human starts a four-seat room with three AI in each mode',async t=>{const host=await createHost({host:'127.0.0.1',port:0});t.after(()=>host.close());for(const mode of ['FFA','TDM','FLAG_HOLD']){const a=await connect('ws://127.0.0.1:'+host.port);t.after(()=>a.terminate());send(a,{type:'CREATE',name:'Solo',tank:'X',mode,capacity:4});const j=await message(a,'JOINED');await message(a,'LOBBY');send(a,{type:'START'});await message(a,'START');const snap=await message(a,'SNAPSHOT');assert.equal(snap.tanks.length,4);assert.equal(host.rooms.get(j.roomId).game.humanIds.size,1);if(mode!=='FFA'){assert.equal(snap.tanks.filter(x=>x.team===0).length,2);assert.equal(snap.tanks.filter(x=>x.team===1).length,2);}a.terminate();}});

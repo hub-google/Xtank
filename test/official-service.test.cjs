@@ -24,13 +24,16 @@ test('official server authenticates player and submits only authoritative match 
    if(path.endsWith('/auth/v1/user'))return new Response(JSON.stringify({id:playerA}),{status:200});
    if(path.endsWith('/rest/v1/rpc/xtank_player_api'))return new Response(JSON.stringify({profile:{player_id:playerA,display_name:'QA'},tanks:[{tank_id:'X'}],
     loadouts:[{loadout_id:'11',tank_id:'X',is_selected:true}],slots:[{loadout_id:'11',slot_type:'weapon',weapon_id:'mine'}],inventory:[{weapon_id:'mine',quantity:1}]}),{status:200});
+   if(path.endsWith('/rest/v1/rpc/xtank_official_vehicle_snapshot'))return new Response(JSON.stringify({tank_id:'X',name:'QA',weapons:['mine'],items:{},upgrades:{}}),{status:200});
    if(path.endsWith('/rest/v1/rpc/xtank_record_official_match'))return new Response(JSON.stringify({ok:true,match_id:'match-qa'}),{status:200});
    return new Response('{}',{status:404});
   };
   const svc=officialService();
   await assert.rejects(()=>svc.authenticate('', 'X'),/LOGIN_REQUIRED/);
-  await assert.rejects(()=>svc.authenticate('t'.repeat(120),'D'),/TANK_NOT_OWNED/);
-  const p=await svc.authenticate('t'.repeat(120),'X');
+  const vehicle='00000000-0000-4000-8000-000000000011';
+  await assert.rejects(()=>svc.authenticate('t'.repeat(120),'X'),/VEHICLE_SELECTION_REQUIRED/);
+  await assert.rejects(()=>svc.authenticate('t'.repeat(120),'D',vehicle),/VEHICLE_TYPE_MISMATCH/);
+  const p=await svc.authenticate('t'.repeat(120),'X',vehicle);
   assert.equal(p.player_id,playerA);assert.equal(p.name,'QA');
   assert.equal(p.allowedWeapons.has('mine'),true);assert.equal(p.allowedWeapons.has('hurricane'),false);
   const room={roundId:'fixed-test-round-001',startedAt:Date.now()-12000,accountBySlot:new Map([['player',playerA],['bot0',playerB]]),

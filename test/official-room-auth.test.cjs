@@ -4,6 +4,7 @@ const assert=require('node:assert/strict');
 const {WebSocket}=require('ws');
 const {createHost}=require('../server/host.cjs');
 const A='a'.repeat(120),B='b'.repeat(120),aID='00000000-0000-4000-8000-000000000001',bID='00000000-0000-4000-8000-000000000002';
+const av='00000000-0000-4000-8000-000000000011',bv='00000000-0000-4000-8000-000000000012';
 async function dial(url){
  const ws=new WebSocket(url);ws.messages=[];
  ws.on('message',b=>ws.messages.push(JSON.parse(String(b))));
@@ -31,6 +32,7 @@ test('official rooms require signed-in players, ready flags and server-approved 
   if(String(url).endsWith('/auth/v1/user'))return new Response(JSON.stringify({id:owner}),{status:200});
   if(String(url).endsWith('/rest/v1/rpc/xtank_service_maintenance'))
    return new Response(JSON.stringify({enabled:false,notice:''}),{status:200});
+  if(String(url).endsWith('/rest/v1/rpc/xtank_official_vehicle_snapshot')){const x=JSON.parse(opts.body);if((x.p_player_id===aID?av:bv)!==x.p_vehicle_id)return new Response(JSON.stringify({message:'VEHICLE_NOT_SELECTED'}),{status:403});return new Response(JSON.stringify({tank_id:'X',name:x.p_player_id===aID?'QA-A':'QA-B',weapons:['hurricane'],items:{},upgrades:{}}),{status:200});}
   if(String(url).endsWith('/rest/v1/rpc/xtank_official_loadout_snapshot'))
    return new Response(JSON.stringify({weapons:['hurricane'],items:{},upgrades:{}}),{status:200});
   if(String(url).endsWith('/rest/v1/rpc/xtank_recover_abandoned_items'))
@@ -51,12 +53,12 @@ test('official rooms require signed-in players, ready flags and server-approved 
   const a=await dial(url),b=await dial(url);sockets.push(a,b);
   send(a,{type:'CREATE',name:'Impersonator',mode:'FFA',tank:'X'});
   assert.equal((await take(a,'ERROR')).code,'AUTH_FAILED');
-  send(a,{type:'CREATE',accessToken:A,name:'wrong-name',mode:'FFA',tank:'X'});
+  send(a,{type:'CREATE',accessToken:A,name:'wrong-name',mode:'FFA',tank:'X',vehicleId:av});
   const owner=await take(a,'JOINED');await take(a,'LOBBY');
-  send(b,{type:'JOIN',accessToken:B,roomId:owner.roomId,tank:'X'});
+  send(b,{type:'JOIN',accessToken:B,roomId:owner.roomId,tank:'X',vehicleId:bv});
   const second=await take(b,'JOINED');await take(b,'LOBBY');
   const duplicate=await dial(url);sockets.push(duplicate);
-  send(duplicate,{type:'QUICK_MATCH',accessToken:A,name:'SecondSession',mode:'FFA',tank:'X'});
+  send(duplicate,{type:'QUICK_MATCH',accessToken:A,name:'SecondSession',mode:'FFA',tank:'X',vehicleId:av});
   assert.equal((await take(duplicate,'ERROR')).code,'ACCOUNT_ALREADY_IN_ROOM');
   send(a,{type:'START'});
   assert.equal((await take(a,'ERROR')).code,'PLAYERS_NOT_READY');
@@ -78,7 +80,7 @@ test('official rooms require signed-in players, ready flags and server-approved 
   await new Promise(done=>{b.once('close',done);b.close()});
   const malicious=await dial(url);sockets.push(malicious);
   send(malicious,{type:'RESUME',roomId:owner.roomId,playerId:second.playerId,token:second.token,accessToken:A});
-  assert.equal((await take(malicious,'ERROR')).code,'WRONG_ACCOUNT');
+  assert.equal((await take(malicious,'ERROR')).code,'AUTH_FAILED');
   const reconnect=await dial(url);sockets.push(reconnect);
   send(reconnect,{type:'RESUME',roomId:owner.roomId,playerId:second.playerId,token:second.token,accessToken:B});
   assert.equal((await take(reconnect,'JOINED')).playerId,second.playerId);

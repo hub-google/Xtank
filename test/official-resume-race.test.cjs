@@ -4,6 +4,7 @@ const assert=require('node:assert/strict');
 const os=require('node:os'),fs=require('node:fs'),path=require('node:path');
 const {WebSocket}=require('ws');
 const {createHost}=require('../server/host.cjs');
+const vehicle='00000000-0000-4000-8000-000000000099';
 const A='a'.repeat(120),uid='00000000-0000-4000-8000-000000000042';
 const wait=ms=>new Promise(ok=>setTimeout(ok,ms));
 async function dial(port){
@@ -37,6 +38,7 @@ test('simultaneous official RESUME attempts cannot both consume a live JWT-prote
    return new Response(JSON.stringify({enabled:false,notice:''}),{status:200});
   if(String(url).endsWith('/rest/v1/rpc/xtank_recover_abandoned_items'))
    return new Response(JSON.stringify({ok:true,recovered:0}),{status:200});
+  if(String(url).endsWith('/rest/v1/rpc/xtank_official_vehicle_snapshot'))return new Response(JSON.stringify({tank_id:'X',name:'AuthorizedPlayer',weapons:['hurricane'],items:{},upgrades:{}}),{status:200});
   if(String(url).endsWith('/rest/v1/rpc/xtank_player_api'))return new Response(JSON.stringify({
    profile:{player_id:uid,display_name:'AuthorizedPlayer'},
    tanks:[{tank_id:'X'}],loadouts:[],slots:[],inventory:[],upgrades:[]
@@ -49,7 +51,7 @@ test('simultaneous official RESUME attempts cannot both consume a live JWT-prote
  try{
   host=await createHost({port:0,host:'127.0.0.1'});
   const a=await dial(host.port);clients.push(a);
-  a.send(JSON.stringify({type:'CREATE',accessToken:A,name:'owner',mode:'FFA',tank:'X'}));
+  a.send(JSON.stringify({type:'CREATE',accessToken:A,name:'owner',mode:'FFA',tank:'X',vehicleId:vehicle}));
   const original=await take(a,'JOINED');
   await new Promise(ok=>{a.once('close',ok);a.close()});
   const first=await dial(host.port),second=await dial(host.port);clients.push(first,second);
