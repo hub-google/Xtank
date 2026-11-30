@@ -11,6 +11,7 @@ import {GRAPHICS_PRESETS,loadGraphicsQuality,saveGraphicsQuality,loadHighContras
 import {DEFAULT_BINDINGS,ACTION_LABELS,isAllowedCode,assignBinding,normalizeBindings,loadBindings,saveBindings,displayCode} from './controls.js';
 import * as THREE from 'three';
 import './style.css';
+import {equipmentIcon} from './equipment-icon.js';
 import {createTankVisual,animateTankVisual} from './tank-visuals.js';
 import {placeFirstPersonModel} from './cockpit-framing.js';
 import {OnlineConnection} from './online.js';
@@ -647,13 +648,12 @@ function updateHUD(){
    `${displayCode(bindings.item6)} 團隊修復`,
    `${displayCode(bindings.ability)} 技能`
   ].join('　');
-  const weaponGlyph={hurricane:'➤',death_knight:'◆',vulcan:'≋',plasma:'✦',chemical:'◉',ion_missile:'⌁',mine:'⊙',flak:'✹',tomahawk:'➤'};
    const weapons=weaponKeys.map((k,i)=>{
     const w=WEAPONS[k],ammo=w.ammo<0?'∞':p.ammo[k]||0;
      const locked=officialWeaponAllowlist&&!officialWeaponAllowlist.has(k);
-    return '<div class="slot '+(k===p.weapon?'selected':'')+(locked?' locked':'')+'">'+(i+1)+'. '+(weaponGlyph[k]||(w.mine?'⊙':w.homing?'➤':w.beam?'─':w.splash?'✹':'◆'))+' '+w.name+'<small>'+(locked?'未配裝':'彈量 '+ammo)+'</small></div>';
+    return '<div class="slot '+(k===p.weapon?'selected':'')+(locked?' locked':'')+'">'+(i+1)+'. '+equipmentIcon(k)+'<span class="weapon-name">'+w.name+'</span>'+'<small>'+(locked?'未配裝':'彈量 '+ammo)+'</small></div>';
   }).join('');
-  el('weaponList').innerHTML=weapons;
+  const weaponList=el('weaponList');if(weaponList.dataset.lastMarkup!==weapons){weaponList.innerHTML=weapons;weaponList.dataset.lastMarkup=weapons;}
   const items=[
    ['✚','修理','repairCooldown',p.repair],
    ['»','加速','boostCooldown',null],

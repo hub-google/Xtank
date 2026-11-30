@@ -3,8 +3,9 @@ import {TANKS} from './simulation.js';
 import {createTankVisual,disposeTankVisual,animateTankVisual} from './tank-visuals.js';
 import {garageCameraDistance} from './garage-framing.js';
 
+const thumbnailCache=new Map();
 // One low-cost 3D renderer per open garage, disposed when the panel changes.
-export function mountGaragePreview(root,initialTank='X',onChoose=()=>{}){
+export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTargets=[]){
  if(!root)return ()=>{};
  const scene=new THREE.Scene();
  scene.background=new THREE.Color(0x14171b);
@@ -90,6 +91,16 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{}){
   }
   lastFrameSeconds=now;
   frameId=requestAnimationFrame(draw);
+ }
+ // The actual game meshes share this renderer; no extra WebGL contexts.
+ for(const target of thumbTargets){
+  const kind=target.dataset.tankThumb;
+  if(!Object.hasOwn(TANKS,kind))continue;
+  try{
+   let src=thumbnailCache.get(kind);
+   if(!src){choose(kind);renderer.setSize(180,116,false);frameModel(180,116);renderer.render(scene,camera);src=renderer.domElement.toDataURL('image/png');thumbnailCache.set(kind,src);}
+   const img=document.createElement('img');img.alt=kind+'-TANK';img.src=src;target.replaceChildren(img);
+  }catch(error){console.warn('Tank thumbnail unavailable',kind,error.message);}
  }
  choose(select.value);draw();
  return ()=>{
