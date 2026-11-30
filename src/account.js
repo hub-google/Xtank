@@ -197,7 +197,7 @@ function panel(){
  const t=catalog.tanks.find(t=>t.tank_id===x.tank_id),levels=dashboard.upgrades.filter(u=>u.tank_id===x.tank_id);
  return `<article><h3>${escaped(x.tank_id)}-TANK · Lv.${x.level}</h3>
  <p>HP ${t?.base_hp??'-'}／護盾 ${t?.base_shield??'-'}／速度 ${t?.speed??'-'}</p>
- <p>升級：${levels.map(v=>escaped(v.attribute)+' '+v.level).join('、')||'尚未升級'}</p>
+ <p>升級：${['speed','attack','defense','energy','collision'].map(key=>({speed:'速度',attack:'攻擊',defense:'防禦',energy:'護盾',collision:'撞擊'})[key]+' Lv.'+(levels.find(v=>v.attribute===key)?.level||0)).join('、')}</p>
  ${button('選用此坦克','tank:'+x.tank_id)}
  <div class="xtank-upgrades">${['speed','attack','defense','energy','collision'].map(a=>button(({speed:'速度',attack:'攻擊',defense:'防禦',energy:'護盾',collision:'撞擊'})[a]+' +1','upgrade:'+x.tank_id+':'+a)).join('')}</div>
  </article>`}).join('')}</div>`;

@@ -885,7 +885,7 @@ function onlineMessage(msg){
     if(!rooms.length){const empty=document.createElement('p');empty.textContent='沒有開放中的公開房間';list.append(empty);}
     for(const room of rooms){
       const button=document.createElement('button');button.type='button';button.className='secondary';
-      button.textContent=(room.name||'公開房間')+' · '+(room.ruleClass==='standard'?'標準競技':'經典成長')+' · '+(room.region||'區域未設定')+' · '+room.roomId+' · '+room.mode+' · '+(MAPS[room.mapId]?.name||room.mapId)+' · '+room.players+'/'+room.capacity;
+      button.textContent=(room.name||'公開房間')+' · '+(room.ruleClass==='standard'?'標準競技':'經典成長')+' · '+(room.region||'區域未設定')+' · '+room.roomId+' · '+room.mode+' · '+(MAPS[room.mapId]?.name||room.mapId)+' · '+room.players+'/'+room.capacity+' 人 · '+(room.mode==='FLAG_HOLD'?room.flagTarget+' 分勝利':room.minutes+' 分鐘');
       button.addEventListener('click',()=>{
         el('roomCode').value=room.roomId;
         el('roomPassword').value='';
@@ -914,7 +914,7 @@ function onlineMessage(msg){
  }
  if(msg.type==='LOBBY'){
   el('networkLobby').hidden=false;
-  el('roomDetails').textContent=(msg.name||'房間')+' ('+msg.roomId+') · '+(msg.ruleClass==='standard'?'標準競技房':'經典成長房')+' · '+(msg.region||'區域未設定')+' · '+msg.mode+' · '+(MAPS[msg.mapId]?.name||'地圖')+' · '+msg.phase;
+  el('roomDetails').textContent=(msg.name||'房間')+' ('+msg.roomId+') · '+(msg.ruleClass==='standard'?'標準競技房':'經典成長房')+' · '+(msg.region||'區域未設定')+' · '+msg.mode+' · '+(MAPS[msg.mapId]?.name||'地圖')+' · '+msg.phase+' · '+msg.people.length+'/'+(msg.capacity??8)+' 人 · '+(msg.mode==='FLAG_HOLD'?(msg.flagTarget??5)+' 分勝利':(msg.minutes??10)+' 分鐘');
   const settings=el('xtankRoomSettings');
   settings.hidden=!msg.people.some(person=>person.id===online?.playerId&&person.host)||msg.phase!=='lobby';
   if(!settings.hidden){
@@ -1230,5 +1230,8 @@ function connectGlobalChat(){
  socket.onerror=()=>{if(globalChatSocket===socket)globalStatus('無法連接大廳聊天');};
 }
 el('globalChatConnect').addEventListener('click',connectGlobalChat);
-el('globalChatForm').addEventListener('submit',async e=>{e.preventDefault();const input=el('globalChatInput'),text=input.value.trim(),socket=globalChatSocket;if(!text||socket?.readyState!==WebSocket.OPEN)return;const token=await window.xtankAccount?.getAccessToken?.().catch(()=>null);if(!token){globalStatus('請先登入正式玩家帳號');return;}if(socket!==globalChatSocket||socket.readyState!==WebSocket.OPEN)return;socket.send(JSON.stringify({type:'LOBBY_CHAT_SEND',text,accessToken:token}));input.value='';});
+el('globalChatForm').addEventListener('submit',async e=>{e.preventDefault();const input=el('globalChatInput'),text=input.value.trim(),socket=globalChatSocket;if(!text||socket?.readyState!==WebSocket.OPEN)return;if(!officialWss||socket.url!==new URL(officialWss).href){globalStatus('正式帳號只能向官方聊天伺服器發言');return;}const token=await window.xtankAccount?.getAccessToken?.().catch(()=>null);if(!token){globalStatus('請先登入正式玩家帳號');return;}if(socket!==globalChatSocket||socket.readyState!==WebSocket.OPEN)return;socket.send(JSON.stringify({type:'LOBBY_CHAT_SEND',text,accessToken:token}));input.value='';});
 if(officialWss)connectGlobalChat();
+const onlineBox=el('onlineOptions');const startButton=el('startButton');startButton.parentNode.insertBefore(onlineBox,startButton);
+function showRoomModeFields(){const flag=el('modeSelect').value==='FLAG_HOLD';el('roomMinutes').closest('label').hidden=flag;el('roomFlagTarget').closest('label').hidden=!flag;}
+el('modeSelect').addEventListener('change',showRoomModeFields);showRoomModeFields();

@@ -216,7 +216,7 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
   if(testRoundSeconds!==null)game.time=testRoundSeconds;
   game.humanIds=new Set();
   const inputs=new Map(),accountBySlot=new Map(),starts=[];
-  const slots=r.mode==='FFA'?[0,1,2,3,4,5,6,7]:[0,4,1,5,2,6,3,7];
+  const slots=Array.from({length:game.tanks.length},(_,i)=>i);
   const chosen=new Set();
   const connected=members(r).filter(x=>x.ws?.readyState===WebSocket.OPEN);
   if(connected.length<2)throw Error('MATCH_PLAYERS_DISCONNECTED');

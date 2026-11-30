@@ -119,7 +119,7 @@
             <label>伺服器 WebSocket 網址 <input id="serverAddress" value="" placeholder="wss://你的遊戲伺服器" spellcheck="false"></label>
             <label>建立房間名稱 <input id="roomName" maxlength="32" placeholder="例如：週末坦克大戰" autocomplete="off"></label>
             <label>房間人數 <select id="roomCapacity"><option value="2">2 人</option><option value="3">3 人</option><option value="4">4 人</option><option value="5">5 人</option><option value="6">6 人</option><option value="7">7 人</option><option value="8" selected>8 人</option></select></label>
-<label>限時擊殺（分鐘） <input id="roomMinutes" type="number" min="1" max="60" step="1" value="10"></label>
+<label>對戰時間（分鐘） <input id="roomMinutes" type="number" min="1" max="60" step="1" value="10"></label>
 <label>奪旗獲勝分數 <input id="roomFlagTarget" type="number" min="1" max="20" step="1" value="5"></label>
 <label>房間規則 <select id="ruleClass"><option value="growth">經典成長房（套用坦克升級）</option><option value="standard">標準競技房（不套用升級）</option></select></label>
             <label>房間代碼（加入時填寫） <input id="roomCode" maxlength="6" placeholder="例如 A1B2C3" spellcheck="false"></label>
@@ -142,7 +142,7 @@
               <label>房間名稱 <input name="name" maxlength="32" minlength="2" required></label>
               <label>模式 <select name="mode"><option value="FFA">個人死鬥</option><option value="TDM">團隊戰</option><option value="FLAG_HOLD">持旗戰</option></select></label>
               <label>房間人數 <input name="capacity" type="number" min="2" max="8" step="1" required></label>
-<label>限時擊殺（分鐘） <input name="minutes" type="number" min="1" max="60" step="1" required></label>
+<label>對戰時間（分鐘） <input name="minutes" type="number" min="1" max="60" step="1" required></label>
 <label>奪旗獲勝分數 <input name="flagTarget" type="number" min="1" max="20" step="1" required></label>
 <label>房間規則 <select name="ruleClass"><option value="growth">經典成長房</option><option value="standard">標準競技房</option></select></label>
               <label>地圖 <select name="mapId"><option value="desk">書桌</option><option value="chess">棋盤</option><option value="circuit">電路板</option></select></label>
