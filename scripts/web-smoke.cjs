@@ -29,7 +29,7 @@ const {chromium}=require('playwright');
   await page.locator('#xtankAccountClose').click();
   await page.locator('#hubEquipmentButton').click();
   await page.locator('#xtankGuestGearForm select[name="weapon"]').selectOption('plasma');
-  await page.locator('#xtankGuestGearForm input[name="item_smoke"]').uncheck();
+  await page.locator('#xtankGuestGearForm select[name="slot_5"]').selectOption('');
   await page.locator('#xtankGuestGearForm button[type="submit"]').click();
   await page.locator('#xtankAccountClose').click();
   await page.locator('#hubShopButton').click();
