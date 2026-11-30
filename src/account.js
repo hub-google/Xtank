@@ -276,14 +276,20 @@ function panel(){
  </select></label>`).join('')}
  <label>道具 7 · 保留<select disabled><option>尚未開放</option></select></label></div>
  <button type="submit">儲存為使用中的配裝</button></form>`;
- if(tab==='shop')return `<h2>軍火商城</h2><div class="shop-tools"><label>商品分類 <select id="shopCategory"><option value="all">全部商品</option><option value="weapon">武器</option><option value="item">道具</option></select></label></div><div class="xtank-card-grid shop-grid">${catalog.offers.map(o=>{
- const item=catalog.weapons.find(x=>x.weapon_id===o.weapon_id)||catalog.items.find(x=>x.item_id===o.item_id);
- const detail=[item?.category&&'類型：'+item.category,item?.cooldown_ms!=null&&'冷卻：'+item.cooldown_ms+' 毫秒',
-  item?.max_stack!=null&&'堆疊上限：'+item.max_stack].filter(Boolean).join('／');
- return `<article data-shop-category="${o.weapon_id?'weapon':'item'}"><div class="shop-product-art">${o.weapon_id?'WEAPON':'SUPPLY'}</div><h3>${escaped(item?.display_name||o.offer_key)}</h3>
- <p>單次獲得 ${escaped(o.quantity)} 個；售價 ${escaped(o.unit_price)} ${escaped(o.currency_code)}</p>
- <small>${escaped(detail||'詳情以遊戲內裝備欄為準')}</small>
- ${button('購買','buy:'+o.offer_id)}</article>`;}).join('')||'<p>商店暫無上架商品</p>'}</div>`;
+ if(tab==='shop'){
+ const offers=catalog.offers||[];
+ const lookup=o=>catalog.weapons.find(x=>x.weapon_id===o.weapon_id)||catalog.items.find(x=>x.item_id===o.item_id);
+ const name=o=>escaped(lookup(o)?.display_name||o.offer_key);
+ const art=o=>{const k=String(o.weapon_id||o.item_id||'');const shape=/mine/.test(k)?'⊙':/flak|vulcan/.test(k)?'✺':/laser|beam|ion/.test(k)?'⚡':/missile|tomahawk|hurricane|death_knight/.test(k)?'➤':/shield/.test(k)?'◈':/repair/.test(k)?'✚':/radar/.test(k)?'⌖':/boost/.test(k)?'»':/smoke/.test(k)?'≋':o.weapon_id?'◆':'✦';return '<span class="shop-emblem" aria-hidden="true">'+shape+'</span>';};
+ const tiles=kind=>offers.map((o,i)=>({o,i})).filter(({o})=>(o.weapon_id?'weapon':'item')===kind).map(({o,i})=>`<button type="button" class="shop-tile" data-shop-select="${i}" data-shop-category="${kind}" aria-pressed="false">${art(o)}<strong>${name(o)}</strong><small>${escaped(o.unit_price)} ${escaped(o.currency_code)}</small></button>`).join('')||'<p>暫無商品</p>';
+ const panels=offers.map((o,i)=>{
+  const item=lookup(o),detail=[item?.category&&'類型：'+item.category,item?.cooldown_ms!=null&&'冷卻：'+item.cooldown_ms+' 毫秒',item?.max_stack!=null&&'堆疊上限：'+item.max_stack].filter(Boolean).join('／');
+  return `<article class="shop-detail" data-shop-detail="${i}" hidden><div class="shop-product-art">${art(o)}</div><h3>${name(o)}</h3><p>${escaped(detail||'詳情以遊戲內裝備欄為準')}</p><dl><dt>單次獲得</dt><dd>${escaped(o.quantity)}</dd><dt>售價</dt><dd>${escaped(o.unit_price)} ${escaped(o.currency_code)}</dd></dl>${button('購買','buy:'+o.offer_id,'shop-buy')}</article>`;
+ }).join('');
+ const inventory=(dashboard.inventory||[]).map(x=>{const item=catalog.weapons.find(v=>v.weapon_id===x.weapon_id)||catalog.items.find(v=>v.item_id===x.item_id);return '<div class="shop-owned"><span>'+escaped(item?.display_name||x.weapon_id||x.item_id||x.cosmetic_id)+'</span><b>× '+escaped(x.quantity)+'</b></div>';}).join('')||'<p>目前沒有已購買物品</p>';
+ const balance=dashboard.wallet.find(x=>x.currency_code==='COIN')?.balance??0;
+ return `<h2>軍火商城</h2><div class="classic-shop"><section class="shop-catalog"><h3>商品列表</h3><div class="shop-tools"><label>分類 <select id="shopCategory"><option value="all">全部商品</option><option value="weapon">武器</option><option value="item">道具</option></select></label></div><section data-shop-group="weapon"><h4>武器</h4><div class="shop-tiles">${tiles('weapon')}</div></section><section data-shop-group="item"><h4>道具</h4><div class="shop-tiles">${tiles('item')}</div></section></section><section class="shop-inspect"><h3>商品資訊</h3>${panels}<p id="shopNoSelection"${offers.length?' hidden':''}>商店暫無上架商品</p></section><aside class="shop-inventory"><h3>個人持有物品</h3><div class="shop-owned-list">${inventory}</div><div class="shop-balance">金幣 <strong>${escaped(balance)}</strong></div></aside></div>`;
+ }
  if(tab==='ledger')return `<h2>交易紀錄與歷史戰績</h2><p>以下皆由正式資料庫讀取，單機與自架 LAN 對戰不產生正式獎勵。</p><div id="xtankLedgerContent">正在讀取交易紀錄…</div>`;
  if(tab==='rank')return `<h2>2026 賽季排行榜</h2>
  <label>模式 <select id="xtankRankMode"><option value="FFA">個人混戰</option><option value="TDM">團隊戰</option><option value="FLAG_HOLD">搶旗戰</option></select></label>
@@ -374,7 +380,13 @@ function draw(){
    const root=$('#xtankGaragePreview');if(root)root.textContent='此裝置無法開啟 3D 機庫預覽：'+error.message;
   }
  }
- $('#shopCategory')?.addEventListener('change',e=>content.querySelectorAll('[data-shop-category]').forEach(card=>card.hidden=e.target.value!=='all'&&e.target.value!==card.dataset.shopCategory));
+ if(tab==='shop'){
+  const tiles=[...content.querySelectorAll('[data-shop-select]')],details=[...content.querySelectorAll('[data-shop-detail]')];
+  const selectShop=tile=>{tiles.forEach(t=>t.setAttribute('aria-pressed',String(t===tile)));details.forEach(d=>d.hidden=!tile||d.dataset.shopDetail!==tile.dataset.shopSelect);const empty=$('#shopNoSelection');if(empty)empty.hidden=Boolean(tile);};
+  tiles.forEach(t=>t.addEventListener('click',()=>selectShop(t)));
+  $('#shopCategory')?.addEventListener('change',e=>{content.querySelectorAll('[data-shop-group]').forEach(g=>g.hidden=e.target.value!=='all'&&g.dataset.shopGroup!==e.target.value);selectShop(tiles.find(t=>e.target.value==='all'||t.dataset.shopCategory===e.target.value));});
+  selectShop(tiles[0]);
+ }
  if(tab==='friends')Promise.all([
    rpcNamed('xtank_social_api',{p_action:'list'}),
    rpcNamed('xtank_blocks_api',{p_action:'list'})
