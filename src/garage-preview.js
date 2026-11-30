@@ -7,18 +7,38 @@ import {garageCameraDistance} from './garage-framing.js';
 export function mountGaragePreview(root,initialTank='X',onChoose=()=>{}){
  if(!root)return ()=>{};
  const scene=new THREE.Scene();
- scene.background=new THREE.Color(0x191b1d);
- const camera=new THREE.PerspectiveCamera(40,1.8,.1,100);
- const cameraDirection=new THREE.Vector3(3,2.4,4.6).normalize();
+ scene.background=new THREE.Color(0x14171b);
+ const camera=new THREE.PerspectiveCamera(38,1.8,.1,100);
+ const cameraDirection=new THREE.Vector3(3.1,2.3,4.8).normalize();
  const sphere=new THREE.Sphere();
- const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
- renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
+ const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+ renderer.outputColorSpace=THREE.SRGBColorSpace;
+ renderer.toneMapping=THREE.ACESFilmicToneMapping;
+ renderer.toneMappingExposure=1.28;
+ renderer.shadowMap.enabled=true;
+ renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  root.appendChild(renderer.domElement);
- const light=new THREE.HemisphereLight(0xe8e7e1,0x565654,1.7);scene.add(light);
- const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(3,6,4);scene.add(sun);
- const floor=new THREE.Mesh(new THREE.CylinderGeometry(1.75,1.75,.10,48),
-   new THREE.MeshStandardMaterial({color:0x34383a,roughness:.85}));
- floor.position.y=-.06;scene.add(floor);
+ const light=new THREE.HemisphereLight(0xedf5ff,0x525058,2.2);scene.add(light);
+ const sun=new THREE.DirectionalLight(0xfff6e9,3.0);
+ sun.position.set(-3,7,5);sun.castShadow=true;
+ sun.shadow.mapSize.set(1024,1024);
+ sun.shadow.camera.left=-3;sun.shadow.camera.right=3;
+ sun.shadow.camera.top=3;sun.shadow.camera.bottom=-3;
+ sun.shadow.camera.near=.5;sun.shadow.camera.far=18;
+ sun.shadow.bias=-.0003;
+ sun.shadow.normalBias=.015;sun.shadow.radius=3;
+ scene.add(sun);
+ const rim=new THREE.DirectionalLight(0x99c8ff,1.45);
+ rim.position.set(3,3,-5);scene.add(rim);
+ const fill=new THREE.DirectionalLight(0xffffff,.7);
+ fill.position.set(4,2,2);scene.add(fill);
+ const floor=new THREE.Mesh(new THREE.CylinderGeometry(1.72,1.72,.13,64),
+   new THREE.MeshStandardMaterial({color:0x34383f,roughness:.72,metalness:.2}));
+ floor.position.y=-.10;floor.receiveShadow=true;scene.add(floor);
+ const stageEdge=new THREE.Mesh(new THREE.TorusGeometry(1.66,.012,5,64),
+   new THREE.MeshStandardMaterial({color:0x59636d,metalness:.6,roughness:.33}));
+ stageEdge.rotation.x=Math.PI/2;stageEdge.position.y=-.029;scene.add(stageEdge);
  const model=new THREE.Group();scene.add(model);
  let displayedTank=null;
  const idleTankState={vx:0,vz:0,cooldown:0,x:0};
@@ -75,6 +95,7 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{}){
  return ()=>{
   disposed=true;cancelAnimationFrame(frameId);clear();
   floor.geometry.dispose();floor.material.dispose();
+  stageEdge.geometry.dispose();stageEdge.material.dispose();
   renderer.domElement.removeEventListener('pointerdown',onDown);
   renderer.domElement.removeEventListener('pointermove',onMove);
   renderer.domElement.removeEventListener('pointerup',onUp);
