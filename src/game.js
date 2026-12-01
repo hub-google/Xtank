@@ -8,6 +8,7 @@ import {createArenaBackdrop} from './world-environment.js';
 import {createMapSurfaceDetails} from './map-surface-details.js';
 import {readPracticeGear} from './guest-gear.js';
 import {chessBoardTiles} from './map-geometry.js';
+import {createChessPieceVisual} from './chess-piece-visuals.js';
 import {frameBudget,renderCadenceMs} from './frame-budget.js';
 import {GRAPHICS_PRESETS,loadGraphicsQuality,saveGraphicsQuality,loadHighContrast,saveHighContrast} from './graphics-settings.js';
 import {DEFAULT_BINDINGS,ACTION_LABELS,isAllowedCode,assignBinding,normalizeBindings,loadBindings,saveBindings,displayCode} from './controls.js';
@@ -139,10 +140,13 @@ grid.position.set(WIDTH/2,-.064,DEPTH/2);grid.material.transparent=true;grid.mat
 box(WIDTH+1,2,.85,steel,WIDTH/2,.50,-.3); box(WIDTH+1,2,.85,steel,WIDTH/2,.50,DEPTH+.3);
 box(.85,2,DEPTH+1,steel,-.3,.50,DEPTH/2); box(.85,2,DEPTH+1,steel,WIDTH+.3,.50,DEPTH/2);
 const levelGroup=new THREE.Group();scene.add(levelGroup);
-const squareMaterials=[mat(0xe2d6bb),mat(0x576978)];
+// A dark walnut surround frames the actual central 8x8 board; previously
+// the peripheral floor used ivory, making the battlefield seem uniformly flat.
+const boardSurround=mat(0x3c2a23,.16,.80);boardSurround.map=surfaceTexture('wood');
+const squareMaterials=[mat(0xf2e3c4,.06,.78),mat(0x29384b,.26,.51)];
 const circuitFloor=mat(0x417d70,.5,.2);circuitFloor.map=surfaceTexture('circuit');circuitFloor.bumpMap=circuitFloor.map;circuitFloor.bumpScale=.012;
 // Keep materials reused by the static arena and shared projectile definitions alive.
-const permanentMaterials=new Set([wood,paper,bluePaper,steel,pencilMat,dark,...squareMaterials,circuitFloor]);
+const permanentMaterials=new Set([wood,paper,bluePaper,steel,pencilMat,dark,...squareMaterials,boardSurround,circuitFloor]);
 function releaseRenderResources(root){
   if(!root)return;
   const geometry=new Set(),materials=new Set();
@@ -174,7 +178,7 @@ function buildLevel(mapId,obstacles){
   levelGroup.add(createMapSurfaceDetails(mapId,WIDTH,DEPTH,obstacles));
   scene.background=new THREE.Color(mapId==='circuit'?0x193447:mapId==='chess'?0x28384e:0x31465e);
   scene.fog.color.copy(scene.background);
-  desk.material=mapId==='chess'?squareMaterials[0]:mapId==='circuit'?circuitFloor:wood;
+  desk.material=mapId==='chess'?boardSurround:mapId==='circuit'?circuitFloor:wood;
   grid.visible=mapId==='desk';
   if(mapId==='chess'){
     for(const cell of chessBoardTiles(WIDTH,DEPTH)){
@@ -196,6 +200,12 @@ function buildLevel(mapId,obstacles){
     }
   }
   for(const o of obstacles){
+    if(mapId==='chess'&&/rook/.test(o.name)){
+      // Rooks are physical tower silhouettes; their authoritative box obstacle
+      // remains unchanged for AI, ray blocking and collision detection.
+      levelGroup.add(createChessPieceVisual(o));
+      continue;
+    }
     if(o.type==='box'){
       let material;
       if(mapId==='chess')material=mat(0x35455e,.4);
@@ -225,14 +235,7 @@ function buildLevel(mapId,obstacles){
       shade.rotation.z=.16;
       const bulb=new THREE.PointLight(0xffd8a7,24,21,2);bulb.position.set(o.x,4.7,o.z);bulb.visible=renderer.shadowMap.enabled;levelGroup.add(bulb);
     } else if(mapId==='chess'){
-      const light=o.name.includes('white')||o.name.includes('pawn');
-      const m=mat(light?0xe5d3aa:0x2b3541,.40,.12);
-      const pts=[[.99,0],[.99,.10],[.84,.16],[.76,.23],[.50,.29],[.37,.44],[.44,.62],[.58,.69],[.46,.77],[.33,.85],[.12,.95],[0,1]].map(([r,h])=>new THREE.Vector2(r*o.r,h*o.height));
-      const piece=new THREE.Mesh(new THREE.LatheGeometry(pts,24),m);piece.position.set(o.x,0,o.z);piece.castShadow=true;piece.receiveShadow=true;levelGroup.add(piece);
-      if(o.name.includes('king')){
-        box(o.r*.17,o.height*.18,o.r*.15,m,o.x,o.height*.98,o.z,levelGroup);
-        box(o.r*.48,o.height*.055,o.r*.15,m,o.x,o.height*.98,o.z,levelGroup);
-      }
+      levelGroup.add(createChessPieceVisual(o));
     } else if(mapId==='desk'){
       const cup=mat(0xffffff,.28,.05),coffee=mat(0x4a291b,.35);
       cup.map=surfaceTexture('cup');cup.bumpMap=cup.map;cup.bumpScale=.008;
