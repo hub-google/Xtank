@@ -121,7 +121,8 @@ export class Game {
     // Objective spawns must not shift merely because an AI fires or draws a
     // random tactical decision. Keep a separate deterministic flag sequence.
     this.mode=mode;this.rng=seeded(seed);this.flagRng=seeded((seed^0x6fa04d31)>>>0);this.time=mode==='FLAG_HOLD'?null:Math.max(1,Math.min(60,Number.isInteger(minutes)?minutes:10))*60;this.tick=0;this.ended=false;
-    this.teamCount=mode==='TDM'?Math.max(2,Math.min(8,Number.isInteger(teamCount)?teamCount:2)):2;this.events=[];this.projectiles=[];this.smokes=[];this.repairFields=[];this.scores=Array(this.teamCount).fill(0);this.humanIds=null;this.collisionTimes=new Map();this.damageContributors=new Map();this.nextBullet=0;this.updateStep=0;this.deferVictory=false;this.target=mode==='FFA'?null:mode==='TDM'?Math.max(1,Math.min(200,Number.isInteger(killTarget)?killTarget:30)):Math.max(1,Math.min(20,Number.isInteger(flagTarget)?flagTarget:5));
+    const maximumTeams=Number.isInteger(size)?Math.max(2,Math.min(8,size)):8;
+    this.teamCount=mode==='TDM'?Math.max(2,Math.min(maximumTeams,Number.isInteger(teamCount)?teamCount:2)):2;this.events=[];this.projectiles=[];this.smokes=[];this.repairFields=[];this.scores=Array(this.teamCount).fill(0);this.humanIds=null;this.collisionTimes=new Map();this.damageContributors=new Map();this.nextBullet=0;this.updateStep=0;this.deferVictory=false;this.target=mode==='FFA'?null:mode==='TDM'?Math.max(1,Math.min(200,Number.isInteger(killTarget)?killTarget:30)):Math.max(1,Math.min(20,Number.isInteger(flagTarget)?flagTarget:5));
     const kinds=['X','D','M','R','H','A','O','S'];
     this.tanks=[tank('player',selectedTank,RED,4*MAP_SCALE,13*MAP_SCALE_Z)];
     if(mode==='FFA'||(mode==='TDM'&&this.teamCount>2)){
