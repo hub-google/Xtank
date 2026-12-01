@@ -6,7 +6,7 @@ const enlarge=o=>o.type==='box'?{...o,x1:o.x1*MAP_SCALE,x2:o.x2*MAP_SCALE,z1:o.z
 const scaleSpawns=points=>points.map(([x,z])=>[x*MAP_SCALE,z*MAP_SCALE_Z]);
 export const TANKS = Object.freeze({
   X: {hp:100, shield:65, speed:10, power:1, collision:1.10, color:0xf6cc50, ability:'nitro'},
-  D: {hp:140, shield:85, speed:7.5, power:1.12, collision:1.3, color:0x8a8fc4, ability:'accel'},
+  D: {hp:140, shield:85, speed:7.5, power:1.12, collision:1.3, color:0x8a8fc4, ability:'nitro'},
   M: {hp:130, shield:75, speed:8.5, power:1.16, collision:1.6, color:0xe58057, ability:'nitro'},
   R: {hp:95, shield:40, speed:13, power:.82, collision:.85, color:0x74df93, ability:'defense'},
   H: {hp:95, shield:45, speed:12, power:.88, collision:.90, color:0xf39a6c, ability:'defense'},
