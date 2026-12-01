@@ -95,13 +95,16 @@ const mat=(c,rough=.7,metal=0)=>new THREE.MeshStandardMaterial({color:c,roughnes
 // Locally generated material maps: no copied artwork or network asset requests.
 function surfaceTexture(kind){
  const c=document.createElement('canvas');
- const resolution=kind==='cup'?1024:kind==='wood'||kind==='circuit'?512:256;
+ const resolution=kind==='cup'?1024:kind==='wood'||kind==='circuit'||kind==='chess'?512:256;
  c.width=c.height=resolution;
  const ctx=c.getContext('2d');ctx.scale(resolution/256,resolution/256);let seed=7919;
  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
- ctx.fillStyle=kind==='wood'?'#c4a17e':kind==='paper'?'#f6f1de':kind==='cup'?'#f0e7d4':'#8caaa3';ctx.fillRect(0,0,256,256);
+ ctx.fillStyle=kind==='wood'?'#c4a17e':kind==='paper'?'#f6f1de':kind==='cup'?'#f0e7d4':kind==='chess'?'#e3e3e3':'#8caaa3';ctx.fillRect(0,0,256,256);
  if(kind==='wood'){
-  for(let i=0;i<190;i++){const y=rand()*256;ctx.strokeStyle=i%3?'rgba(79,43,23,.16)':'rgba(255,232,193,.25)';ctx.lineWidth=.5+rand()*2;ctx.beginPath();ctx.moveTo(0,y);for(let x=0;x<=256;x+=16)ctx.lineTo(x,y+Math.sin(x*.04+i)*2.5);ctx.stroke();}
+  for(let i=0;i<230;i++){const y=rand()*256;ctx.strokeStyle=i%3?'rgba(79,43,23,.075)':'rgba(255,232,193,.12)';ctx.lineWidth=.30+rand()*1.2;ctx.beginPath();ctx.moveTo(0,y);for(let x=0;x<=256;x+=8)ctx.lineTo(x,y+Math.sin(x*.035+i)*1.25+Math.sin(x*.12+i*.4)*.55);ctx.stroke();}
+  for(let i=0;i<1300;i++){ctx.fillStyle=i%2?'rgba(65,45,29,.055)':'rgba(255,248,222,.09)';ctx.fillRect(rand()*256,rand()*256,1+rand()*4,.45);}
+ }else if(kind==='chess'){
+  for(let i=0;i<3000;i++){ctx.fillStyle=i%2?'rgba(40,40,40,.055)':'rgba(255,255,255,.10)';ctx.fillRect(rand()*256,rand()*256,.4+rand()*2,.4+rand()*2);}
  }else if(kind==='paper'){
   for(let i=0;i<1100;i++){ctx.fillStyle=i%2?'rgba(110,90,65,.08)':'rgba(255,255,255,.20)';ctx.fillRect(rand()*256,rand()*256,1+rand()*2,1);}
  }else if(kind==='cup'){
@@ -124,7 +127,7 @@ function surfaceTexture(kind){
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(kind==='cup'?1:kind==='wood'?12:3,kind==='cup'?1:kind==='wood'?18:3);t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
 }
 const wood=mat(0xb59476),paper=mat(0xe5dfcc),bluePaper=mat(0x526784);
-wood.map=surfaceTexture('wood');wood.bumpMap=wood.map;wood.bumpScale=.028;
+wood.map=surfaceTexture('wood');wood.bumpMap=wood.map;wood.bumpScale=.013;
 paper.map=surfaceTexture('paper');paper.bumpMap=paper.map;paper.bumpScale=.007;
 const steel=mat(0x495c6b,.4,.45),pencilMat=mat(0xf0bd48),dark=mat(0x192430);
 function box(w,h,d,material,x,y,z,parent=scene){
@@ -145,7 +148,8 @@ const levelGroup=new THREE.Group();scene.add(levelGroup);
 // A dark walnut surround frames the actual central 8x8 board; previously
 // the peripheral floor used ivory, making the battlefield seem uniformly flat.
 const boardSurround=mat(0x3c2a23,.16,.80);boardSurround.map=surfaceTexture('wood');
-const squareMaterials=[mat(0xf2e3c4,.06,.78),mat(0x29384b,.26,.51)];
+const squareMaterials=[mat(0xf2e3c4,.24,.38),mat(0x29384b,.32,.35)];
+const chessLacquer=surfaceTexture('chess');for(const material of squareMaterials)material.map=chessLacquer;
 const circuitFloor=mat(0x417d70,.5,.2);circuitFloor.map=surfaceTexture('circuit');circuitFloor.bumpMap=circuitFloor.map;circuitFloor.bumpScale=.012;
 // Keep materials reused by the static arena and shared projectile definitions alive.
 const permanentMaterials=new Set([wood,paper,bluePaper,steel,pencilMat,dark,...squareMaterials,boardSurround,circuitFloor]);

@@ -110,6 +110,21 @@ export function createMapSurfaceDetails(mapId,width,depth,obstacles=[]){
    // Small dark solder aperture layered over the existing metal pad.
    if(i%2===0)traces.push([x,.047,z,.082,.008,.082,0]);
   }
+  // Connected PCB routes from pad to pad, with 45-degree corners.
+  const route=(x1,z1,x2,z2)=>{
+   const len=Math.hypot(x2-x1,z2-z1);if(len<.1)return false;
+   for(let k=0;k<=8;k++)if(!safe(x1+(x2-x1)*k/8,z1+(z2-z1)*k/8,.30))return false;
+   traces.push([(x1+x2)/2,.036,(z1+z2)/2,len,.015,.16,-Math.atan2(z2-z1,x2-x1)]);return true;
+  };
+  for(let i=0;i<200;i++){
+   const x=4+random()*(width-8),z=4+random()*(depth-8),sx=random()>.5?1:-1,sz=random()>.5?1:-1;
+   const a=3+random()*7,d=2+random()*4,c=3+random()*7;
+   const x2=x+sx*a,z2=z+sz*d,x3=x2+sx*d,z3=z2+sz*c;
+   if(!safe(x,z,.35)||!safe(x3,z3,.35))continue;
+   const before=traces.length;
+   if(route(x,z,x2,z)&&route(x2,z,x3,z2)&&route(x3,z2,x3,z3))vias.push([x,.043,z,.44,.025,.44,0],[x3,.043,z3,.44,.025,.44,0]);
+   else traces.length=before;
+  }
   // Pin rows around each real obstacle's chip footprint. These are thin
   // copper pads on the floor, not a new obstacle or invisible hitbox.
   for(const chip of obstacles.filter(o=>o.type==='box'&&o.name?.includes('chip'))){
