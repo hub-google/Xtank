@@ -20,3 +20,12 @@ test('accepted friendship resolves the other account for DM',()=>{
  assert.deepEqual(friendshipRows(null,'self'),[]);
  assert.deepEqual(friendshipRows(data,''),[]);
 });
+
+// Separate server-side APIs must stay distinct: search is nickname-only,
+// social actions are UUID-authorized, block reversal is its own API.
+test('friendship UI data model never treats strangers or outgoing pending as accepted',()=>{
+ const rows=[{player_id:'me',friend_id:'pending',status:'pending',friend_name:'Pending'},
+ {player_id:'stranger',friend_id:'other',status:'accepted',friend_name:'Stranger'},
+ {player_id:'other',friend_id:'me',status:'accepted',friend_name:'Other'}];
+ assert.deepEqual(acceptedFriendships(rows,'me'),[{id:'other',name:'Other'}]);
+});

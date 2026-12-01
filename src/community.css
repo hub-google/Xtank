@@ -27,3 +27,5 @@
 .xtank-friend-row>div{display:grid;gap:3px;min-width:145px;flex:1}
 .xtank-friend-row small{overflow-wrap:anywhere;font-size:11px;opacity:.75}
 .xtank-friend-row>span{font-size:12px}
+
+#xtankFriendSearchResults{display:grid;gap:7px;max-height:260px;overflow:auto;margin:12px 0}
