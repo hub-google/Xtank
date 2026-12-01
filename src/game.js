@@ -15,6 +15,7 @@ import './style.css';
 import {equipmentIcon} from './equipment-icon.js';
 import {createTankVisual,animateTankVisual} from './tank-visuals.js';
 import {createProjectileVisual} from './projectile-visuals.js';
+import {localRoomRoster,localRoomSummary} from './local-room.js';
 import {createStudioReflection} from './tank-surface.js';
 import {placeFirstPersonModel} from './cockpit-framing.js';
 import {OnlineConnection} from './online.js';
@@ -424,12 +425,38 @@ function start(){
     updateHUD();
   } catch(e){console.error(e);el('matchInfo').textContent='啟動失敗：'+e.message;}
 }
+function openLocalRoom(){
+ const vehicle=window.xtankAccount?.getActiveVehicle?.();
+ if(!vehicle&&!window.xtankAccount?.isQaGuest?.())return window.xtankAccount?.show?.();
+ const config={
+  capacity:Number(el('roomCapacity').value),
+  mode:el('modeSelect').value,
+  mapName:MAPS[el('mapSelect').value]?.name||'戰場',
+  teamCount:Number(el('roomTeamCount').value),
+  minutes:Number(el('roomMinutes').value),
+  killTarget:Number(el('roomKillTarget').value),
+  flagTarget:Number(el('roomFlagTarget').value),
+  playerName:vehicle?.name||el('playerName').value.trim()||'玩家',
+  tankKind:vehicle?.tank_id||el('tankSelect').value
+ };
+ el('localRoomSummary').textContent=localRoomSummary(config);
+ el('localRoomRoster').replaceChildren(...localRoomRoster(config).map(seat=>{
+  const li=document.createElement('li'),name=document.createElement('strong'),team=document.createElement('span');
+  name.textContent=seat.isHuman?seat.name+' · '+seat.tankKind+'-TANK':seat.name;
+  team.textContent=seat.team===null?'自由混戰':
+   config.mode==='FLAG_HOLD'?(seat.team===0?'紅隊':'藍隊'):'第'+(seat.team+1)+'隊';
+  li.append(name,team);li.className=seat.isHuman?'is-player':'is-ai';
+  return li;
+ }));
+ el('localRoomPanel').hidden=false;
+ el('localRoomPanel').scrollIntoView?.({block:'nearest',behavior:'smooth'});
+}
 function goHome(){
   el('battleChat').hidden=true;
   spectating=false;
   online?.close();online=null;networkSlot=null;networkRoomId=null;officialWeaponAllowlist=null;
   officialRound=false;roundSettlementSaved=false;
-  el('networkLobby').hidden=true;
+  el('networkLobby').hidden=true;el('localRoomPanel').hidden=true;
   paused=true;match=null;clearModels();el('startMenu').hidden=false;el('resultMenu').hidden=true;
   el('hud').hidden=true;el('pauseBadge').hidden=true;el('matchInfo').textContent='未開始';
   if(document.pointerLockElement)document.exitPointerLock();
@@ -1098,7 +1125,8 @@ async function establishNetwork(action){
   const address=el('serverAddress').value.trim();
   // Multiplayer creation must never silently fall back to an offline AI match.
   // Offline practice is the separate explicit startButton action.
-  if(!address){onlineStatus('目前沒有可用的多人連線主機，尚未建立房間。若要單機練習，請使用「立即與 AI 對戰」。');return;}
+  if(!address&&action==='CREATE'){openLocalRoom();return;}
+  if(!address){onlineStatus('未連接多人主機。可先建立本機 AI 房間，或直接開始 AI 對戰。');return;}
   if(location.protocol==='https:'&&!address.startsWith('wss://')){onlineStatus('HTTPS 網站只能連接安全的 wss:// 遊戲主機。');return;}
   const trusted=officialWss&&new URL(address).href===new URL(officialWss).href;const accessToken=trusted&&window.xtankAccount?.getAccessToken?await window.xtankAccount.getAccessToken().catch(()=>null):null;
  spectating=false;online?.close();match=null;paused=true;networkSlot=null;
@@ -1117,6 +1145,22 @@ el('xtankRoomSettings').addEventListener('submit',event=>{
  online?.send({type:'ROOM_SETTINGS',name:form.elements.name.value.trim(),
   mode:form.elements.mode.value,mapId:form.elements.mapId.value,ruleClass:form.elements.ruleClass.value,capacity:Number(form.elements.capacity.value),minutes:Number(form.elements.minutes.value),flagTarget:Number(form.elements.flagTarget.value),killTarget:Number(form.elements.killTarget.value),teamCount:Number(form.elements.teamCount.value)});
 });
+el('startLocalRoomButton').addEventListener('click',()=>{
+ el('localRoomPanel').hidden=true;
+ start();
+});
+el('cancelLocalRoomButton').addEventListener('click',()=>{el('localRoomPanel').hidden=true;});
+for(const id of ['roomCapacity','roomTeamCount','mapSelect','modeSelect','roomMinutes','roomKillTarget','roomFlagTarget']){
+ el(id).addEventListener('change',()=>{if(!el('localRoomPanel').hidden)openLocalRoom();});
+}
+const updateRoomEntry=()=>{
+ const connected=Boolean(el('serverAddress').value.trim());
+ el('makeRoomButton').textContent=connected?'建立多人房間':'建立本機 AI 房間';
+ for(const id of ['joinRoomButton','quickMatchButton','listRoomsButton','spectateRoomButton'])
+  el(id).hidden=!connected;
+};
+el('serverAddress').addEventListener('input',updateRoomEntry);
+updateRoomEntry();
 el('makeRoomButton').addEventListener('click',()=>establishNetwork('CREATE'));
 el('spectateRoomButton').addEventListener('click',()=>{
  if(!el('roomCode').value.trim())return onlineStatus('請先輸入公開房間代碼');
