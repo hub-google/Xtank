@@ -642,7 +642,7 @@ function updateHUD(){
   el('scoreText').textContent=score+'　　'+(match.time===null?'不限時':timeFmt(match.time));
   if(!p.alive)el('statusText').textContent='重生倒數 '+Math.ceil(p.respawn)+' 秒';
   else if(performance.now()<lastHitUntil)el('statusText').textContent=lastHitText;
-  else if(match.mode==='FLAG_HOLD'&&match.flag.holder===p.id)el('statusText').textContent='奪旗成功，帶回'+(p.team===0?'紅':'藍')+'隊基地得分';
+  else if(match.mode==='FLAG_HOLD'&&match.flag.holder===p.id)el('statusText').textContent='持旗中，再過 '+Math.max(0,Math.ceil(180-(match.flag.holdTime||0)))+' 秒獲得 1 分';
   else if(p.stunTime>0)el('statusText').textContent='定身中 '+p.stunTime.toFixed(1)+' 秒';
   else if(p.slowTime>0)el('statusText').textContent='減速中 '+p.slowTime.toFixed(1)+' 秒';
   else if(p.abilityTime>0)el('statusText').textContent='技能 '+({invisible:'隱形',radar:'雷達',defense:'防禦',nitro:'火力強化',accel:'加速'}[TANKS[p.kind].ability]||TANKS[p.kind].ability)+' '+p.abilityTime.toFixed(1)+'s';
