@@ -39,7 +39,7 @@ async function main(){
     await page.screenshot({path:'feature-results/weapon-'+weapon+'.png'});
    });
   }
-  for(const [weapon,name] of [['flak','高射炮'],['flak_2','高射炮 II'],['flak_3','高射炮 III'],['tomahawk','戰斧飛彈'],["emp","EMP 電磁炮"],["fireball","火球飛彈"],["assassin","刺客飛彈"],["ion_cannon","離子炮"],["blade","刀鋒機炮"],["laser","雷射炮"],["skull_thunder","骷髏雷射"],["roller","滾輪炮"],["napalm","凝固汽油彈"],["humming_missile","蜂鳴飛彈"],["harpoon_missile","魚叉飛彈"],["nuke","核彈炮"],["cloaking_mine","隱形地雷"],["nitromethane","硝基甲烷彈"]]){
+  for(const [weapon,name] of [['flak','高射炮'],['flak_2','高射炮 II'],['flak_3','高射炮 III'],['tomahawk','戰斧飛彈'],["emp","EMP 電磁炮"],["fireball","火球飛彈"],["assassin","刺客飛彈"],["ion_cannon","離子炮"],["blade","刀鋒機炮"],["laser","雷射炮"],["skull_thunder","骷髏雷射"],["roller","滾輪炮"],["napalm","凝固汽油彈"],["humming_missile","蜂鳴飛彈"],["harpoon_missile","魚叉飛彈"],["nuke","核彈高射炮"],["cloaking_mine","隱形地雷"],["nitromethane","硝基甲烷彈"]]){
    await check('weapon-'+weapon,async()=>{
     await page.evaluate(weapon=>localStorage.setItem('xtank_practice_gear_v1',JSON.stringify({weapon})),weapon);
     await start();
@@ -83,7 +83,7 @@ async function main(){
     await page.screenshot({path:'feature-results/item-'+event+'.png'});
    });
   }
-  for(const [tank,ability] of [['X','nitro'],['D','accel'],['R','defense'],['A','radar'],['S','invisible']]){
+  for(const [tank,ability] of [['X','nitro'],['D','nitro'],['M','accel'],['R','defense'],['A','radar'],['S','invisible']]){
    await check('ability-'+ability,async()=>{
     await start(tank);await page.keyboard.press('e');
     await wait(()=>window.xtankDiagnostics().events.some(e=>e.type==='ability'&&e.id==='player'));
