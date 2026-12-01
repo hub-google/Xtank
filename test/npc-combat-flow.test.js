@@ -11,6 +11,7 @@ test('NPC picks a visible firing target when the closest enemy is behind cover',
  // Isolate the shooting priority, not pathfinding or projectile geometry.
  game.lineClear=(_x,_z,x,z)=>Math.hypot(x-far.x,z-far.z)<1;
  bot.aiThink=2;bot.aiRoute=[];
+ game.rng=()=>0; // guarantee the firing decision while testing target priority
  game.ai(bot,.05);
  const want=Math.atan2(-(far.x-bot.x),-(far.z-bot.z));
  assert.ok(Math.abs(bot.aimYaw-want)<.05,
