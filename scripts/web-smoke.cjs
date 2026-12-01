@@ -73,6 +73,9 @@ const {chromium}=require('playwright');
   }finally{await page.keyboard.up('Control');}
   for(const selector of ['.classic-hud-left','.classic-hud-right','.classic-radar-frame','.classic-weapon-console','#hudWeaponIcon svg','#hudItemIcon svg']){if(await page.locator(selector).count()!==1)throw Error('Classic battle UI missing '+selector);}await page.screenshot({path:'test-results/web-battle.png',fullPage:true});
   if(errors.length)throw Error('Browser errors: '+errors.join(' | '));
+  // Desktop assertions and evidence are complete. Release its active WebGL
+  // context before testing a separate mobile device on shared software GPU.
+  await page.close();
   const mobileContext=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
   const mobile=await mobileContext.newPage();
   const mobileErrors=[];mobile.on('pageerror',error=>mobileErrors.push(error.message));
@@ -126,7 +129,7 @@ const {chromium}=require('playwright');
   console.log('PASS: desktop WebGL game and mobile first-person touch turning/fire.');
  }catch(error){
   console.error(error);
-  try{if(browser){const p=browser.contexts()[0]?.pages()[0];if(p){console.error('DIAGNOSTICS',JSON.stringify(await p.evaluate(()=>window.xtankDiagnostics?.()))?.slice(0,2500));await p.screenshot({path:'test-results/web-battle-failure.png'});}}}catch(e){console.error('Screenshot error:',e.message)}
+  try{if(browser){const p=browser.contexts().flatMap(c=>c.pages()).find(p=>!p.isClosed());if(p){console.error('DIAGNOSTICS',JSON.stringify(await p.evaluate(()=>window.xtankDiagnostics?.()))?.slice(0,2500));await p.screenshot({path:'test-results/web-battle-failure.png'});}}}catch(e){console.error('Screenshot error:',e.message)}
   process.exitCode=1;
  }
  finally{if(browser)await browser.close();server.kill('SIGTERM');}
