@@ -37,6 +37,7 @@ jobs:
   build-and-test:
     name: 編譯、瀏覽器試玩與視覺驗收
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     permissions:
       contents: read
       pages: write
