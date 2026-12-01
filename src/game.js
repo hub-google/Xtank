@@ -515,6 +515,20 @@ function pulseRing(color,x,z,radius=.75){
   mesh.rotation.x=-Math.PI/2;mesh.position.set(x,.09,z);scene.add(mesh);
   sparks.push({mesh,life:.42,total:.42});
 }
+// Bounded transient debris: directional sparks rise and fall, instead of
+// spawning more stationary expanding spheres. Visual only; no damage or RNG
+// from the authoritative simulation is consumed.
+function burstDebris(color,x,z,count=8,power=1){
+  const n=Math.min(count,Math.max(0,160-sparks.length));
+  for(let i=0;i<n;i++){
+    const a=i*2.39996323, speed=(1.4+(i%5)*.41)*power;
+    const mesh=new THREE.Mesh(new THREE.BoxGeometry(.035,.035,.13),
+      new THREE.MeshBasicMaterial({color,transparent:true,opacity:.95,depthWrite:false}));
+    mesh.position.set(x,.55,z);mesh.rotation.y=-a;scene.add(mesh);
+    const life=.32+(i%4)*.085;
+    sparks.push({mesh,life,total:life,opacity:.95,velocity:new THREE.Vector3(Math.sin(a)*speed,(1.1+(i%3)*.5)*power,Math.cos(a)*speed)});
+  }
+}
 let hitMarkerTimer,lastHitText='',lastHitUntil=0;
 function handleEvents(events){
   for(const e of events){
@@ -540,16 +554,19 @@ function handleEvents(events){
     }
     if(e.type==='death'){
       pulseRing(0xff7739,e.x,e.z,1.65);
+      burstDebris(0xffb15e,e.x,e.z,16,1.5);
       for(let j=0;j<8;j++){const a=j*Math.PI/4;flash(j%2?0xffa13f:0xffe1a0,e.x+Math.cos(a)*.6,e.z+Math.sin(a)*.6,.24);}
     }
     if(e.type==='shield'||e.type==='radar'||e.type==='ability'||e.type==='teamRepair')
       pulseRing(e.type==='radar'?0x72e8ed:e.type==='ability'?0xf9d65d:0x6ba8ff,e.x,e.z,e.type==='radar'?2.8:1.25);
     if(e.type==='explosion'){
       pulseRing(WEAPONS[e.weapon]?.color||0xff923d,e.x,e.z,WEAPONS[e.weapon]?.splash||1.25);
+      burstDebris(WEAPONS[e.weapon]?.color||0xffb35e,e.x,e.z,10,1.1);
       for(let i=0;i<5;i++){const a=i*Math.PI*2/5;flash(0xff9d3f,e.x+Math.cos(a)*.35,e.z+Math.sin(a)*.35,.20);}
     }
     if(e.type==='hit'){
       pulseRing(e.hpDamage>0?0xffa260:0x66d7ff,e.x,e.z,.62);
+      burstDebris(e.hpDamage>0?0xffc078:0x8beaff,e.x,e.z,5,.7);
       if(e.owner==='player'&&e.id!=='player'){
         lastHitText=`命中：血量 -${(e.hpDamage||0).toFixed(1)} ／護盾 -${(e.shieldDamage||0).toFixed(1)}`;lastHitUntil=performance.now()+1600;
         const marker=el('hitMarker');marker.hidden=false;clearTimeout(hitMarkerTimer);hitMarkerTimer=setTimeout(()=>{marker.hidden=true},180);
@@ -598,7 +615,7 @@ function handleEvents(events){
   }
 }
 function viewUpdate(dt){
-  for(const s of sparks){s.life-=dt;s.mesh.material.opacity=Math.max(0,s.life/s.total)*(s.opacity??1);if(!s.beam)s.mesh.scale.setScalar(1+(1-s.life/s.total)*2);}
+  for(const s of sparks){s.life-=dt;s.mesh.material.opacity=Math.max(0,s.life/s.total)*(s.opacity??1);if(s.velocity){s.velocity.y-=5*dt;s.mesh.position.addScaledVector(s.velocity,dt);s.mesh.position.y=Math.max(.04,s.mesh.position.y);s.mesh.scale.setScalar(Math.max(.15,s.life/s.total));}else if(!s.beam)s.mesh.scale.setScalar(1+(1-s.life/s.total)*2);}
   for(let i=sparks.length-1;i>=0;i--){if(sparks[i].life<=0){removeAndRelease(sparks[i].mesh);sparks.splice(i,1);}}
   if(!match||!match.tanks.length)return;
   // First-person cockpit is animated using the same weapon cooldown as the outside model.

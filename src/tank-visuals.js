@@ -82,6 +82,8 @@ export function createTankVisual(kind){
   bore.rotation.y=Math.PI;
   const lip=mesh(turret,new THREE.TorusGeometry(r*.89,r*.145,7,24),black,x,y,z-length-.052);
   lip.rotation.y=Math.PI;
+  // Keep the barrel, muzzle, bore and rim physically joined during recoil.
+  b.userData.recoilParts=[muzzle,bore,lip];
   return b;
  }
  function pod(x,z,material=dark){cyl(body,material,.17,.20,.25,x,.23,z,8);cyl(body,metal,.12,.16,.09,x,.34,z,8)}
@@ -311,7 +313,12 @@ export function animateTankVisual(root,t,dt,time){
  }
  if(radar)radar.rotation.y+=dt*2.4;
  const recoil=Math.max(0,Math.min(1,(t.cooldown||0)/.4));
- for(const b of barrels){if(b.userData.baseZ===undefined)b.userData.baseZ=b.position.z;b.position.z=b.userData.baseZ+recoil*.10;}
+ for(const b of barrels){
+  for(const part of [b,...(b.userData.recoilParts||[])]){
+   if(part.userData.baseZ===undefined)part.userData.baseZ=part.position.z;
+   part.position.z=part.userData.baseZ+recoil*.10;
+  }
+ }
 }
 export function disposeTankVisual(root){
  const geometries=new Set(),materials=new Set();
