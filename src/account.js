@@ -31,7 +31,10 @@ function clearPendingPurchase(playerId,offerId,key){
 }
 const $=(selector,root=document)=>root.querySelector(selector);
 let session=null, dashboard=null, catalog=null, tab='home',busy=false,rankMode='FFA',afterLoginTab=null;
-const qaGuest=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&new URLSearchParams(location.search).get('qa_guest')==='1';
+// QA URL bypasses login only on localhost. On the public website a visitor
+// explicitly chooses a practice-only session; that flag never becomes a JWT.
+const localQaGuest=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&new URLSearchParams(location.search).get('qa_guest')==='1';
+let qaGuest=localQaGuest;
 let vehicles=[],vehiclePoints=0,activeVehicle=null,focusVehicleId=null,rosterPage=0;
 let recovery=parseRecoveryCallback(window.location.hash);
 if(recovery)history.replaceState(null,'',location.pathname+location.search);
@@ -113,6 +116,9 @@ async function signIn(email,password,signup=false){
   setAuthMode('login',{keepStatus:true});
   return;
  }
+ // A real signed-in session must always use real profile, vehicle and shop
+ // RPCs. Never keep the earlier offline-guest bypass after login.
+ qaGuest=false;
  saveSession({...data,expires_at:Math.floor(Date.now()/1000)+(data.expires_in||3600)});
  await rpc('initialize',{});
  await reload();
@@ -197,8 +203,15 @@ function authView(){
  $('#xtankAuthModeLogin').onclick=()=>setAuthMode('login');
  $('#xtankAuthModeSignup').onclick=()=>setAuthMode('signup');
  setAuthMode('login',{keepStatus:true});
- if(!qaGuest){$('#xtankGuestContinue').hidden=true;$('#xtankAnonymousAccount').hidden=true;}else{$('#xtankGuestContinue').hidden=false;$('#xtankAnonymousAccount').hidden=false;}
- $('#xtankGuestContinue').addEventListener('click',hide);
+ // Public users can play AI immediately; authenticated commerce and progress
+ // remain blocked until a real Auth session is established.
+ $('#xtankGuestContinue').hidden=false;
+ $('#xtankAnonymousAccount').hidden=!localQaGuest;
+ $('#xtankGuestContinue').addEventListener('click',()=>{
+  if(session?.access_token)return;
+  qaGuest=true;tab='home';gate();hide();
+  document.dispatchEvent(new CustomEvent('xtank-guest-entered'));
+ });
  $('#xtankAnonymousAccount').addEventListener('click',()=>run(async()=>{
   const data=await rest('/auth/v1/signup',{body:{}});
   if(!data.access_token||!data.user?.id||data.user?.is_anonymous!==true)
@@ -650,7 +663,14 @@ window.xtankAccount={show,hide,refresh:reload,getAccessToken:getToken,savePrefer
 async function vehicleRpc(action,payload={}){return rpcNamed('xtank_vehicle_api',{p_action:action,p_payload:payload});}
 function gate(){
  document.body.classList.remove('xtank-boot');
- if(qaGuest)return;
+ if(qaGuest){
+  document.body.classList.remove('xtank-before-lobby');
+  launch.classList.remove('xtank-lobby-locked');
+  overlay.classList.remove('xtank-login-gate');
+  $('#xtankAccountClose').hidden=false;
+  const guestTank=$('#tankSelect');if(guestTank)guestTank.disabled=false;
+  return;
+ }
  const screen=recovery?'recovery':!session?.access_token?'login':!activeVehicle||tab==='garage'||tab==='inventory'?'garage':tab==='shop'?'shop':'account';
  overlay.dataset.screen=screen;document.body.classList.toggle('xtank-before-lobby',!activeVehicle);
  launch.classList.toggle('xtank-lobby-locked',!activeVehicle);

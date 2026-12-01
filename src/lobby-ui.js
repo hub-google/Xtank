@@ -45,7 +45,7 @@ if(!qa){
  modes.querySelectorAll('[data-mode]').forEach(button=>button.onclick=()=>{const select=$('#modeSelect');select.value=button.dataset.mode;select.dispatchEvent(new Event('change',{bubbles:true}));modes.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('is-active',b===button));leaveLocalRoom();create.hidden=false;create.scrollIntoView({block:'nearest'});});
  $('#lobbyCreateToggle').onclick=()=>{leaveLocalRoom();create.hidden=false;create.scrollIntoView({block:'nearest'});};$('#lobbyCreateClose').onclick=()=>{create.hidden=true;};
  $('#localRoomBack').onclick=()=>{leaveLocalRoom();create.hidden=true;};
- $('#makeRoomButton').addEventListener('click',event=>{if($('#serverAddress').value.trim())return;event.preventDefault();event.stopImmediatePropagation();const v=window.xtankAccount?.getActiveVehicle?.();if(!v)return;const count=Number(cap.value),mode=$('#modeSelect'),mapSelect=$('#mapSelect');
+ $('#makeRoomButton').addEventListener('click',event=>{if($('#serverAddress').value.trim())return;event.preventDefault();event.stopImmediatePropagation();const v=window.xtankAccount?.getActiveVehicle?.()||(window.xtankAccount?.isQaGuest?.()?{name:$('#playerName').value.trim()||'遊客',tank_id:$('#tankSelect').value}:null);if(!v)return;const count=Number(cap.value),mode=$('#modeSelect'),mapSelect=$('#mapSelect');
  const settings={capacity:count,mode:mode.value,mapName:MAPS[mapSelect.value]?.name||'戰場',
   teamCount:Number($('#roomTeamCount').value),minutes:Number($('#roomMinutes').value),
   killTarget:Number($('#roomKillTarget').value),flagTarget:Number($('#roomFlagTarget').value),
@@ -86,6 +86,18 @@ if(!qa){
  localRoom.querySelectorAll('select[data-local-team]').forEach(s=>s.addEventListener('change',validateTeams));
  validateTeams();create.hidden=true;localRoom.hidden=false;localRoom.scrollIntoView({block:'nearest'});},true);
  new MutationObserver(()=>{if(!room.hidden){create.hidden=true;leaveLocalRoom();room.scrollIntoView({block:'nearest'});}}).observe(room,{attributes:true,attributeFilter:['hidden']});
- const sync=()=>{const v=window.xtankAccount?.getActiveVehicle?.();if(v){$('#lobbyVehicleName').textContent=v.name+' / '+v.tank_id+'-TANK';$('#lobbyIdentity').textContent=v.name;switchView('battle');create.hidden=true;leaveLocalRoom();}};document.addEventListener('xtank-vehicle-entered',sync);sync();
+ const sync=()=>{
+  const v=window.xtankAccount?.getActiveVehicle?.();
+  if(v){$('#lobbyVehicleName').textContent=v.name+' / '+v.tank_id+'-TANK';$('#lobbyIdentity').textContent=v.name;}
+  else if(window.xtankAccount?.isQaGuest?.()){
+   $('#lobbyVehicleName').textContent=($('#tankSelect').value||'X')+'-TANK · 遊客練習';
+   $('#lobbyIdentity').textContent='遊客（正式進度不保存）';
+  }else return;
+  switchView('battle');create.hidden=true;leaveLocalRoom();
+ };
+ document.addEventListener('xtank-vehicle-entered',sync);
+ document.addEventListener('xtank-guest-entered',sync);
+ $('#tankSelect').addEventListener('change',()=>{if(window.xtankAccount?.isQaGuest?.())sync();});
+ sync();
  const styleNav=()=>{const labels={hubGarageButton:'坦克',hubEquipmentButton:'裝備',hubShopButton:'商城',xtankAccountOpen:'帳號'};Object.entries(labels).forEach(([id,text])=>{const e=$('#'+id);if(e)e.textContent=text;});};styleNav();
 }
