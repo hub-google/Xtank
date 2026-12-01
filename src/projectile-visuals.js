@@ -34,7 +34,8 @@ export function createProjectileVisual(kind,definition){
   mesh.rotation.y=ang;return mesh;
  };
  const category=definition.mine?'mine':definition.beam?'beam':
-  definition.proximity?'flak':definition.homing?'homing':
+  // Nuclear rounds airburst like flak but retain their distinct finned shell.
+  kind==='nuke'?'artillery':definition.proximity?'flak':definition.homing?'homing':
   definition.arc?'artillery':'direct';
  if(category==='mine'){
   const hidden=kind==='cloaking_mine';
