@@ -89,6 +89,11 @@ export const BASIC_WEAPON={X:'hurricane',D:'death_knight',M:'hurricane',R:'vulca
 const RED = 0, BLUE = 1;
 const SPAWN_RED=scaleSpawns([[4,6],[4,13],[4,19],[4,26]]);
 const SPAWN_BLUE=scaleSpawns([[44,6],[44,13],[44,19],[44,26]]);
+// Extra safe lateral slots for local rooms with manually unbalanced teams.
+const TEAM_SPAWNS=[
+ [...SPAWN_RED,...scaleSpawns([[5,3],[5,10],[5,22],[5,29]])],
+ [...SPAWN_BLUE,...scaleSpawns([[43,3],[43,10],[43,22],[43,29]])]
+];
 const FFA_SPAWNS=scaleSpawns([[4,5],[44,5],[4,27],[44,27],[12,4],[36,28]]);
 const FLAG_SPAWNS=scaleSpawns([[24,12.8],[24,19.2],[19,16],[29,16]]);
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
@@ -113,7 +118,7 @@ function tank(id,kind,team,x,z){
     lastDamage:0,aiDir:0,aiThink:0,aiStrafe:1,vx:0,vz:0};
 }
 export class Game {
-  constructor({mode='FFA',selectedTank='X',seed=42,size,mapId='desk',minutes=10,flagTarget=5,killTarget=30,teamCount=2}={}){
+  constructor({mode='FFA',selectedTank='X',seed=42,size,mapId='desk',minutes=10,flagTarget=5,killTarget=30,teamCount=2,teamAssignments=null}={}){
     if(!['FFA','TDM','FLAG_HOLD'].includes(mode))throw Error('invalid mode');
     if(!TANKS[selectedTank])throw Error('invalid tank');
     if(!MAPS[mapId])throw Error('invalid map');
@@ -149,6 +154,24 @@ export class Game {
       }
     }
     if(mode!=='FFA'&&!(mode==='TDM'&&this.teamCount>2)&&Number.isInteger(size)){const count=Math.max(2,Math.min(8,size));this.tanks=[...this.tanks.filter(t=>t.team===RED).slice(0,Math.ceil(count/2)),...this.tanks.filter(t=>t.team===BLUE).slice(0,Math.floor(count/2))];}
+    // UI-selected local room teams are authoritative in the simulation,
+    // including side-correct spawns. No phantom teams or client-only labels.
+    this.customTeams=null;
+    if(teamAssignments!==null&&teamAssignments!==undefined){
+      if(mode==='FFA'||!Array.isArray(teamAssignments)||teamAssignments.length!==this.tanks.length||
+        teamAssignments.some(team=>!Number.isInteger(team)||team<0||team>=this.teamCount)||
+        new Set(teamAssignments).size!==this.teamCount)throw Error('INVALID_TEAM_ASSIGNMENTS');
+      this.customTeams=[...teamAssignments];
+      const used=new Array(this.teamCount).fill(0);
+      this.tanks.forEach((vehicle,i)=>{
+        const team=teamAssignments[i];vehicle.team=team;
+        if(this.teamCount===2){
+          const side=TEAM_SPAWNS[team],point=side[used[team]++];
+          if(!point)throw Error('TEAM_SPAWN_EXHAUSTED');
+          [vehicle.x,vehicle.z]=point;
+        }
+      });
+    }
     this.flag={x:24*MAP_SCALE,z:4*MAP_SCALE_Z,holder:null,holdTime:0,respawn:0,spawnIndex:0};
     this.spawnFlag();
   }
@@ -290,7 +313,7 @@ export class Game {
     }
   }
   respawnTank(t){
-    const points=this.mode==='FFA'||this.teamCount>2?FFA_SPAWNS:t.team===RED?SPAWN_RED:SPAWN_BLUE;
+    const points=this.mode==='FFA'||this.teamCount>2?FFA_SPAWNS:this.customTeams?TEAM_SPAWNS[t.team]:t.team===RED?SPAWN_RED:SPAWN_BLUE;
     const spots=[...points].filter(([x,z])=>this.isWalkable(x,z)&&this.tanks.every(o=>!o.alive||o.id===t.id||Math.hypot(o.x-x,o.z-z)>=2*RADIUS+.05));
     spots.sort((a,b)=>{
       const dist=p=>Math.min(...this.tanks.filter(o=>o.alive&&o.team!==t.team&&o.id!==t.id).map(o=>Math.hypot(o.x-p[0],o.z-p[1])),99);

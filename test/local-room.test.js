@@ -33,3 +33,31 @@ test('actual headless TDM never creates empty phantom teams beyond its seat coun
  assert.deepEqual(game.tanks.map(t=>t.team),[0,1,2]);
  assert.equal(game.scores.length,3);
 });
+
+// Development-stage test cases; do not execute until feature development freezes.
+test('manually assigned teams change live simulation and legal side spawns',async()=>{
+ const {Game,WIDTH}=await import('../src/simulation.js');
+ const selected=[1,0,0,1];
+ const g=new Game({mode:'FLAG_HOLD',size:4,flagTarget:2,teamAssignments:selected});
+ assert.deepEqual(g.tanks.map(t=>t.team),selected);
+ assert.ok(g.tanks[0].x>WIDTH/2,'human on blue team should spawn on blue side');
+ assert.ok(g.tanks[1].x<WIDTH/2,'red AI should spawn on red side');
+ assert.equal(new Set(g.tanks.map(t=>t.x+':'+t.z)).size,4);
+});
+
+test('all eight independently assigned TDM teams use real simulation IDs',async()=>{
+ const {Game}=await import('../src/simulation.js');
+ const selected=[7,2,4,6,0,1,3,5];
+ const g=new Game({mode:'TDM',size:8,teamCount:8,teamAssignments:selected});
+ assert.deepEqual(g.tanks.map(t=>t.team),selected);
+ assert.equal(g.scores.length,8);
+});
+
+test('invalid custom teams cannot create phantom or empty teams',async()=>{
+ const {normalizeLocalRoomTeams}=await import('../src/local-room.js');
+ const {Game}=await import('../src/simulation.js');
+ assert.deepEqual(normalizeLocalRoomTeams(['1','0','0','1'],{capacity:4,mode:'FLAG_HOLD'}),[1,0,0,1]);
+ assert.throws(()=>normalizeLocalRoomTeams([0,0,0,0],{capacity:4,mode:'FLAG_HOLD'}),/每一隊至少需要/);
+ assert.throws(()=>normalizeLocalRoomTeams([0,1,1],{capacity:4,mode:'FLAG_HOLD'}),/席位/);
+ assert.throws(()=>new Game({mode:'TDM',size:4,teamCount:3,teamAssignments:[0,0,0,1]}),/INVALID_TEAM_ASSIGNMENTS/);
+});

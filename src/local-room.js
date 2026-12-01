@@ -24,3 +24,15 @@ export function localRoomSummary({capacity=8,mode='TDM',mapName='巨型書桌',m
   '先達 '+killTarget+' 擊殺或 '+minutes+' 分鐘結束';
  return `${mapName} · ${modeLabel} · ${roster.length} 台（1 真人＋${roster.length-1} 電腦） · ${finish}`;
 }
+
+/** Ordered by visible seat with human in seat 1; drives actual local combat. */
+export function normalizeLocalRoomTeams(seats,{capacity=8,mode='TDM',teamCount=2}={}){
+ if(mode==='FFA')return null;
+ const count=Math.max(2,Math.min(8,Math.trunc(Number(capacity))||8));
+ const teams=mode==='FLAG_HOLD'?2:Math.max(2,Math.min(count,Math.trunc(Number(teamCount))||2));
+ if(!Array.isArray(seats)||seats.length!==count)throw Error('房間席位與分隊資料不一致');
+ const selected=seats.map(value=>Number(value));
+ if(selected.some(value=>!Number.isInteger(value)||value<0||value>=teams))throw Error('房間隊伍編號無效');
+ if(new Set(selected).size!==teams)throw Error('每一隊至少需要一台坦克');
+ return selected;
+}
