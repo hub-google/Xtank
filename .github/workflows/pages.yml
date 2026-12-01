@@ -70,6 +70,8 @@ jobs:
         run: node scripts/web-features.cjs
       - name: 三模式、三地圖、八車與 AI 房實際操作
         run: node scripts/web-local-complete.cjs
+      - name: 公開網站免登入遊客 AI 練習
+        run: node scripts/web-public-guest.cjs
       - name: 顯示可核對的實際道具配裝截圖
         if: always()
         run: |
