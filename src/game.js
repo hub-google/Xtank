@@ -492,6 +492,30 @@ function handleEvents(events){
         const marker=el('hitMarker');marker.hidden=false;clearTimeout(hitMarkerTimer);hitMarkerTimer=setTimeout(()=>{marker.hidden=true},180);
       }
     }
+    // The five special items have independent, visible combat effects.
+    // A combat event is the only source of truth: do not show an effect when
+    // the server rejected the item or when it was still on cooldown.
+    if(e.type==='itemEffect'){
+      const effects={
+        battlefield:{color:0xff493f,radius:3.2},
+        vampire:{color:0xb57aff,radius:2.3},
+        ammo_double:{color:0xffd15a,radius:1.6},
+        stun:{color:0x79c7ff,radius:1.7},
+        slow:{color:0x6de7dd,radius:2.1}
+      };
+      const effect=effects[e.item];
+      if(effect){
+        pulseRing(effect.color,e.x,e.z,effect.radius);
+        flash(effect.color,e.x,e.z,.28);
+        if(e.item==='vampire'){
+          const caster=match?.tanks.find(t=>t.id===e.id);
+          if(caster)for(const enemy of match.tanks){
+            if(!enemy.alive||enemy.id===caster.id||(match.mode!=='FFA'&&enemy.team===caster.team))continue;
+            pulseRing(effect.color,enemy.x,enemy.z,.75);
+          }
+        }
+      }
+    }
     if(e.type==='repair')pulseRing(0x60e2a9,e.x,e.z,.9);
     if(e.type==='boost')pulseRing(0xffdb58,e.x,e.z,.68);
     if(e.type==='flagScore')pulseRing(e.team===0?0xff655d:0x65a9fc,e.x||WIDTH/2,e.z||DEPTH/2,1.4);
