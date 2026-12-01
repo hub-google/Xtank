@@ -44,18 +44,24 @@ export function createArenaBackdrop(mapId,width,depth){
    put(.4,1.65,6.3,shadow,x,20,z);
   }
  }
- // Complete the room above the battleground instead of showing a giant flat
- // navy sky at the default first-person camera angle. Roof panels stay high
- // above the tanks and are excluded from movement / firing collision.
+ // A four-sided exterior canopy gives each room a recognisable skyline
+ // without placing even high roof instances over gameplay X/Z positions.
+ // The game has a ground-plane collision model; exterior decor must remain
+ // strictly outside its footprint, at every height. Never use a full-area roof.
  const ceiling=wallHeight-1;
- put(width+22,.65,depth+22,shadow,width/2,ceiling+.3,depth/2);
- for(let x=4;x<width+4;x+=9){
-  put(.45,.38,depth+16,trim,x,ceiling-.12,depth/2);
-  for(const z of [depth*.18,depth*.5,depth*.82])
-   put(3,.12,1.1,glow,x,ceiling-.37,z);
+ const outside=-inset-2.1,far=depth+inset+2.1;
+ for(const z of [outside,far])
+  put(width+22,.65,3.2,shadow,width/2,ceiling+.3,z);
+ for(const x of [outside,width+inset+2.1])
+  put(3.2,.65,depth+22,shadow,x,ceiling+.3,depth/2);
+ for(let x=4;x<width+4;x+=9)for(const z of [-inset-1,depth+inset+1]){
+  put(.45,.38,3,trim,x,ceiling-.12,z);
+  put(3,.12,1.1,glow,x,ceiling-.37,z);
  }
- for(let z=3;z<depth;z+=9)
-  put(width+15,.20,.4,solid,width/2,ceiling-.18,z);
+ for(let z=3;z<depth;z+=9)for(const x of [-inset-1,width+inset+1]){
+  put(3,.20,.4,solid,x,ceiling-.18,z);
+  put(.9,.12,3,glow,x,ceiling-.39,z);
+ }
  // Large recognizable thematic silhouettes outside the four arena edges.
  const rack=(x,z)=>{
   put(5.4,8,2.3,shadow,x,4.1,z);
