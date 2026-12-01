@@ -29,13 +29,13 @@ export const OBSTACLES = [
 export const MAPS=Object.freeze({
  desk:{name:'巨型書桌',obstacles:OBSTACLES},
  chess:{name:'棋盤戰場',obstacles:[
-  {type:'circle',x:24,z:16,r:2.1,height:4,name:'black-king'},
-  {type:'box',x1:22,z1:23,x2:26,z2:26,height:2.5,name:'north-rook'},
-  {type:'box',x1:22,z1:6,x2:26,z2:9,height:2.5,name:'south-rook'},
-  {type:'circle',x:14,z:11,r:1.8,height:2,name:'white-bishop-west'},
-  {type:'circle',x:34,z:21,r:1.8,height:2,name:'black-bishop-east'},
-  {type:'circle',x:14,z:21,r:1.5,height:1.5,name:'pawn-west'},
-  {type:'circle',x:34,z:11,r:1.5,height:1.5,name:'pawn-east'},
+  {type:'circle',x:24,z:16,r:2.1,height:7.5,name:'black-king'},
+  {type:'box',x1:22,z1:23,x2:26,z2:26,height:5.4,name:'north-rook'},
+  {type:'box',x1:22,z1:6,x2:26,z2:9,height:5.4,name:'south-rook'},
+  {type:'circle',x:14,z:11,r:1.8,height:5.1,name:'white-bishop-west'},
+  {type:'circle',x:34,z:21,r:1.8,height:5.1,name:'black-bishop-east'},
+  {type:'circle',x:14,z:21,r:1.5,height:3.5,name:'pawn-west'},
+  {type:'circle',x:34,z:11,r:1.5,height:3.5,name:'pawn-east'},
  ].map(enlarge)},
  circuit:{name:'電路板戰場',obstacles:[
   {type:'box',x1:21,z1:12,x2:27,z2:20,height:3.2,name:'main-chip'},
