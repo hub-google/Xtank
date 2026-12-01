@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {localRoomRoster,localRoomSummary} from '../src/local-room.js';
+
+test('offline 4-seat room stages one human plus three NPCs without any network',()=>{
+ const rows=localRoomRoster({capacity:4,mode:'FLAG_HOLD',playerName:'Hero',tankKind:'D'});
+ assert.equal(rows.length,4);
+ assert.deepEqual(rows.map(r=>r.isHuman),[true,false,false,false]);
+ assert.deepEqual(rows.map(r=>r.team),[0,0,1,1]);
+ assert.equal(rows[0].tankKind,'D');
+ assert.equal(rows[1].name,'電腦 AI 1');
+});
+
+test('local human-vs-AI room does not pretend that NPCs are real users',()=>{
+ const rows=localRoomRoster({capacity:8,mode:'TDM',teamCount:8,playerName:'Pilot'});
+ assert.equal(rows.filter(r=>r.isHuman).length,1);
+ assert.deepEqual(rows.map(r=>r.team),[0,1,2,3,4,5,6,7]);
+ assert.match(localRoomSummary({capacity:8,mode:'TDM',killTarget:30}),/1 真人＋7 電腦/);
+});
+
+test('FFA preview has no fabricated teams and clamps invalid capacity',()=>{
+ const rows=localRoomRoster({capacity:100,mode:'FFA'});
+ assert.equal(rows.length,8);
+ assert.ok(rows.every(r=>r.team===null));
+ assert.equal(localRoomRoster({capacity:1}).length,2);
+});
