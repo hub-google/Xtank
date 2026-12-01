@@ -1350,8 +1350,30 @@ function connectGlobalChat(){stopGlobalChat();if(!window.xtankAccount?.getActive
 el('globalChatConnect').addEventListener('click',connectGlobalChat);
 el('globalChatForm').addEventListener('submit',async e=>{e.preventDefault();const input=el('globalChatInput'),text=input.value.trim();if(text&&await syncGlobalChat(text)&&input.value.trim()===text)input.value='';});
 const onlineBox=el('onlineOptions');const startButton=el('startButton');startButton.parentNode.insertBefore(onlineBox,startButton);
-function showRoomModeFields(){const flag=el('modeSelect').value==='FLAG_HOLD';el('roomMinutes').closest('label').hidden=flag;el('roomFlagTarget').closest('label').hidden=!flag;el('roomKillTarget').closest('label').hidden=flag;el('roomTeamCount').closest('label').hidden=flag;}
-el('modeSelect').addEventListener('change',showRoomModeFields);showRoomModeFields();
+function showRoomModeFields(){
+ const mode=el('modeSelect').value;
+ el('roomMinutes').closest('label').hidden=mode==='FLAG_HOLD';
+ el('roomFlagTarget').closest('label').hidden=mode!=='FLAG_HOLD';
+ el('roomKillTarget').closest('label').hidden=mode!=='TDM';
+ el('roomTeamCount').closest('label').hidden=mode!=='TDM';
+}
+function updateModeCards(){
+ for(const button of document.querySelectorAll('[data-mode-choice]'))
+  button.setAttribute('aria-pressed',String(button.dataset.modeChoice===el('modeSelect').value));
+}
+el('modeSelect').addEventListener('change',showRoomModeFields);
+el('modeSelect').addEventListener('change',updateModeCards);
+for(const button of document.querySelectorAll('[data-mode-choice]')){
+ button.addEventListener('click',()=>{
+  el('modeSelect').value=button.dataset.modeChoice;
+  el('modeSelect').dispatchEvent(new Event('change',{bubbles:true}));
+  if(el('serverAddress').value.trim()){
+   el('onlineOptions').open=true;
+   el('roomName').focus();
+  }else openLocalRoom();
+ });
+}
+showRoomModeFields();updateModeCards();
 
 document.addEventListener('xtank-vehicle-entered',()=>{online?.close();online=null;networkSlot=null;el('networkLobby').hidden=true;connectGlobalChat();});
 document.addEventListener('xtank-auth-changed',()=>{if(!window.xtankAccount?.getActiveVehicle?.()){online?.close();online=null;stopGlobalChat();}});
