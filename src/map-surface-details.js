@@ -57,7 +57,8 @@ export function createMapSurfaceDetails(mapId,width,depth,obstacles=[]){
    if(!safe(x,z,1))continue;
    const a=(random()-.5)*.9;
    heads.push([x,.014,z,.23,.020,.23,a]);
-   accents.push([x,.028,z,.15,.010,.016,a]);
+   // Cross-slotted fastener heads, rather than undifferentiated metal pixels.
+   accents.push([x,.028,z,.15,.010,.016,a],[x,.028,z,.15,.010,.016,a+Math.PI/2]);
   }
   batch(root,hairlines,0x835e45,{metalness:.13,roughness:.87});
   batch(root,heads,0x5a646b,{metalness:.75,roughness:.31});
@@ -81,6 +82,13 @@ export function createMapSurfaceDetails(mapId,width,depth,obstacles=[]){
    if(!safe(x,z,1))continue;
    ticks.push([x,.068,z,.16,.008,.028,random()*Math.PI]);
   }
+  // Brass corner inlays use existing batches; no additional draw calls.
+  for(const [x,z,sx,sz] of [[4,4,1,1],[width-4,4,-1,1],[4,depth-4,1,-1],[width-4,depth-4,-1,-1]]){
+   for(let i=0;i<3;i++){
+    const offset=1.1+i*.55;
+    corners.push([x+sx*offset,.068,z+sz*offset,.36,.016,.36,Math.PI/4]);
+   }
+  }
   batch(root,registrations,0xd5a854,{metalness:.56,roughness:.34});
   batch(root,corners,0x9e7138,{metalness:.67,roughness:.3});
   batch(root,ticks,0x7f6754,{metalness:.28,roughness:.57});
@@ -99,6 +107,8 @@ export function createMapSurfaceDetails(mapId,width,depth,obstacles=[]){
    const x=2+random()*(width-4),z=2+random()*(depth-4);
    if(!safe(x,z,.4))continue;
    vias.push([x,.034,z,.20,.02,.20,0]);
+   // Small dark solder aperture layered over the existing metal pad.
+   if(i%2===0)traces.push([x,.047,z,.082,.008,.082,0]);
   }
   // Pin rows around each real obstacle's chip footprint. These are thin
   // copper pads on the floor, not a new obstacle or invisible hitbox.
