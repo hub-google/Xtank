@@ -229,11 +229,21 @@ export class Game {
     // Ground-aimed artillery: use the distance of the first visible enemy along the aim ray; otherwise land at max range.
     const arcTarget=w.arc?this.tanks.filter(v=>v.alive&&v.id!==t.id&&(this.mode==='FFA'||v.team!==t.team)&&!(v.kind==='S'&&v.abilityTime>0)).map(v=>{const x=v.x-t.x,z=v.z-t.z;return {along:x*dx+z*dz,across:Math.abs(x*dz-z*dx)};}).filter(v=>v.along>2&&v.along<=w.range&&v.across<=Math.min(2,w.splash*.5)).sort((a,b)=>a.along-b.along)[0]:null;
     const arcRange=w.arc?Math.max(2,Math.min(w.range,arcTarget?arcTarget.along-.95:w.range)):undefined;
-    this.projectiles.push({id:++this.nextBullet,owner:t.id,team:t.team,kind:t.weapon,
+    // Snapshot class power/temporary attack buff when the weapon is fired.
+    // Mines, artillery splash and direct projectiles must obey the same rule.
+    const powerScale=TANKS[t.kind].power*(t.abilityTime>0&&TANKS[t.kind].ability==='nitro'?1.2:1);
+    this.projectiles.push({id:++this.nextBullet,owner:t.id,team:t.team,kind:t.weapon,powerScale,
       x:w.mine?t.x:t.x+dx*.95,z:w.mine?t.z:t.z+dz*.95,
       vx:dx*w.speed,vz:dz*w.speed,travel:0,age:0,y:w.mine?.13:.84,arcRange,alive:true});
     this.events.push({type:'fire',x:t.x,z:t.z,owner:t.id,weapon:t.weapon});
     return true;
+  }
+  shotPower(b){
+    if(Number.isFinite(b.powerScale)&&b.powerScale>0)return b.powerScale;
+    // Backward-compatible with older saved combat snapshots lacking powerScale.
+    const owner=this.tanks.find(t=>t.id===b.owner);
+    if(!owner)return 1;
+    return TANKS[owner.kind].power*(owner.abilityTime>0&&TANKS[owner.kind].ability==='nitro'?1.2:1);
   }
   hit(t,damage,owner,weapon=null){
     if(!t.alive||this.ended||damage<=0)return;
@@ -275,7 +285,7 @@ export class Game {
     if(w.splash>0){
       for(const t of this.tanks){
         const d=Math.hypot(t.x-b.x,t.z-b.z);
-        if(t.alive&&t.id!==b.directHit&&d<w.splash+RADIUS&&this.lineClear(b.x,b.z,t.x,t.z,{allowImpactOrigin:true}))this.hit(t,w.damage*clamp(1-d/(w.splash+RADIUS),.2,1),b.owner,b.kind);
+        if(t.alive&&t.id!==b.directHit&&d<w.splash+RADIUS&&this.lineClear(b.x,b.z,t.x,t.z,{allowImpactOrigin:true}))this.hit(t,w.damage*clamp(1-d/(w.splash+RADIUS),.2,1)*this.shotPower(b),b.owner,b.kind);
       }
     }
   }
@@ -484,13 +494,12 @@ export class Game {
         const x0=b.x,z0=b.z,dirX=b.vx/w.speed,dirZ=b.vz/w.speed;
         const steps=Math.ceil(Math.hypot(WIDTH,DEPTH)/.12);
         const candidates=this.tanks.filter(t=>t.alive&&t.id!==b.owner&&(this.mode==='FFA'||t.team!==b.team));
-        const source=this.tanks.find(t=>t.id===b.owner);
         for(let i=1;i<=steps;i++){
           const x=x0+dirX*i*.12,z=z0+dirZ*i*.12;
           if(this.blocked(x,z,w.radius))break;
           b.x=x;b.z=z;
           const target=candidates.find(t=>tankHit(x,z,t,w.radius));
-          if(target){this.hit(target,w.damage*TANKS[source?.kind||'X'].power*(source?.abilityTime>0&&TANKS[source.kind].ability==='nitro'?1.2:1),b.owner,b.kind);break;}
+          if(target){this.hit(target,w.damage*this.shotPower(b),b.owner,b.kind);break;}
         }
         this.events.push({type:'beam',weapon:b.kind,owner:b.owner,x:x0,z:z0,endX:b.x,endZ:b.z});
         b.alive=false;continue;
@@ -530,7 +539,7 @@ export class Game {
         }
         if(w.proximity&&this.tanks.some(t=>t.alive&&t.id!==b.owner&&(this.mode==='FFA'||t.team!==b.team)&&Math.hypot(t.x-b.x,t.z-b.z)<=w.proximity&&this.lineClear(b.x,b.z,t.x,t.z))){b.alive=false;this.detonate(b);break;}
          const hit=b.y>1.5+w.radius?undefined:this.tanks.find(t=>t.alive&&t.id!==b.owner&&(this.mode==='FFA'||t.team!==b.team)&&tankHit(b.x,b.z,t,w.radius));
-        if(hit){b.directHit=hit.id;this.hit(hit,w.damage*TANKS[this.tanks.find(t=>t.id===b.owner)?.kind||'X'].power*(this.tanks.find(t=>t.id===b.owner)?.abilityTime>0&&TANKS[this.tanks.find(t=>t.id===b.owner)?.kind||'X'].ability==='nitro'?1.2:1),b.owner,b.kind);
+        if(hit){b.directHit=hit.id;this.hit(hit,w.damage*this.shotPower(b),b.owner,b.kind);
           b.alive=false;this.detonate(b);break;}
       }
     }
