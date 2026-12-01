@@ -61,8 +61,11 @@ export class OnlineConnection {
   });
   ws.addEventListener('error',()=>{if(ws===this.socket)this.onStatus('無法連接伺服器；確認主機網址與防火牆');});
   ws.addEventListener('close',()=>{
+   // Retired sockets can close after a new socket has joined. Ignore stale
+   // close events before touching the active heartbeat or reconnection state.
+   if(this.socket!==ws)return;
    clearInterval(this.pingTimer);this.pingTimer=null;
-   if(this.manual||this.socket!==ws)return;
+   if(this.manual)return;
    this.onStatus('伺服器斷線，正在嘗試恢復…');
    if(!this.disconnectedAt)this.disconnectedAt=Date.now();
    if(this.roomId&&(this.token||this.intent?.type==='SPECTATE')&&Date.now()-this.disconnectedAt<29_000){
