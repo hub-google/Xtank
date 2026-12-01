@@ -1,7 +1,7 @@
 import './account.css';
 import {mountGaragePreview} from './garage-preview.js';
 import {loadBindings} from './controls.js';
-import {TANKS,WEAPONS} from './simulation.js';
+import {TANKS,WEAPONS,ITEMS} from './simulation.js';
 import {equipmentIcon} from './equipment-icon.js';
 import {GUEST_ITEMS,GUEST_WEAPONS,readPracticeGear,savePracticeGear} from './guest-gear.js';
 import {parseRecoveryCallback,validateRecoveryPasswords} from './auth-recovery.js';
@@ -235,6 +235,35 @@ function bar(){
  <button type="button" data-action="logout">登出</button></div>
  <nav class="xtank-account-nav">${[...[['home','總覽'],['garage','機庫'],['inventory','背包配裝'],['shop','商店'],['ledger','交易紀錄'],['rank','排行榜'],['friends','好友'],['settings','設定']],...(session?.needsAccountUpgrade||session?.user?.is_anonymous?[['upgrade','升級正式帳號']]:[])].map(([id,t])=>button(t,'tab:'+id,id===tab?'active':'')).join('')}</nav>`;
 }
+function arsenalReference(){
+ // The codex explains every implemented weapon and item without bypassing
+ // ownership or inventing merchant prices for products not on sale.
+ const offers=new Set((catalog?.offers||[]).map(o=>o.weapon_id||o.item_id));
+ const owned=new Set((dashboard?.inventory||[]).filter(v=>Number(v.quantity)>0).map(v=>v.weapon_id||v.item_id));
+ const weaponType=w=>w.mine?(w.hidden?'隱形地雷':'接觸地雷'):
+  w.arc&&w.proximity?'曲射空爆':w.proximity?'空爆高射炮':
+  w.arc?'曲射':w.beam?'遠距雷射':w.homing?'追蹤飛彈':'直線射擊';
+ const status=id=>owned.has(id)?'已持有':offers.has(id)?'商城販售中':'尚未上架';
+ const weaponCard=([id,w])=>'<details class="arsenal-card"><summary>'+equipmentIcon(id)+
+  '<span><strong>'+escaped(w.name)+'</strong><small>'+escaped(weaponType(w))+' · '+escaped(status(id))+'</small></span></summary>'+
+  '<dl><dt>傷害</dt><dd>'+escaped(w.damage)+'</dd>'+
+  '<dt>射程</dt><dd>'+(w.mine?'接觸觸發':escaped(w.range)+' 公尺')+'</dd>'+
+  '<dt>冷卻</dt><dd>'+escaped(w.cooldown)+' 秒</dd>'+
+  '<dt>彈量</dt><dd>'+(w.ammo<0?'無限':escaped(w.ammo))+'</dd>'+
+  (w.splash?'<dt>爆炸範圍</dt><dd>'+escaped(w.splash)+' 公尺</dd>':'')+
+  (w.proximity?'<dt>空爆距離</dt><dd>'+escaped(w.proximity)+' 公尺</dd>':'')+
+  '</dl></details>';
+ const itemCard=([id,item])=>'<details class="arsenal-card"><summary>'+
+  equipmentIcon(id)+'<span><strong>'+escaped(item.name)+'</strong>'+
+  '<small>'+escaped(status(id))+'</small></span></summary>'+
+  '<dl><dt>冷卻時間</dt><dd>'+escaped(item.cooldown)+' 秒</dd>'+
+  '<dt>道具槽</dt><dd>裝備後可選擇使用</dd></dl></details>';
+ return '<details class="arsenal-reference"><summary>戰鬥圖鑑｜25 種武器、11 種道具（點擊展開）</summary>'+
+  '<p>完整遊戲規則圖鑑，非可購買清單。僅有實際持有並裝備的武器及道具可投入正式對戰；未上架商品不提供虛構售價。</p>'+
+  '<h3>武器</h3><div class="arsenal-book-grid">'+Object.entries(WEAPONS).map(weaponCard).join('')+'</div>'+
+  '<h3>道具</h3><div class="arsenal-book-grid">'+Object.entries(ITEMS).map(itemCard).join('')+'</div>'+
+  '</details>';
+}
 function panel(){
  if(tab==='upgrade')return `<h2>將匿名遊客升級成正式帳號</h2>
  <p>綁定信箱並驗證後設定密碼，會沿用目前的玩家 ID、背包和進度。
@@ -282,7 +311,7 @@ function panel(){
  }).join('');
  const inventory=(dashboard.inventory||[]).map(x=>{const item=catalog.weapons.find(v=>v.weapon_id===x.weapon_id)||catalog.items.find(v=>v.item_id===x.item_id);const label=escaped(item?.display_name||x.weapon_id||x.item_id||x.cosmetic_id),kind=x.weapon_id||x.item_id;return '<div class="shop-owned" title="'+label+'" aria-label="'+label+' × '+escaped(x.quantity)+'">'+(kind?equipmentIcon(kind):'<span class="shop-unknown-item">?</span>')+'<b>×'+escaped(x.quantity)+'</b><span class="shop-owned-caption">'+label+'</span></div>';}).join('')||'<p class="shop-owned-empty">目前沒有已購買物品</p>';
  const balance=dashboard.wallet.find(x=>x.currency_code==='COIN')?.balance??0;
- return `<div class="classic-shop-screen"><div class="classic-window-title">商城大廳</div><h2 class="classic-shop-heading">軍火商城</h2><div class="classic-shop"><section class="shop-catalog" aria-label="商品選擇"><div class="shop-tools"><label>商品分類 <select id="shopCategory"><option value="all">全部</option><option value="weapon">武器</option><option value="ammo">彈藥</option><option value="item">道具</option></select></label></div><section data-shop-group="weapon"><h4>武器</h4><div class="shop-tiles">${tiles('weapon')}</div></section><section data-shop-group="ammo"><h4>彈藥</h4><div class="shop-ammo-notice">目前沒有獨立上架的彈藥商品</div></section><section data-shop-group="item"><h4>道具</h4><div class="shop-tiles">${tiles('item')}</div></section></section><section class="shop-inspect"><div class="classic-shop-logo"><strong>X<span> TANK</span></strong><small>ONLINE</small><b>SHOP</b></div><h3>道具情報</h3>${panels}<p id="shopNoSelection"${offers.length?' hidden':''}>商店暫無上架商品</p><p class="classic-shop-sale-note">出售功能尚未開放，價格不會自行推算。</p></section><aside class="shop-inventory"><h3>個人持有物品</h3><div class="shop-owned-list">${inventory}</div><div class="shop-balance">金幣 <strong>${escaped(balance)}</strong></div></aside></div></div>`;
+ return `<div class="classic-shop-screen"><div class="classic-window-title">商城大廳</div><h2 class="classic-shop-heading">軍火商城</h2><div class="classic-shop"><section class="shop-catalog" aria-label="商品選擇"><div class="shop-tools"><label>商品分類 <select id="shopCategory"><option value="all">全部</option><option value="weapon">武器</option><option value="ammo">彈藥</option><option value="item">道具</option></select></label></div><section data-shop-group="weapon"><h4>武器</h4><div class="shop-tiles">${tiles('weapon')}</div></section><section data-shop-group="ammo"><h4>彈藥</h4><div class="shop-ammo-notice">目前沒有獨立上架的彈藥商品</div></section><section data-shop-group="item"><h4>道具</h4><div class="shop-tiles">${tiles('item')}</div></section></section><section class="shop-inspect"><div class="classic-shop-logo"><strong>X<span> TANK</span></strong><small>ONLINE</small><b>SHOP</b></div><h3>道具情報</h3>${panels}<p id="shopNoSelection"${offers.length?' hidden':''}>商店暫無上架商品</p><p class="classic-shop-sale-note">出售功能尚未開放，價格不會自行推算。</p></section><aside class="shop-inventory"><h3>個人持有物品</h3><div class="shop-owned-list">${inventory}</div><div class="shop-balance">金幣 <strong>${escaped(balance)}</strong></div></aside></div>${arsenalReference()}</div>`;
  }
  if(tab==='ledger')return `<h2>交易紀錄與歷史戰績</h2><p>以下皆由正式資料庫讀取，單機與自架 LAN 對戰不產生正式獎勵。</p><div id="xtankLedgerContent">正在讀取交易紀錄…</div>`;
  if(tab==='rank')return `<h2>2026 賽季排行榜</h2>
