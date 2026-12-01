@@ -377,7 +377,7 @@ export class Game {
         // When the flag is free, converge on its actual position, not a kill.
         gx=this.flag.x;gz=this.flag.z;
       }else if(holder.id===t.id){
-        // A flag carrier must SURVIVE for 180 continuous seconds. Do not charge toward
+        // A flag carrier must SURVIVE fifteen seconds. Do not charge toward
         // the nearest enemy as an ordinary deathmatch bot would do.
         const safeX=t.team===RED?WIDTH*.18:WIDTH*.82;
         gx=t.team===RED?Math.min(t.x,safeX):Math.max(t.x,safeX);
@@ -531,12 +531,12 @@ export class Game {
         const h=this.tanks.find(t=>t.id===this.flag.holder);
         if(!h||!h.alive){this.flag.holder=null;this.flag.respawn=0;this.flag.holdTime=0;}
         else {this.flag.x=h.x;this.flag.z=h.z;this.flag.holdTime+=dt;
-          // Hold the neutral flag for 180 consecutive seconds to earn each point.
-          // The holder keeps the flag after scoring; death drops it where killed.
-          if(this.flag.holdTime>=180){
+          // Earn a flag point only after taking the neutral flag back to your base.
+          const homeX=(h.team===RED?4:44)*MAP_SCALE,homeZ=13*MAP_SCALE_Z;
+          if(Math.hypot(h.x-homeX,h.z-homeZ)<=9){
             this.scores[h.team]++;h.score++;this.events.push({type:'flagScore',team:h.team,id:h.id});
             if(this.scores[h.team]>=this.target)this.ended=true;
-            this.flag.holdTime=0;
+            this.flag.respawn=2;this.flag.holder=null;this.flag.holdTime=0;
           }}
 
       } else {
