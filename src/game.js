@@ -371,6 +371,20 @@ function tankModel(t){
    const point=new THREE.Mesh(new THREE.ConeGeometry(.26,.40,4),new THREE.MeshBasicMaterial({color:0xffde69}));
    point.position.set(0,1.96,0);point.rotation.z=Math.PI;group.add(point);
   }
+  if(t.id!=='player'){
+   const bar=new THREE.Group();bar.name='npc-health-shield-billboard';
+   bar.position.set(0,2.15,0);
+   const bg=new THREE.Mesh(new THREE.PlaneGeometry(1.34,.34),
+     new THREE.MeshBasicMaterial({color:0x0b111b,transparent:true,opacity:.8,depthWrite:false,side:THREE.DoubleSide}));
+   bg.position.z=-.01;bar.add(bg);
+   const hpFill=new THREE.Mesh(new THREE.PlaneGeometry(1.20,.095),
+     new THREE.MeshBasicMaterial({color:0x5cdc86,depthWrite:false,side:THREE.DoubleSide}));
+   hpFill.position.set(0,.072,.01);bar.add(hpFill);
+   const shieldFill=new THREE.Mesh(new THREE.PlaneGeometry(1.20,.062),
+     new THREE.MeshBasicMaterial({color:0x62baf7,depthWrite:false,side:THREE.DoubleSide}));
+   shieldFill.position.set(0,-.075,.012);bar.add(shieldFill);
+   group.add(bar);group.userData.statusBillboard={bar,hpFill,shieldFill};
+  }
   group.userData.teamRing=teamRing;scene.add(group);return group;
 }
 function bulletModel(b){
@@ -571,6 +585,18 @@ function viewUpdate(dt){
     m.userData.turret.rotation.y=t.aimYaw-t.yaw;
     animateTankVisual(m,t,dt,performance.now()/1000);
     m.userData.teamRing.material.color.setHex(match.mode==='FFA'?(t.id==='player'?0xffde69:0xff7b70):TEAM_COLORS[t.team%TEAM_COLORS.length]);
+    const billboard=m.userData.statusBillboard;
+    if(billboard){
+      const h=Math.max(0,Math.min(1,t.hp/Math.max(1,t.maxHp)));
+      const sh=Math.max(0,Math.min(1,t.shield/Math.max(1,t.maxShield)));
+      billboard.hpFill.scale.x=Math.max(.001,h);
+      billboard.hpFill.position.x=-(1-h)*.60;
+      billboard.hpFill.material.color.setHex(h>.55?0x5cdc86:h>.27?0xf7c267:0xf06d67);
+      billboard.shieldFill.scale.x=Math.max(.001,sh);
+      billboard.shieldFill.position.x=-(1-sh)*.60;
+      const heading=m.getWorldQuaternion(new THREE.Quaternion());
+      billboard.bar.quaternion.copy(heading.invert().multiply(camera.quaternion));
+    }
     const effectRing=m.userData.effectRing;
     if(effectRing){
       const stunned=t.stunTime>0,slowed=t.slowTime>0,draining=t.vampireTime>0;
