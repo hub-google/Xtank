@@ -1087,8 +1087,9 @@ if(!window.xtankHost)el('hostServerButton').hidden=true;
 async function establishNetwork(action){
   const vehicle=window.xtankAccount?.getActiveVehicle?.();const localQA=window.xtankAccount?.isQaGuest?.();if(!vehicle&&!localQA)return window.xtankAccount?.show?.();
   const address=el('serverAddress').value.trim();
-  if(!address&&action==='CREATE'&&vehicle){start();return;}
-  if(!address){onlineStatus('目前尚未設定多人伺服器；請先輸入 wss:// 遊戲主機網址，單機模式可直接開始。');return;}
+  // Multiplayer creation must never silently fall back to an offline AI match.
+  // Offline practice is the separate explicit startButton action.
+  if(!address){onlineStatus('目前沒有可用的多人連線主機，尚未建立房間。若要單機練習，請使用「立即與 AI 對戰」。');return;}
   if(location.protocol==='https:'&&!address.startsWith('wss://')){onlineStatus('HTTPS 網站只能連接安全的 wss:// 遊戲主機。');return;}
   const trusted=officialWss&&new URL(address).href===new URL(officialWss).href;const accessToken=trusted&&window.xtankAccount?.getAccessToken?await window.xtankAccount.getAccessToken().catch(()=>null):null;
  spectating=false;online?.close();match=null;paused=true;networkSlot=null;
