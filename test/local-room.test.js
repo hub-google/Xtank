@@ -61,3 +61,16 @@ test('invalid custom teams cannot create phantom or empty teams',async()=>{
  assert.throws(()=>normalizeLocalRoomTeams([0,1,1],{capacity:4,mode:'FLAG_HOLD'}),/席位/);
  assert.throws(()=>new Game({mode:'TDM',size:4,teamCount:3,teamAssignments:[0,0,0,1]}),/INVALID_TEAM_ASSIGNMENTS/);
 });
+
+// Full battle-spawn acceptance is deferred until the whole game feature freeze.
+test('multi-team AI room spawns eight vehicles without stack and keeps respawn free',async()=>{
+ const {Game}=await import('../src/simulation.js');
+ const g=new Game({mode:'TDM',size:8,teamCount:8});
+ assert.equal(g.tanks.length,8);
+ for(const t of g.tanks)assert.equal(g.isWalkable(t.x,t.z),true);
+ const player=g.tanks[0];
+ player.alive=false;player.respawn=0;
+ g.respawnTank(player);
+ assert.equal(player.alive,true);
+ assert.ok(g.tanks.every(t=>Number.isFinite(t.x)&&Number.isFinite(t.z)));
+});

@@ -94,7 +94,9 @@ const TEAM_SPAWNS=[
  [...SPAWN_RED,...scaleSpawns([[5,3],[5,10],[5,22],[5,29]])],
  [...SPAWN_BLUE,...scaleSpawns([[43,3],[43,10],[43,22],[43,29]])]
 ];
-const FFA_SPAWNS=scaleSpawns([[4,5],[44,5],[4,27],[44,27],[12,4],[36,28]]);
+// More legal, spaced respawn candidates than the maximum eight vehicles;
+// players should not become stuck dead because six spawn markers are occupied.
+const FFA_SPAWNS=scaleSpawns([[4,5],[44,5],[4,27],[44,27],[12,4],[36,28],[12,28],[36,4],[24,1.6],[24,30.4],[6,16],[42,16]]);
 const FLAG_SPAWNS=scaleSpawns([[24,12.8],[24,19.2],[19,16],[29,16]]);
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const len=(x,z)=>Math.hypot(x,z)||1;
@@ -131,7 +133,7 @@ export class Game {
     const kinds=['X','D','M','R','H','A','O','S'];
     this.tanks=[tank('player',selectedTank,RED,4*MAP_SCALE,13*MAP_SCALE_Z)];
     if(mode==='FFA'||(mode==='TDM'&&this.teamCount>2)){
-      const points=[...FFA_SPAWNS.slice(1),...scaleSpawns([[12,28],[36,4],[24,1.6]])];
+      const points=FFA_SPAWNS.slice(1);
       const count=Math.max(2,Math.min(8,Number.isInteger(size)?size:4));
       for(let i=0;i<count-1;i++){const t=tank('bot'+i,kinds[(i+1)%8],mode==='FFA'?i+1:(i+1)%this.teamCount,...points[i]);this.tanks.push(t);}
     } else {
