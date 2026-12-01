@@ -7,6 +7,7 @@ import {yawAfterPlayerRespawn} from './respawn-aim.js';
 import {createArenaBackdrop} from './world-environment.js';
 import {createMapSurfaceDetails} from './map-surface-details.js';
 import {batchStaticBoxes} from './static-box-batch.js';
+import {ceramicDimensions,notebookDimensions} from './desk-props.js';
 import {createMuzzleFlash,visibleCombatEffect} from './combat-fx.js';
 import {readPracticeGear} from './guest-gear.js';
 import {chessBoardTiles} from './map-geometry.js';
@@ -95,11 +96,11 @@ const mat=(c,rough=.7,metal=0)=>new THREE.MeshStandardMaterial({color:c,roughnes
 // Locally generated material maps: no copied artwork or network asset requests.
 function surfaceTexture(kind){
  const c=document.createElement('canvas');
- const resolution=kind==='cup'?1024:kind==='wood'||kind==='circuit'||kind==='chess'?512:256;
+ const resolution=kind==='wood'||kind==='circuit'||kind==='chess'?512:256;
  c.width=c.height=resolution;
  const ctx=c.getContext('2d');ctx.scale(resolution/256,resolution/256);let seed=7919;
  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
- ctx.fillStyle=kind==='wood'?'#c4a17e':kind==='paper'?'#f6f1de':kind==='cup'?'#f0e7d4':kind==='chess'?'#e3e3e3':'#8caaa3';ctx.fillRect(0,0,256,256);
+ ctx.fillStyle=kind==='wood'?'#c4a17e':kind==='paper'?'#f6f1de':kind==='chess'?'#e3e3e3':'#8caaa3';ctx.fillRect(0,0,256,256);
  if(kind==='wood'){
   for(let i=0;i<230;i++){const y=rand()*256;ctx.strokeStyle=i%3?'rgba(79,43,23,.075)':'rgba(255,232,193,.12)';ctx.lineWidth=.30+rand()*1.2;ctx.beginPath();ctx.moveTo(0,y);for(let x=0;x<=256;x+=8)ctx.lineTo(x,y+Math.sin(x*.035+i)*1.25+Math.sin(x*.12+i*.4)*.55);ctx.stroke();}
   for(let i=0;i<1300;i++){ctx.fillStyle=i%2?'rgba(65,45,29,.055)':'rgba(255,248,222,.09)';ctx.fillRect(rand()*256,rand()*256,1+rand()*4,.45);}
@@ -107,24 +108,33 @@ function surfaceTexture(kind){
   for(let i=0;i<3000;i++){ctx.fillStyle=i%2?'rgba(40,40,40,.055)':'rgba(255,255,255,.10)';ctx.fillRect(rand()*256,rand()*256,.4+rand()*2,.4+rand()*2);}
  }else if(kind==='paper'){
   for(let i=0;i<1100;i++){ctx.fillStyle=i%2?'rgba(110,90,65,.08)':'rgba(255,255,255,.20)';ctx.fillRect(rand()*256,rand()*256,1+rand()*2,1);}
- }else if(kind==='cup'){
-  // Distinct self-made ceramic artwork for the huge cup scenery.
-  const band=ctx.createLinearGradient(0,0,256,0);
-  band.addColorStop(0,'#c7c2b8');band.addColorStop(.25,'#f4efe1');
-  band.addColorStop(.62,'#e3dacf');band.addColorStop(1,'#c1b9ac');
-  ctx.fillStyle=band;ctx.fillRect(0,0,256,256);
-  ctx.fillStyle='#466078';ctx.fillRect(0,35,256,14);ctx.fillRect(0,215,256,9);
-  ctx.fillStyle='#d19b52';ctx.fillRect(0,52,256,4);ctx.fillRect(0,202,256,4);
-  ctx.textAlign='center';ctx.fillStyle='#304b61';ctx.font='bold 24px Arial,sans-serif';
-  ctx.fillText('X-TANK',64,131);ctx.fillText('X-TANK',192,131);
-  ctx.font='11px Arial,sans-serif';ctx.fillText('BATTLE COFFEE',64,153);ctx.fillText('BATTLE COFFEE',192,153);
-  ctx.strokeStyle='rgba(92,73,54,.10)';ctx.lineWidth=1;
-  for(let i=0;i<70;i++){const y=rand()*256;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(256,y+rand()*1.5);ctx.stroke();}
+
  }else{
   ctx.strokeStyle='rgba(19,73,64,.28)';ctx.lineWidth=1;for(let i=0;i<256;i+=16){ctx.strokeRect(i,0,1,256);ctx.strokeRect(0,i,256,1);}
   ctx.fillStyle='rgba(235,215,142,.42)';for(let x=8;x<256;x+=32)for(let y=8;y<256;y+=32){ctx.beginPath();ctx.arc(x,y,1.5,0,Math.PI*2);ctx.fill();}
  }
- const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(kind==='cup'?1:kind==='wood'?12:3,kind==='cup'?1:kind==='wood'?18:3);t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(kind==='wood'?12:3,kind==='wood'?18:3);t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
+}
+// The cylindrical surface is many times wider than it is high. Generate a
+// wide unwrap at its physical aspect ratio, not a square stretched logo.
+function ceramicTexture(d){
+ const canvas=document.createElement('canvas');
+ canvas.width=d.textureWidth;canvas.height=d.textureHeight;
+ const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+ ctx.fillStyle='#ede7d8';ctx.fillRect(0,0,w,h);
+ for(const [y,height,color] of [[.12,.055,'#466078'],[.18,.012,'#d19b52'],[.82,.018,'#d19b52'],[.855,.035,'#466078']]){
+  ctx.fillStyle=color;ctx.fillRect(0,y*h,w,height*h);
+ }
+ for(const fraction of [.25,.75]){
+  ctx.save();ctx.translate(w*fraction,h*.50);ctx.scale(d.inkScale,1);
+  ctx.strokeStyle='#c28c42';ctx.lineWidth=3;ctx.strokeRect(-125,-43,250,86);
+  ctx.fillStyle='#304b61';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font='bold 36px Arial,sans-serif';ctx.fillText('X-TANK',0,-9);
+  ctx.font='14px Arial,sans-serif';ctx.fillText('BATTLE COFFEE',0,22);
+  ctx.restore();
+ }
+ const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;
+ t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
 }
 const wood=mat(0xb59476),paper=mat(0xe5dfcc),bluePaper=mat(0x526784);
 wood.map=surfaceTexture('wood');wood.bumpMap=wood.map;wood.bumpScale=.013;
@@ -231,14 +241,25 @@ function buildLevel(mapId,obstacles){
       else material=o.name.includes('notebook')?bluePaper:pencilMat;
       // Recess circuit casing by 3 cm per face so metallic relief remains visible inside the authoritative footprint.
       const recess=mapId==='circuit'?.06:0;
-      box(o.x2-o.x1-recess,o.height,o.z2-o.z1-recess,material,(o.x1+o.x2)/2,o.height/2,(o.z1+o.z2)/2,levelGroup);
-      if(o.name.includes('notebook')){
-        for(let j=1;j<=5;j++)box(o.x2-o.x1-.04,.035,o.z2-o.z1-.03,paper,(o.x1+o.x2)/2,o.height*.22+j*.23,(o.z1+o.z2)/2,levelGroup);
-        box(o.x2-o.x1+.2,.08,o.z2-o.z1+.2,paper,(o.x1+o.x2)/2,o.height+.04,(o.z1+o.z2)/2,levelGroup);
-        for(let i=0;i<5;i++){
-          const strip=box(o.x2-o.x1-1,.018,.015,mat(0xabbdd5),(o.x1+o.x2)/2,o.height+.089,o.z1+.8+i*.7,levelGroup);
-          strip.castShadow=false;
+      const isNotebook=mapId==='desk'&&o.name.includes('notebook');
+      if(!isNotebook)box(o.x2-o.x1-recess,o.height,o.z2-o.z1-recess,material,(o.x1+o.x2)/2,o.height/2,(o.z1+o.z2)/2,levelGroup);
+      if(isNotebook){
+        const w=o.x2-o.x1,h=o.height,d=o.z2-o.z1,cx=(o.x1+o.x2)/2,cz=(o.z1+o.z2)/2;
+        const p=notebookDimensions(w,h,d);
+        const edgePaper=mat(0xc4bca7,.91),binding=mat(0x304562,.76);
+        box(w,p.cover,d,bluePaper,cx,p.cover/2,cz,levelGroup);
+        box(p.pagesWidth,p.pagesHeight,p.pagesDepth,paper,cx,h/2,cz,levelGroup);
+        box(w,p.cover,d,bluePaper,cx,h-p.cover/2,cz,levelGroup);
+        box(w*.035,p.pagesHeight,d,binding,o.x1+w*.0175,h/2,cz,levelGroup);
+        for(let j=1;j<=18;j++){
+          const y=p.cover+p.pagesHeight*j/19;
+          for(const sign of [-1,1]){
+           box(p.pagesWidth,.012,.023,edgePaper,cx,y,cz+sign*(p.pagesDepth*.5+.010),levelGroup).castShadow=false;
+          }
+          box(.023,.012,p.pagesDepth,edgePaper,cx+p.pagesWidth*.5+.010,y,cz,levelGroup).castShadow=false;
         }
+        box(w*.45,.014,d*.30,paper,cx,h+.007,cz-d*.19,levelGroup).castShadow=false;
+        for(let i=0;i<5;i++)box(w*.34,.012,.035,steel,cx,h+.020,cz-d*.29+i*d*.045,levelGroup).castShadow=false;
       }else if(mapId==='desk'){
         // Pencil obstacles retain their authoritative rectangular footprint.
         // Model the hexagonal shaft's visible facets, ferrule and eraser
@@ -295,12 +316,20 @@ function buildLevel(mapId,obstacles){
     } else if(mapId==='chess'){
       levelGroup.add(createChessPieceVisual(o));
     } else if(mapId==='desk'){
-      const cup=mat(0xffffff,.38,.05),coffee=mat(0x4a291b,.35);
-      cup.map=surfaceTexture('cup'); // Printed ceramic ink must not become relief geometry.
-      const wall=new THREE.Mesh(new THREE.CylinderGeometry(o.r,o.r*.86,o.height,24,1,true),cup);
-      wall.material.side=THREE.DoubleSide;wall.position.set(o.x,o.height/2,o.z);wall.castShadow=true;wall.receiveShadow=true;levelGroup.add(wall);
-      cylinder(o.r*.88,.07,coffee,o.x,o.height-.20,o.z,levelGroup);
-      const rim=new THREE.Mesh(new THREE.TorusGeometry(o.r*.965,.055,6,28),cup);rim.rotation.x=Math.PI/2;rim.position.set(o.x,o.height,o.z);levelGroup.add(rim);
+      const dimensions=ceramicDimensions(o.r,o.height);
+      const {baseRadius,thickness}=dimensions;
+      const cup=mat(0xffffff,.31,.04),glaze=mat(0xece7db,.27,.04),coffee=mat(0x4a291b,.42);
+      cup.map=ceramicTexture(dimensions);
+      const wall=new THREE.Mesh(new THREE.CylinderGeometry(o.r,baseRadius,o.height,96,1,true),cup);
+      wall.position.set(o.x,o.height/2,o.z);wall.castShadow=true;wall.receiveShadow=true;levelGroup.add(wall);
+      const inside=glaze.clone();inside.side=THREE.BackSide;
+      const liner=new THREE.Mesh(new THREE.CylinderGeometry(o.r-thickness,baseRadius-thickness,o.height,96,1,true),inside);
+      liner.position.copy(wall.position);liner.receiveShadow=true;levelGroup.add(liner);
+      const fillY=o.height*.84;
+      const coffeeRadius=baseRadius+(o.r-baseRadius)*fillY/o.height-thickness;
+      cylinder(coffeeRadius,.07,coffee,o.x,fillY,o.z,levelGroup);
+      const rim=new THREE.Mesh(new THREE.RingGeometry(o.r-thickness,o.r,96),glaze);
+      rim.rotation.x=-Math.PI/2;rim.position.set(o.x,o.height,o.z);rim.castShadow=true;rim.receiveShadow=true;levelGroup.add(rim);
     } else {
       const cap=mat(0x476d7a,.3,.65);
       cylinder(o.r,o.height,cap,o.x,o.height/2,o.z,levelGroup,o.r*.94);
