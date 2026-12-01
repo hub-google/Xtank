@@ -656,11 +656,21 @@ function rosterView(){
  content.querySelectorAll('[data-preview-tank]').forEach(btn=>btn.onclick=()=>{const sel=$('#vehicleCreate select');if(!sel)return;sel.value=btn.dataset.previewTank;sel.dispatchEvent(new Event('change',{bubbles:true}));content.querySelectorAll('[data-preview-tank]').forEach(b=>b.classList.toggle('is-preview',b===btn));});
  content.querySelectorAll('[data-roster-page]').forEach(btn=>btn.onclick=()=>{rosterPage=Math.max(0,Math.min(pages-1,rosterPage+(btn.dataset.rosterPage==='next'?1:-1)));draw();});
  $('#vehicleCreate select').onchange=e=>{const sel=$('#rosterPreview select');if(sel){sel.value=e.target.value;sel.dispatchEvent(new Event('change'));content.querySelector('.vehicle-showcase h2').textContent=e.target.value+'-TANK';}};
- $('#vehicleCreate').onsubmit=e=>{e.preventDefault();const form=e.target;run(async()=>{await vehicleRpc('create',{name:form.elements.name.value.trim(),tank_id:form.elements.tank_id.value});await reload();rosterPage=Math.floor(Math.max(0,vehicles.length-1)/4);draw();msg('坦克已建立')})};
+ $('#vehicleCreate').onsubmit=e=>{e.preventDefault();const form=e.target;const name=form.elements.name.value.trim();if(!name){msg('請輸入坦克名稱');return;}if(vehicles.length>=20){msg('每個帳號最多建立 20 台坦克');return;}run(async()=>{await vehicleRpc('create',{name,tank_id:form.elements.tank_id.value});await reload();rosterPage=Math.floor(Math.max(0,vehicles.length-1)/4);draw();msg('坦克已建立')})};
  $('#vehicleLogout').onclick=()=>run(async()=>{const token=await getToken().catch(()=>null);if(token)await rest('/auth/v1/logout?scope=local',{method:'POST',token}).catch(()=>{});saveSession(null);dashboard=null;catalog=null;tab='home';draw();});
  content.querySelectorAll('[data-enter]').forEach(btn=>btn.onclick=()=>run(async()=>{const id=btn.dataset.enter;await vehicleRpc('select',{vehicle_id:id});activeVehicle=vehicles.find(v=>v.vehicle_id===id);await reload();if(!activeVehicle)throw Error('坦克未選取');gate();hide();document.dispatchEvent(new CustomEvent('xtank-vehicle-entered'));}));
  content.querySelectorAll('[data-upgrade]').forEach(btn=>btn.onclick=()=>run(async()=>{const [id,attribute]=btn.dataset.upgrade.split(':');await vehicleRpc('upgrade',{vehicle_id:id,attribute});await reload();msg('升級成功');}));
- content.querySelectorAll('[data-equip]').forEach(form=>form.onsubmit=e=>{e.preventDefault();const data=new FormData(form);if(data.getAll('item').length>7){msg('每台坦克最多裝備7種道具');return;}run(async()=>{await vehicleRpc('equip',{vehicle_id:form.dataset.equip,weapons:data.getAll('weapon'),items:data.getAll('item')});await reload();msg('裝備已儲存');})});
+ content.querySelectorAll('[data-equip]').forEach(form=>form.onsubmit=e=>{
+  e.preventDefault();
+  const data=new FormData(form),weapons=data.getAll('weapon'),items=data.getAll('item');
+  if(weapons.length===0){msg('每台坦克至少需要裝備一種武器');return;}
+  if(weapons.length>7||new Set(weapons).size!==weapons.length){msg('最多裝備 7 種不同武器');return;}
+  if(items.length>7||new Set(items).size!==items.length){msg('最多裝備 7 種不同道具');return;}
+  run(async()=>{
+    await vehicleRpc('equip',{vehicle_id:form.dataset.equip,weapons,items});
+    await reload();msg('裝備已儲存');
+  });
+ });
 }
 
 if(!qaGuest){gate();show();}else document.body.classList.remove('xtank-boot');
