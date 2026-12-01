@@ -68,7 +68,7 @@ export function createProjectileVisual(kind,definition){
   if(isFire)for(let i=0;i<3;i++)ball(r*.27,hot,Math.sin(i*2.1)*r*.66,-r*(.7+i*.17),Math.cos(i*2.1)*r*.66);
   if(isEMP){band(r*.93,.04,-r*.34,hot);band(r*.93,.04,r*.34,hot);}
   if(isIon){const ring=band(r*1.37,.025,0,hot);ring.rotation.z=Math.PI/3;}
- }else if(category==='flak'){
+ }else if(category==='flak'&&kind!=='nuke'){
   add(new THREE.IcosahedronGeometry(r*1.12,1),shell);
   band(r*.84,.058,0,bright);
   const vanes=kind==='flak_3'?8:kind==='flak_2'?6:4;
