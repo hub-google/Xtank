@@ -23,7 +23,9 @@ test('all weapons have 3D projectile assets and a visible vector equipment icon'
   const visual=createProjectileVisual(id,weapon);
   assert.equal(visual.userData.weaponKind,id);
   assert.ok(visual.children.length>0,id+' has physical visual geometry');
-  assert.ok(visual.children.some(x=>x.isMesh),id+' has at least one mesh');
+  let hasMesh=false;
+  visual.traverse(x=>{if(x.isMesh)hasMesh=true;});
+  assert.ok(hasMesh,id+' has at least one 3D mesh');
   const svg=equipmentIcon(id);
   assert.match(svg,/<svg/);
   assert.ok(svg.includes('viewBox="0 0 64 64"'));
