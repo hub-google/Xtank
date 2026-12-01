@@ -130,13 +130,18 @@
             <input type="checkbox" id="highContrastToggle"> 高對比介面
           </label>
         </div>
-        <details class="online-box" aria-label="多人連線" id="onlineOptions" open>
-          <summary>多人房間大廳 · 開房／加入</summary>
+        <details class="online-box" aria-label="對戰房間設定" id="onlineOptions" open>
+          <summary>對戰房間 · 設定與開戰</summary>
           <div class="online-content">
-          <h2>建立或加入房間</h2>
+          <h2>對戰規則與房間設定</h2>
           <div class="network-grid">
             <label id="playerNameField">你的名稱 <input id="playerName" maxlength="20" value="Player" autocomplete="off"></label>
-            <label id="serverAddressField">伺服器 WebSocket 網址 <input id="serverAddress" value="" placeholder="wss://你的遊戲伺服器" spellcheck="false"></label>
+            <details id="advancedNetworkSetup" class="xtank-network-advanced">
+              <summary>進階：連線自架多人伺服器</summary>
+              <label id="serverAddressField">伺服器 WebSocket 網址
+                <input id="serverAddress" value="" placeholder="wss://你的遊戲伺服器" spellcheck="false">
+              </label>
+            </details>
             <label>建立房間名稱 <input id="roomName" maxlength="32" placeholder="例如：週末坦克大戰" autocomplete="off"></label>
             <label>房間人數 <select id="roomCapacity"><option value="2">2 人</option><option value="3">3 人</option><option value="4">4 人</option><option value="5">5 人</option><option value="6">6 人</option><option value="7">7 人</option><option value="8" selected>8 人</option></select></label>
 <label>對戰時間（分鐘） <input id="roomMinutes" type="number" min="1" max="60" step="1" value="10"></label>
@@ -144,18 +149,18 @@
             <label>先達擊殺數 <input id="roomKillTarget" type="number" min="1" max="200" step="1" value="30"></label>
             <label>人頭數分隊 <select id="roomTeamCount"><option value="2">2 隊</option><option value="3">3 隊</option><option value="4">4 隊</option><option value="5">5 隊</option><option value="6">6 隊</option><option value="7">7 隊</option><option value="8">8 隊（每人一隊）</option></select></label>
 <label>房間規則 <select id="ruleClass"><option value="growth">經典成長房（套用坦克升級）</option><option value="standard">標準競技房（不套用升級）</option></select></label>
-            <label>房間代碼（加入時填寫） <input id="roomCode" maxlength="6" placeholder="例如 A1B2C3" spellcheck="false"></label>
-            <label>房間密碼（選填） <input id="roomPassword" type="password" maxlength="40" autocomplete="off" placeholder="公開房間留空"></label>
+            <label id="roomCodeField">房間代碼（加入時填寫） <input id="roomCode" maxlength="6" placeholder="例如 A1B2C3" spellcheck="false"></label>
+            <label id="roomPasswordField">房間密碼（選填） <input id="roomPassword" type="password" maxlength="40" autocomplete="off" placeholder="公開房間留空"></label>
           </div>
           <div class="network-buttons">
             <button id="hostServerButton" class="secondary" type="button">在本機開啟 LAN 伺服器</button>
-            <button id="makeRoomButton" class="secondary" type="button">建立多人房間</button>
+            <button id="makeRoomButton" class="primary" type="button">建立本機 AI 房間</button>
             <button id="joinRoomButton" class="secondary" type="button">加入房間</button>
             <button id="quickMatchButton" class="primary" type="button">快速加入／建立公開房</button>
             <button id="listRoomsButton" class="secondary" type="button">公開房間列表</button>
             <button id="spectateRoomButton" class="secondary" type="button">觀戰公開房（輸入房碼）</button>
           </div>
-          <p class="net-status" id="networkStatus" role="status" aria-live="polite">先開啟 LAN 伺服器，或輸入可連線的其他伺服器網址。</p>
+          <p class="net-status" id="networkStatus" role="status" aria-live="polite">本機 AI 可直接開房，不需要伺服器。完成房間設定後即可進入對戰。</p>
           <div id="publicRoomList" role="region" aria-label="公開房間列表" hidden></div>
           <div id="networkLobby" hidden>
             <p id="roomDetails"></p><p id="roomPeople"></p><p id="networkLatency" aria-live="off">連線延遲：讀取中</p>
