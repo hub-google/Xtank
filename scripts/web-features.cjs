@@ -92,6 +92,52 @@ async function main(){
     await page.screenshot({path:'feature-results/item-'+event+'.png'});
    });
   }
+  // Exercise all five advanced consumables via the real keyboard controls.
+  // Equipping them through the normal saved practice loadout is not a cheat:
+  // no simulation state, health, clock, NPC or score is modified by Playwright.
+  for(const item of ['battlefield','vampire','ammo_double','stun','slow']){
+   await check('item-'+item,async()=>{
+    await page.evaluate(item=>{
+     const weapon=item==='ammo_double'?'flak':'hurricane';
+     localStorage.setItem('xtank_practice_gear_v1',JSON.stringify({
+      weapon,slots:[item],items:{[item]:true}
+     }));
+    },item);
+    await start('X',2);
+    if((await page.evaluate(()=>window.xtankDiagnostics().match.tanks[0].itemSlots[0]))!==item)
+     throw Error('Selected special consumable did not enter the actual room');
+
+    let startingHp=null,startingAmmo=null;
+    if(item==='vampire'){
+     await page.keyboard.press('e');
+     await wait(()=>window.xtankDiagnostics().events.some(e=>e.type==='ability'&&e.id==='player'));
+     startingHp=await page.evaluate(()=>window.xtankDiagnostics().match.tanks[0].hp);
+    }
+    if(item==='ammo_double'){
+     await page.keyboard.down('Control');
+     try{await wait(()=>window.xtankDiagnostics().events.some(e=>e.type==='fire'&&e.owner==='player'&&e.weapon==='flak'))}
+     finally{await page.keyboard.up('Control')}
+     startingAmmo=await page.evaluate(()=>window.xtankDiagnostics().match.tanks[0].ammo.flak);
+     if(!(startingAmmo>0&&startingAmmo<16))throw Error('A real finite-ammo flak shot was not consumed');
+    }
+
+    await page.keyboard.press('F1');await page.keyboard.press('Space');
+    await wait(item=>window.xtankDiagnostics().events.some(e=>e.type==='itemEffect'&&e.item===item&&e.id==='player'),item);
+    await wait(({item,startingHp,startingAmmo})=>{
+     const match=window.xtankDiagnostics().match,p=match.tanks[0];
+     const enemy=match.tanks.find(t=>t.id!=='player');
+     if(!p||!enemy)return false;
+     if(item==='battlefield')return !enemy.alive&&p.kills>=1;
+     if(item==='vampire')return p.vampireTime>0&&p.hp>startingHp&&enemy.hp<enemy.maxHp;
+     if(item==='ammo_double')return p.ammo.flak===startingAmmo*2;
+     if(item==='stun')return enemy.stunTime>0;
+     if(item==='slow')return enemy.slowTime>0;
+     return false;
+    },{item,startingHp,startingAmmo});
+    await page.screenshot({path:'feature-results/item-'+item+'.png',timeout:45000});
+   });
+  }
+  await page.evaluate(()=>localStorage.removeItem('xtank_practice_gear_v1'));
   for(const [tank,ability] of [['X','nitro'],['D','nitro'],['M','accel'],['R','defense'],['A','radar'],['S','invisible']]){
    await check('ability-'+ability,async()=>{
     await start(tank);await page.keyboard.press('e');
