@@ -337,8 +337,12 @@ export class Game {
       this.events.push({type:'itemEffect',item,id:t.id,x:t.x,z:t.z});
     }else if(item==='ammo_double'){
       let changed=false;
-      for(const [weapon,w] of Object.entries(WEAPONS)){
-        if(w.ammo<0)continue;
+      // In official matches, only double ammunition for this vehicle's
+      // equipped weapons. Do not silently grant reserves to unowned guns.
+      const carried=Array.isArray(t.equippedWeapons)?t.equippedWeapons:Object.keys(WEAPONS);
+      for(const weapon of carried){
+        const w=WEAPONS[weapon];
+        if(!w||w.ammo<0)continue;
         const before=t.ammo[weapon]||0,after=Math.min(9999,before*2);
         if(after>before){t.ammo[weapon]=after;changed=true;}
       }
