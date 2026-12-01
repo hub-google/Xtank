@@ -92,6 +92,16 @@
         </nav>
 <section class="lobby-chat" aria-label="大廳聊天"><h2>大廳聊天室</h2><p id="globalChatStatus" role="status">尚未連線</p><div id="globalChatLog" role="log" aria-live="polite"></div><button id="globalChatConnect" class="secondary" type="button">重新連線</button><form id="globalChatForm"><input id="globalChatInput" maxlength="140" required autocomplete="off" placeholder="輸入大廳訊息"><button type="submit" disabled id="globalChatSend">發送</button></form></section>
         <button id="startButton" class="primary" type="button">立即與 AI 對戰</button>
+        <section id="localRoomPanel" class="xtank-local-room" hidden aria-label="本機 AI 房間">
+          <h2>本機 AI 房間</h2>
+          <p class="xtank-local-notice">僅在此瀏覽器進行練習，其他真人無法加入；不發放正式金幣或經驗。</p>
+          <p id="localRoomSummary" aria-live="polite"></p>
+          <ol id="localRoomRoster" class="xtank-local-roster" aria-label="本機房間參賽席位"></ol>
+          <div class="xtank-local-actions">
+            <button id="startLocalRoomButton" class="primary" type="button">開始本機 AI 對戰</button>
+            <button id="cancelLocalRoomButton" class="secondary" type="button">返回大廳</button>
+          </div>
+        </section>
         <p class="web-play-note">登入後選擇坦克。預設第一人稱：點擊戰場鎖定滑鼠瞄準；WASD 移動、Ctrl／左鍵射擊、F1–F7 選道具、Space／右鍵使用道具、P／Esc 暫停、C 切換鏡頭。</p>
         <div class="web-audio-display"><label>音量 <input id="masterVolume" type="range" min="0" max="100" value="70"> <span id="volumeValue">70%</span></label><button id="fullscreenMenu" class="secondary" type="button">全螢幕</button></div>
         <section class="map-preview" aria-label="目前選取的戰場預覽">
