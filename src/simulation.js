@@ -411,14 +411,20 @@ export class Game {
     let vz=d>4?dz:dz*.1+dx*t.aiStrafe*.7;
     if(this.blocked(t.x+vx/Math.max(1,d)*1.1,t.z+vz/Math.max(1,d)*1.1)){vx=-dz*t.aiStrafe;vz=dx*t.aiStrafe;}
     const [mx,mz]=norm(vx,vz);this.move(t,mx,mz,dt);
-    const a=Math.atan2(-(target.x-t.x),-(target.z-t.z));
-    t.aimYaw=a;
-    const targetInSmoke=this.smokes.some(s=>s.time>0&&Math.hypot(target.x-s.x,target.z-s.z)<s.radius);
-    // Never waste AI ammunition on a target hidden behind solid map cover.
-    // Homing and human shots obey the same authoritative line-of-sight map.
-    if(Math.hypot(target.x-t.x,target.z-t.z)<(WEAPONS[t.weapon]?.range||90)*.85
-      &&this.lineClear(t.x,t.z,target.x,target.z)
-      &&this.rng()<(targetInSmoke?.13:.70))this.fire(t);
+    // Travel toward the objective/nearest enemy, but choose a separate
+    // *visible* shooting target. Otherwise the closest enemy behind cover
+    // makes a bot ignore another enemy standing directly in its line of fire.
+    const range=(WEAPONS[t.weapon]?.range||90)*.85;
+    const shootingTarget=enemies.find(v=>
+      Math.hypot(v.x-t.x,v.z-t.z)<range&&
+      this.lineClear(t.x,t.z,v.x,v.z));
+    const aimingAt=shootingTarget||target;
+    t.aimYaw=Math.atan2(-(aimingAt.x-t.x),-(aimingAt.z-t.z));
+    if(shootingTarget){
+      const targetInSmoke=this.smokes.some(s=>s.time>0&&
+        Math.hypot(shootingTarget.x-s.x,shootingTarget.z-s.z)<s.radius);
+      if(this.rng()<(targetInSmoke?.13:.70))this.fire(t);
+    }
     if(t.hp<t.maxHp*.4&&t.repair>0&&(!t.itemSlots||t.itemSlots[0]==='repair'))this.useItem(t,1);
     if(this.mode==='FLAG_HOLD'&&this.flag.holder===t.id&&!t.boostTime)this.useItem(t,2);
   }
