@@ -393,7 +393,9 @@ function draw(){
   $('#xtankSwitchAccount').onclick=()=>{saveSession(null);dashboard=null;catalog=null;draw()};
   return;
  }
- if(!qaGuest&&(!activeVehicle||tab==='garage'||tab==='inventory')){rosterView();return;}
+ // The vehicle roster is a selection screen. The separate inventory tab must
+  // render its full seven-weapon / seven-item loadout editor, not re-open garage.
+  if(!qaGuest&&(!activeVehicle||tab==='garage')){rosterView();return;}
  content.innerHTML=bar()+`<section class="xtank-account-panel">${panel()}</section>`;
  if(tab==='garage'){
   try{
