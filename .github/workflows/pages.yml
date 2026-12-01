@@ -12,9 +12,9 @@ on:
 permissions:
   contents: read
 concurrency:
-  # Production runs keep evidence; branch QA cancels superseded versions.
-  group: ${{ github.ref == 'refs/heads/main' && format('xtank-pages-{0}', github.sha) || format('xtank-dev-{0}', github.ref) }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  # Per-commit identity prevents out-of-order push events from cancelling newer QA.
+  group: xtank-pages-${{ github.sha }}
+  cancel-in-progress: false
 jobs:
   cancel-superseded:
     name: 取消同一分支被取代的測試 Run
