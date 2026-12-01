@@ -7,6 +7,7 @@ import {yawAfterPlayerRespawn} from './respawn-aim.js';
 import {createArenaBackdrop} from './world-environment.js';
 import {createMapSurfaceDetails} from './map-surface-details.js';
 import {batchStaticBoxes} from './static-box-batch.js';
+import {createMuzzleFlash,visibleCombatEffect} from './combat-fx.js';
 import {readPracticeGear} from './guest-gear.js';
 import {chessBoardTiles} from './map-geometry.js';
 import {createChessPieceVisual} from './chess-piece-visuals.js';
@@ -153,6 +154,7 @@ function releaseRenderResources(root){
   const geometry=new Set(),materials=new Set();
   root.traverse(object=>{
     if(!object.isMesh)return;
+    if(object.isInstancedMesh)object.dispose();
     if(object.geometry)geometry.add(object.geometry);
     for(const material of Array.isArray(object.material)?object.material:[object.material]){
       if(material&&!permanentMaterials.has(material))materials.add(material);
@@ -486,7 +488,7 @@ function selectedLocalRoomBots(){
 function start(){
   const vehicle=window.xtankAccount?.getActiveVehicle?.();if(!vehicle&&!window.xtankAccount?.isQaGuest?.())return window.xtankAccount?.show?.();
   el('battleChat').hidden=true;
-  paused=true;qaEvents.length=0;
+  paused=true;qaEvents.length=0;qaEffectFrames.clear();
   spectating=false;
   online?.close();online=null;networkSlot=null;
   try {
@@ -557,6 +559,13 @@ function goHome(){
   el('hud').hidden=true;el('pauseBadge').hidden=true;el('matchInfo').textContent='未開始';
   if(document.pointerLockElement)document.exitPointerLock();
 }
+function muzzleFlash(color,x,z,yaw,size=.2){
+ if(sparks.length>=218)return;
+ const {mesh,corona}=createMuzzleFlash(color,yaw,size);
+ mesh.position.set(x,.82,z);corona.position.copy(mesh.position);
+ scene.add(mesh,corona);
+ sparks.push({mesh,life:.16,total:.16,opacity:.92,muzzle:true},{mesh:corona,life:.10,total:.10,opacity:.85,muzzle:true});
+}
 function flash(color, x, z, size=.22){
   if(sparks.length>=220)return;
   const mesh=new THREE.Mesh(new THREE.SphereGeometry(size,8,7),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9}));
@@ -598,12 +607,13 @@ function blastCloud(x,z,power=1){
 let hitMarkerTimer,lastHitText='',lastHitUntil=0;
 function handleEvents(events){
   for(const e of events){
+    const effectStart=sparks.length;
     battleAudio.event(e,e.id==='player'||e.owner==='player');
     if(e.type==='fire'){
       const colors={hurricane:0xffb45b,death_knight:0xff526e,vulcan:0xfff2cc,plasma:0x769cff,chemical:0x56ffc7,ion_missile:0x58eaff,mine:0xf0d44e,flak:0xffb24c,tomahawk:0xff7357};
       const t=match?.tanks.find(t=>t.id===e.owner);
       const x=e.x-(t?Math.sin(t.aimYaw)*1.0:0),z=e.z-(t?Math.cos(t.aimYaw)*1.0:0);
-      flash(colors[e.weapon]||WEAPONS[e.weapon]?.color||0xffd16c,x,z,e.weapon==='death_knight'?.28:.17);
+      muzzleFlash(colors[e.weapon]||WEAPONS[e.weapon]?.color||0xffd16c,x,z,t?.aimYaw||0,e.weapon==='death_knight'?.30:.21);
     }
     if(e.type==='beam'){
       const dx=e.endX-e.x,dz=e.endZ-e.z,length=Math.hypot(dx,dz);
@@ -680,10 +690,14 @@ function handleEvents(events){
     if(e.type==='death'&&e.id==='player')el('statusText').textContent='坦克被擊毀 · 等待重生';
     if(e.type==='flagPickup')el('statusText').textContent=e.id==='player'?'你拿到旗幟！':'有人拿到旗幟！';
     if(e.type==='flagScore')el('statusText').textContent=e.team===0?'紅隊成功得分！':'藍隊成功得分！';
+    if(qaEffectCapture&&['fire','beam','hit','explosion','death'].includes(e.type)){
+      const key=e.type==='hit'||e.type==='death'||e.type==='fire'||e.type==='beam'?(e.owner==='player'?'player-'+e.type:'npc-'+e.type):e.type;
+      for(let i=effectStart;i<sparks.length;i++)sparks[i].evidence={key,event:{...e,tick:match?.tick}};
+    }
   }
 }
 function viewUpdate(dt){
-  for(const s of sparks){s.life-=dt;s.mesh.material.opacity=Math.max(0,s.life/s.total)*(s.opacity??1);if(s.smoke){s.mesh.position.addScaledVector(s.velocity,dt);s.mesh.scale.setScalar(1+(1-s.life/s.total)*4);}else if(s.velocity){s.velocity.y-=5*dt;s.mesh.position.addScaledVector(s.velocity,dt);s.mesh.position.y=Math.max(.04,s.mesh.position.y);s.mesh.scale.setScalar(Math.max(.15,s.life/s.total));}else if(!s.beam)s.mesh.scale.setScalar(1+(1-s.life/s.total)*2);}
+  for(const s of sparks){s.life-=dt;s.mesh.material.opacity=Math.max(0,s.life/s.total)*(s.opacity??1);if(s.smoke){s.mesh.position.addScaledVector(s.velocity,dt);s.mesh.scale.setScalar(1+(1-s.life/s.total)*4);}else if(s.velocity){s.velocity.y-=5*dt;s.mesh.position.addScaledVector(s.velocity,dt);s.mesh.position.y=Math.max(.04,s.mesh.position.y);s.mesh.scale.setScalar(Math.max(.15,s.life/s.total));}else if(s.muzzle)s.mesh.scale.setScalar(.65+(s.life/s.total)*.65);else if(!s.beam)s.mesh.scale.setScalar(1+(1-s.life/s.total)*2);}
   for(let i=sparks.length-1;i>=0;i--){if(sparks[i].life<=0){removeAndRelease(sparks[i].mesh);sparks.splice(i,1);}}
   if(!match||!match.tanks.length)return;
   // First-person cockpit is animated using the same weapon cooldown as the outside model.
@@ -1007,6 +1021,7 @@ function animate(now){
     if(!cadence||now-lastBattleRender>=cadence){
       viewUpdate(dt);
       renderer.render(scene,camera);
+      captureCombatFrame();
       lastBattleRender=now;
       renderedPreviousFrame=true;
     }
@@ -1484,6 +1499,20 @@ requestAnimationFrame(animate);
 // Read-only diagnostics: real inputs still pass through normal DOM handlers.
 const qaEvents=[];
 const qaNetworkFrames=[];
+// This read-only evidence endpoint is not active on deployed public sites.
+const qaEffectCapture=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&new URLSearchParams(location.search).get('qa_effects')==='1';
+const qaEffectFrames=new Map();
+function captureCombatFrame(){
+ if(!qaEffectCapture||!match)return;
+ const effect=sparks.find(s=>s.evidence&&!qaEffectFrames.has(s.evidence.key)&&visibleCombatEffect(s,camera));
+ if(!effect)return;
+ const {key,event}=effect.evidence;
+ // Captured synchronously from the real WebGL frame, before the drawing buffer
+ // is discarded; no fake images, test-generated geometry or simulation writes.
+ const image=renderer.domElement.toDataURL('image/png');
+ if(image.startsWith('data:image/png;base64,'))qaEffectFrames.set(key,{key,event,renderTick:match.tick,frame:renderer.info.render.frame,camera:cameraMode,image});
+}
+if(qaEffectCapture)Object.defineProperty(window,'xtankCombatFrames',{value:()=>[...qaEffectFrames.values()].map(v=>({...v})),writable:false});
 const qaHandle=handleEvents;
 handleEvents=function(events){
  qaEvents.push(...events.map(e=>({...e,tick:match?.tick})));
