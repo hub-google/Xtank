@@ -239,8 +239,11 @@ export class Game {
     const source=this.tanks.find(x=>x.id===owner);
     if(this.mode!=='FFA'&&source&&source.team===t.team)return;
     if(source&&weapon&&weapon!=='collision')damage*=1+.02*(source.upgrades?.attack||0);
-    if(t.abilityTime>0&&TANKS[t.kind].ability==='defense')damage*=.75;
-    damage*=Math.max(.5,1-.015*(t.upgrades?.defense||0));
+    // 大戰場是必定擊毀的範圍道具：一般技能和升級減傷不得留下存活敵人。
+    if(weapon!=='battlefield'){
+      if(t.abilityTime>0&&TANKS[t.kind].ability==='defense')damage*=.75;
+      damage*=Math.max(.5,1-.015*(t.upgrades?.defense||0));
+    }
     const hpBefore=t.hp;
     if(t.kind==='H'&&(WEAPONS[weapon]?.beam||weapon==='plasma'))damage*=.5;
     const absorb=weapon==='vampire'?0:Math.min(t.shield,damage*(WEAPONS[weapon]?.shieldShare??.7));
