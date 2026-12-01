@@ -5,7 +5,8 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 // All pieces are physical, lit, rotatable geometry; there are no flat image stand-ins.
 // Forward is -Z. Decoration has no effect on hitboxes, movement, weapon counts or stats.
 const material=(color,metalness=.5,roughness=.33,glow=false)=>new THREE.MeshPhysicalMaterial({
- color,metalness,roughness,clearcoat:.42,clearcoatRoughness:.22,
+ color,metalness,roughness:Math.max(.45,roughness),
+ clearcoat:.13,clearcoatRoughness:.60,
  emissive:glow?color:0x000000,emissiveIntensity:glow?.68:0
 });
 

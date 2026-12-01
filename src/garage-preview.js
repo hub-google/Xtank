@@ -20,12 +20,12 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTar
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
  renderer.outputColorSpace=THREE.SRGBColorSpace;
  renderer.toneMapping=THREE.ACESFilmicToneMapping;
- renderer.toneMappingExposure=1.28;
+ renderer.toneMappingExposure=1.14;
  renderer.shadowMap.enabled=true;
  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  root.appendChild(renderer.domElement);
- const light=new THREE.HemisphereLight(0xedf5ff,0x525058,2.2);scene.add(light);
- const sun=new THREE.DirectionalLight(0xfff6e9,3.0);
+ const light=new THREE.HemisphereLight(0xedf5ff,0x525058,1.65);scene.add(light);
+ const sun=new THREE.DirectionalLight(0xfff6e9,2.65);
  sun.position.set(-3,7,5);sun.castShadow=true;
  sun.shadow.mapSize.set(1024,1024);
  sun.shadow.camera.left=-3;sun.shadow.camera.right=3;
@@ -34,9 +34,9 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTar
  sun.shadow.bias=-.0003;
  sun.shadow.normalBias=.015;sun.shadow.radius=3;
  scene.add(sun);
- const rim=new THREE.DirectionalLight(0x99c8ff,1.45);
+ const rim=new THREE.DirectionalLight(0x99c8ff,1.10);
  rim.position.set(3,3,-5);scene.add(rim);
- const fill=new THREE.DirectionalLight(0xffffff,.7);
+ const fill=new THREE.DirectionalLight(0xffffff,.55);
  fill.position.set(4,2,2);scene.add(fill);
  const floor=new THREE.Mesh(new THREE.CylinderGeometry(1.72,1.72,.13,64),
    new THREE.MeshStandardMaterial({color:0x34383f,roughness:.72,metalness:.2}));
