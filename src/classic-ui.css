@@ -84,7 +84,7 @@
 .classic-roster-logo strong{font-weight:1000;color:#f4b439;font-size:24px;letter-spacing:3px;text-shadow:2px 2px #67151b}.classic-roster-logo small{color:#ddd;letter-spacing:4px;font-size:8px}
 .classic-roster-screen .vehicle-showcase h2{margin:5px 0;font-size:13px;letter-spacing:2px}
 .classic-roster-screen .vehicle-showcase #rosterPreview{width:100%;min-height:140px!important;overflow:hidden;background:#101214!important}
-.classic-roster-screen .vehicle-showcase #rosterPreview canvas{width:100%;max-height:235px}
+.classic-roster-screen .vehicle-showcase #rosterPreview canvas{width:100%;height:auto;max-height:none;aspect-ratio:auto}
 .classic-roster-screen .vehicle-showcase p{font-size:10px;margin:3px}
 .classic-roster-screen .vehicle-detail{grid-column:2;grid-row:2;background:#242729!important;border:3px ridge #aab0b2!important;padding:10px!important;max-height:40vh;overflow-y:auto;font-size:11px}
 .classic-roster-screen .vehicle-detail h2{font-size:17px!important;margin:0}
