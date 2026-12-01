@@ -28,3 +28,21 @@ test('the exterior fills the high skyline with map-specific upper geometry',()=>
   assert.ok(tall>=20,id+' high scenery too sparse');
  }
 });
+
+test('all four high walls receive substantial thematic structures',()=>{
+ for(const id of ['desk','chess','circuit']){
+  const width=300,depth=300,group=createArenaBackdrop(id,width,depth),counts=[0,0,0,0];
+  const matrix=new (group.matrix.constructor)();
+  for(const mesh of group.children){
+   for(let i=0;i<mesh.count;i++){
+    mesh.getMatrixAt(i,matrix);
+    const x=matrix.elements[12],y=matrix.elements[13],z=matrix.elements[14];
+    if(y<50)continue;
+    if(x<0)counts[0]++;else if(x>width)counts[1]++;
+    else if(z<0)counts[2]++;else if(z>depth)counts[3]++;
+   }
+   mesh.geometry.dispose();mesh.material.dispose();
+  }
+  assert.ok(counts.every(n=>n>=40),id+' facade sparse: '+counts);
+ }
+});
