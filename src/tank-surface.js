@@ -5,7 +5,7 @@ import * as THREE from 'three';
 export function createTankPatina(kind){
  if(typeof document==='undefined')return null;
  const canvas=document.createElement('canvas');
- canvas.width=canvas.height=256;
+ canvas.width=canvas.height=512;
  const ctx=canvas.getContext('2d',{willReadFrequently:true});
  if(!ctx)return null;
  let seed=(kind.charCodeAt(0)*2654435761)>>>0;
@@ -89,6 +89,11 @@ export function textureTankGeometry(root,kind){
   if(o.material.emissiveIntensity>0)return;
   if(!o.geometry.getAttribute('uv'))return;
   o.material.map=finish;
+  // Shared deterministic micrograin also affects reflected highlights and
+  // raised finish without loading copied source-art textures or extra maps.
+  o.material.roughnessMap=finish;
+  o.material.bumpMap=finish;
+  o.material.bumpScale=.004;
   o.material.needsUpdate=true;
  });
  root.userData.surfaceMap=finish;

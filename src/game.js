@@ -90,8 +90,10 @@ sun.shadow.camera.top=WIDTH*.78;sun.shadow.camera.bottom=-WIDTH*.78;sun.shadow.b
 const mat=(c,rough=.7,metal=0)=>new THREE.MeshStandardMaterial({color:c,roughness:rough,metalness:metal});
 // Locally generated material maps: no copied artwork or network asset requests.
 function surfaceTexture(kind){
- const c=document.createElement('canvas');c.width=c.height=256;
- const ctx=c.getContext('2d');let seed=7919;
+ const c=document.createElement('canvas');
+ const resolution=kind==='cup'?1024:kind==='wood'||kind==='circuit'?512:256;
+ c.width=c.height=resolution;
+ const ctx=c.getContext('2d');ctx.scale(resolution/256,resolution/256);let seed=7919;
  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  ctx.fillStyle=kind==='wood'?'#c4a17e':kind==='paper'?'#f6f1de':kind==='cup'?'#f0e7d4':'#8caaa3';ctx.fillRect(0,0,256,256);
  if(kind==='wood'){
@@ -118,7 +120,8 @@ function surfaceTexture(kind){
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(kind==='cup'?1:kind==='wood'?5:3,kind==='cup'?1:kind==='wood'?8:3);return t;
 }
 const wood=mat(0xb59476),paper=mat(0xe5dfcc),bluePaper=mat(0x526784);
-wood.map=surfaceTexture('wood');paper.map=surfaceTexture('paper');
+wood.map=surfaceTexture('wood');wood.bumpMap=wood.map;wood.bumpScale=.028;
+paper.map=surfaceTexture('paper');paper.bumpMap=paper.map;paper.bumpScale=.007;
 const steel=mat(0x495c6b,.4,.45),pencilMat=mat(0xf0bd48),dark=mat(0x192430);
 function box(w,h,d,material,x,y,z,parent=scene){
   const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
@@ -136,7 +139,7 @@ box(WIDTH+1,2,.85,steel,WIDTH/2,.50,-.3); box(WIDTH+1,2,.85,steel,WIDTH/2,.50,DE
 box(.85,2,DEPTH+1,steel,-.3,.50,DEPTH/2); box(.85,2,DEPTH+1,steel,WIDTH+.3,.50,DEPTH/2);
 const levelGroup=new THREE.Group();scene.add(levelGroup);
 const squareMaterials=[mat(0xe2d6bb),mat(0x576978)];
-const circuitFloor=mat(0x417d70,.5,.2);circuitFloor.map=surfaceTexture('circuit');
+const circuitFloor=mat(0x417d70,.5,.2);circuitFloor.map=surfaceTexture('circuit');circuitFloor.bumpMap=circuitFloor.map;circuitFloor.bumpScale=.012;
 // Keep materials reused by the static arena and shared projectile definitions alive.
 const permanentMaterials=new Set([wood,paper,bluePaper,steel,pencilMat,dark,...squareMaterials,circuitFloor]);
 function releaseRenderResources(root){
@@ -231,7 +234,7 @@ function buildLevel(mapId,obstacles){
       }
     } else if(mapId==='desk'){
       const cup=mat(0xffffff,.28,.05),coffee=mat(0x4a291b,.35);
-      cup.map=surfaceTexture('cup');
+      cup.map=surfaceTexture('cup');cup.bumpMap=cup.map;cup.bumpScale=.008;
       const wall=new THREE.Mesh(new THREE.CylinderGeometry(o.r,o.r*.86,o.height,24,1,true),cup);
       wall.material.side=THREE.DoubleSide;wall.position.set(o.x,o.height/2,o.z);wall.castShadow=true;wall.receiveShadow=true;levelGroup.add(wall);
       cylinder(o.r*.88,.07,coffee,o.x,o.height-.20,o.z,levelGroup);
