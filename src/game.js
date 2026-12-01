@@ -375,10 +375,46 @@ function bulletModel(b){
   const radius=WEAPONS[b.kind].radius*1.5;
   const k=b.kind;
   const w=WEAPONS[k];
+  // Custom original geometry for the two special heavy ordnance types:
+  // a recognizable barbed tracking harpoon and a large arcing artillery shell.
+  if(k==='harpoon_missile'||k==='nuke'){
+    const shell=new THREE.Group();
+    const skin=materialBullets[k];
+    const metal=mat(k==='nuke'?0x596456:0xc1d2e1,.32,.57);
+    const body=new THREE.Mesh(new THREE.CylinderGeometry(radius*.31,radius*.38,k==='nuke'?1.15:.94,12),metal);
+    body.castShadow=false;shell.add(body);
+    const nose=new THREE.Mesh(new THREE.ConeGeometry(radius*(k==='nuke'?.36:.52),k==='nuke'?.50:.43,12),skin);
+    nose.position.y=k==='nuke'?.79:.67; shell.add(nose);
+    if(k==='harpoon_missile'){
+      // Four backward barbs make the fish-spear silhouette recognizable.
+      for(let i=0;i<4;i++){
+        const a=Math.PI*i/2;
+        const barb=new THREE.Mesh(new THREE.ConeGeometry(radius*.20,.35,4),metal);
+        barb.position.set(Math.cos(a)*radius*.32,.33,Math.sin(a)*radius*.32);
+        barb.rotation.z=Math.PI*.72;
+        barb.rotation.y=a;
+        shell.add(barb);
+      }
+      const tail=new THREE.Mesh(new THREE.CylinderGeometry(radius*.13,radius*.23,.22,10),skin);
+      tail.position.y=-.55;shell.add(tail);
+    }else{
+      // The nuclear artillery shell has a distinctive warning band and fins.
+      const warning=mat(0xf4bd3b,.32,.23);
+      const band=new THREE.Mesh(new THREE.TorusGeometry(radius*.35,.055,7,20),warning);
+      band.rotation.x=Math.PI/2;band.position.y=-.12;shell.add(band);
+      for(let i=0;i<4;i++){
+        const a=Math.PI*i/2;
+        const fin=new THREE.Mesh(new THREE.BoxGeometry(radius*.12,.38,radius*.60),skin);
+        fin.position.set(Math.cos(a)*radius*.30,-.48,Math.sin(a)*radius*.30);
+        fin.rotation.y=a;shell.add(fin);
+      }
+    }
+    scene.add(shell);return shell;
+  }
    const geom=w.mine?new THREE.CylinderGeometry(.32,.40,.16,12)
    :k==='vulcan'?new THREE.CapsuleGeometry(.045,.36,3,6)
    :k==='plasma'?new THREE.SphereGeometry(radius*1.4,12,8)
-   :(w.arc||k==='flak')?new THREE.IcosahedronGeometry(radius,1)
+   :(w.arc||w.proximity)?new THREE.IcosahedronGeometry(radius,1)
    :w.homing?new THREE.ConeGeometry(radius*.68,.75,8)
    :new THREE.CapsuleGeometry(radius*.62,k==='death_knight'?.70:.42,3,8);
   const mesh=new THREE.Mesh(geom,materialBullets[k]);
