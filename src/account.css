@@ -43,3 +43,21 @@
 .xtank-garage-preview canvas:active{cursor:grabbing}
 
 .xtank-lobby-locked{visibility:hidden!important;pointer-events:none!important}.xtank-login-gate{background:radial-gradient(ellipse at 50% 20%,#1d3b53,#08121e 65%)}.xtank-login-gate header small{display:none}.xtank-login-gate #xtankAccountClose{display:none}.xtank-login-gate .xtank-account-dialog:has(.xtank-auth){max-width:480px}.xtank-login-gate .xtank-auth [hidden]{display:none!important}.vehicle-header,.vehicle-create{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.vehicle-header h2{margin-right:auto}.vehicle-create label{flex:1;min-width:125px}.vehicle-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:12px}.vehicle-card{background:#18334b;border:1px solid #456b88;border-radius:10px;padding:12px}.vehicle-card h3 small{color:#9fc0d5}.vehicle-upgrades,.vehicle-equip{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}.vehicle-upgrades button{font-size:12px}.vehicle-card button:disabled{opacity:.4}.vehicle-equip input{width:auto;margin:0 4px 0 0}.vehicle-enter{width:100%;margin-top:10px}
+
+/* Compact, expandable arsenal reference; inventory and actual shop are separate. */
+.arsenal-reference{margin:18px 0 0;border:1px solid #54738b;background:#0e263d;border-radius:10px;padding:12px 14px}
+.arsenal-reference>summary{cursor:pointer;font-weight:750;font-size:16px;color:#f8d786;padding:5px 0}
+.arsenal-reference>p{color:#b9d1df;font-size:12px;margin:10px 0 14px}
+.arsenal-reference h3{margin:16px 0 9px;color:#d6eafa}
+.arsenal-book-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:8px}
+.arsenal-card{border:1px solid #345971;border-radius:9px;background:#17344a;min-width:0;overflow:hidden}
+.arsenal-card>summary{display:flex;gap:9px;align-items:center;cursor:pointer;padding:9px;list-style:none}
+.arsenal-card>summary::-webkit-details-marker{display:none}
+.arsenal-card>summary:focus-visible{outline:2px solid #f4dc95;outline-offset:-2px}
+.arsenal-card>summary .equipment-icon{width:44px;height:44px;flex:0 0 44px}
+.arsenal-card>summary span{min-width:0;display:grid;gap:2px;text-align:left}
+.arsenal-card>summary strong{font-size:13px;color:#f6f9fa;line-height:1.3}
+.arsenal-card>summary small{font-size:11px;color:#aac4d9;font-weight:normal}
+.arsenal-card dl{display:grid;grid-template-columns:1fr auto;gap:3px 9px;margin:0;padding:8px 11px 12px;border-top:1px solid #345971;font-size:12px}
+.arsenal-card dt{color:#a7c6d6}.arsenal-card dd{margin:0;color:#fff0ca;text-align:right}
+@media(max-width:640px){.arsenal-book-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.arsenal-card>summary .equipment-icon{width:34px;height:34px;flex-basis:34px}}
