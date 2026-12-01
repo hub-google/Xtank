@@ -1350,6 +1350,17 @@ function connectGlobalChat(){stopGlobalChat();if(!window.xtankAccount?.getActive
 el('globalChatConnect').addEventListener('click',connectGlobalChat);
 el('globalChatForm').addEventListener('submit',async e=>{e.preventDefault();const input=el('globalChatInput'),text=input.value.trim();if(text&&await syncGlobalChat(text)&&input.value.trim()===text)input.value='';});
 const onlineBox=el('onlineOptions');const startButton=el('startButton');startButton.parentNode.insertBefore(onlineBox,startButton);
+function syncTeamChoices(){
+ const capacity=Math.max(2,Math.min(8,Number(el('roomCapacity').value)||8));
+ const teams=el('roomTeamCount');
+ for(const option of teams.options)option.disabled=Number(option.value)>capacity;
+ if(Number(teams.value)>capacity)teams.value=String(capacity);
+}
+el('roomCapacity').addEventListener('change',()=>{
+ syncTeamChoices();
+ if(!el('localRoomPanel').hidden)openLocalRoom();
+});
+syncTeamChoices();
 function showRoomModeFields(){
  const mode=el('modeSelect').value;
  el('roomMinutes').closest('label').hidden=mode==='FLAG_HOLD';
