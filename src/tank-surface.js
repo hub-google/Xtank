@@ -5,7 +5,7 @@ import * as THREE from 'three';
 export function createTankPatina(kind){
  if(typeof document==='undefined')return null;
  const canvas=document.createElement('canvas');
- canvas.width=canvas.height=256;
+ canvas.width=canvas.height=512;
  const ctx=canvas.getContext('2d',{willReadFrequently:true});
  if(!ctx)return null;
  let seed=(kind.charCodeAt(0)*2654435761)>>>0;
@@ -16,7 +16,7 @@ export function createTankPatina(kind){
  const w=canvas.width,h=canvas.height;
  const data=ctx.createImageData(w,h);
  for(let i=0;i<w*h;i++){
-  const grain=(random()-.5)*18;
+  const grain=(random()-.5)*26;
   const streak=Math.sin((i%w)*.24+Math.floor(i/w)*.05)*2.4;
   const shade=Math.max(203,Math.min(253,239+grain+streak));
   const p=i*4;
@@ -25,13 +25,13 @@ export function createTankPatina(kind){
  }
  ctx.putImageData(data,0,0);
  // Only faint directional brushed-metal lines; larger panel seams are geometry.
- for(let i=0;i<90;i++){
+ for(let i=0;i<160;i++){
   let x=random()*w,y=random()*h,length=4+random()*32;
   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+length,y+(random()-.5)*1.1);
   ctx.strokeStyle=i%4===0?'rgba(41,48,53,.19)':'rgba(255,255,255,.32)';
   ctx.lineWidth=.3+random()*.55;ctx.stroke();
  }
- for(let i=0;i<22;i++){
+ for(let i=0;i<54;i++){
   const x=random()*w,y=random()*h;
   ctx.fillStyle='rgba(35,35,40,.09)';
   ctx.fillRect(x,y,1+random()*2,1+random()*1.3);
@@ -39,7 +39,7 @@ export function createTankPatina(kind){
  const tex=new THREE.CanvasTexture(canvas);
  tex.colorSpace=THREE.SRGBColorSpace;
  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
- tex.anisotropy=4;
+ tex.anisotropy=8;
  return tex;
 }
 
@@ -89,6 +89,11 @@ export function textureTankGeometry(root,kind){
   if(o.material.emissiveIntensity>0)return;
   if(!o.geometry.getAttribute('uv'))return;
   o.material.map=finish;
+  // Shared deterministic micrograin also affects reflected highlights and
+  // raised finish without loading copied source-art textures or extra maps.
+  o.material.roughnessMap=finish;
+  o.material.bumpMap=finish;
+  o.material.bumpScale=.007;
   o.material.needsUpdate=true;
  });
  root.userData.surfaceMap=finish;

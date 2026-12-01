@@ -33,8 +33,8 @@ function assert(value,message){if(!value)throw Error(message)}
    console.log('PASS',name);
   }
   await openLobby();
-  await check('three-mode-cards',async()=>{
-   assert(await page.locator('[data-mode-choice]').count()===3,'not all three game mode cards exist');
+  await check('two-mode-cards',async()=>{
+   assert(await page.locator('[data-mode-choice]').count()===2,'expected only headcount and capture-the-flag mode cards');
    assert(await page.locator('#joinRoomButton').isHidden(),'inactive multiplayer join is exposed without WSS');
    assert(await page.locator('#makeRoomButton').innerText()==='建立本機 AI 房間','offline room is not primary');
   });

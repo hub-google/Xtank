@@ -1,9 +1,10 @@
 import './community.css';
+import {friendshipRows,acceptedFriendships} from './friendships.js';
 const BASE='https://fanffwnhkxpfhttylntw.supabase.co';
 const API_KEY='sb_publishable_fsrieSLUXlq-_WDpPY9K_w_eO-dN_jT';
 const safe=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const qs=(x,root=document)=>root.querySelector(x);
-let data=null,friendData=null,tab='clans',busy=false,selectedClan=null,selectedFriend=null;
+let data=null,friendData=null,blockedData=null,friendMatches=[],tab='friends',busy=false,selectedClan=null,selectedFriend=null;
 const menu=qs('#startMenu .panel');
 if(menu){
   const launch=document.createElement('button');
@@ -32,21 +33,56 @@ if(menu){
   async function refresh(){
     try{
       status('正在讀取社群資料…');
-      [data,friendData]=await Promise.all([api('overview'),rpc('xtank_social_api',{p_action:'list'})]);
+      [data,friendData,blockedData]=await Promise.all([api('overview'),rpc('xtank_social_api',{p_action:'list'}),rpc('xtank_blocks_api',{p_action:'list'})]);
       status('');render();
     }catch(e){status(e.message);qs('#xtankCommunityMain').textContent='需要先登入正式玩家帳號。'}
   }
   function form(id,fields,button){
     return '<form id="'+id+'">'+fields+'<button type="submit">'+button+'</button></form>';
   }
-  const friends=()=>friendData?.friends?.filter(f=>f.status==='accepted').map(f=>({
-    id:f.player_id===window.xtankAccount?.getSignedInPlayerId?.()?f.friend_id:f.player_id,
-    name:f.friend_name}))||[];
+  const friends=()=>acceptedFriendships(friendData?.friends,window.xtankAccount?.getSignedInPlayerId?.());
   function render(){
     const nav=qs('#xtankCommunityNav'),main=qs('#xtankCommunityMain');
-    nav.innerHTML=[['clans','公會'],['chat','好友私訊'],['mail','信件'],['notifications','通知'],['report','檢舉']].map(([id,name])=>'<button type="button" data-tab="'+id+'" class="'+(tab===id?'active':'')+'">'+name+'</button>').join('');
+    nav.innerHTML=[['friends','好友管理'],['clans','公會'],['chat','好友私訊'],['mail','信件'],['notifications','通知'],['report','檢舉']].map(([id,name])=>'<button type="button" data-tab="'+id+'" class="'+(tab===id?'active':'')+'">'+name+'</button>').join('');
     nav.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
-    if(tab==='clans'){
+    if(tab==='friends'){
+      const myId=window.xtankAccount?.getSignedInPlayerId?.();
+      const entries=friendshipRows(friendData?.friends,myId);
+      main.innerHTML='<h2>好友邀請與管理</h2><p>可搜尋遊戲暱稱，或用玩家代碼邀請。封鎖會移除好友，解除封鎖不會自動重新成為好友。</p>'+
+        form('xtankFriendSearch','<label>尋找玩家暱稱<input name="query" required minlength="3" maxlength="24" autocomplete="off" placeholder="至少 3 個字元"></label>','搜尋')+
+        '<div id="xtankFriendSearchResults" aria-live="polite"></div>'+
+        form('xtankFriendInvite','<label>對方玩家代碼（UUID）<input name="player_id" required pattern="[0-9a-fA-F-]{36}" autocomplete="off" placeholder="00000000-0000-0000-0000-000000000000"></label>','發送好友邀請')+
+        '<div class="xtank-friend-my-id"><span>我的玩家代碼：<code>'+safe(myId||'尚未登入')+'</code></span><button type="button" id="xtankCopyMyId">複製</button></div>'+
+        '<h3>好友與待處理邀請</h3>'+
+        (entries.map(f=>'<article class="xtank-friend-row"><div><strong>'+safe(f.name)+'</strong><small>'+safe(f.id)+'</small></div><span>'+safe(f.statusLabel)+'</span>'+
+          (f.canAccept?'<button type="button" data-friend-accept="'+safe(f.id)+'">接受邀請</button>':'')+
+          (f.canBlock?'<button type="button" data-friend-block="'+safe(f.id)+'">封鎖</button>':'')+'</article>').join('')||'<p>目前沒有好友或邀請。</p>')+
+        '<h3>封鎖清單</h3>'+
+        ((blockedData?.blocked||[]).map(blocked=>'<article class="xtank-friend-row"><div><strong>'+safe(blocked.name)+'</strong><small>'+safe(blocked.player_id)+'</small></div><button type="button" data-friend-unblock="'+safe(blocked.player_id)+'">解除封鎖</button></article>').join('')||'<p>目前沒有封鎖玩家。</p>');
+      const sendInvite=target=>{if(target===myId)return status('不能邀請自己');run(()=>rpc('xtank_social_api',{p_action:'invite',p_target:target}))};
+      qs('#xtankFriendInvite').onsubmit=e=>{e.preventDefault();sendInvite(e.currentTarget.elements.player_id.value.trim())};
+      qs('#xtankFriendSearch').onsubmit=async e=>{
+        e.preventDefault();if(busy)return;busy=true;
+        const query=e.currentTarget.elements.query.value.trim(),results=qs('#xtankFriendSearchResults');
+        results.textContent='正在搜尋玩家…';
+        try{
+          const matches=await rpc('xtank_find_players',{p_query:query});
+          friendMatches=Array.isArray(matches.players)?matches.players:[];
+          if(!results.isConnected)return;
+          results.innerHTML=friendMatches.map(match=>'<article class="xtank-friend-row"><div><strong>'+safe(match.name)+'</strong><small>'+safe(match.player_id)+'</small></div><button type="button" data-search-invite="'+safe(match.player_id)+'">邀請</button></article>').join('')||'<p>找不到符合的玩家。</p>';
+          results.querySelectorAll('[data-search-invite]').forEach(b=>b.onclick=()=>sendInvite(b.dataset.searchInvite));
+        }catch(error){if(results.isConnected)results.textContent='搜尋失敗：'+error.message;}
+        finally{busy=false}
+      };
+      qs('#xtankCopyMyId').onclick=async()=>{try{if(!myId)throw Error('尚未取得玩家代碼');await navigator.clipboard.writeText(myId);status('已複製玩家代碼');}catch(e){status('無法複製：'+e.message)}};
+      main.querySelectorAll('[data-friend-accept]').forEach(b=>b.onclick=()=>run(()=>rpc('xtank_social_api',{p_action:'accept',p_target:b.dataset.friendAccept})));
+      main.querySelectorAll('[data-friend-block]').forEach(b=>b.onclick=()=>{
+        if(!confirm('封鎖後會移除好友關係，確定封鎖？'))return;
+        run(()=>rpc('xtank_social_api',{p_action:'block',p_target:b.dataset.friendBlock}));
+      });
+      main.querySelectorAll('[data-friend-unblock]').forEach(b=>b.onclick=()=>run(()=>rpc('xtank_blocks_api',{p_action:'unblock',p_target:b.dataset.friendUnblock})));
+
+    }else if(tab==='clans'){
       const own=data.clans||[],list=data.public_clans||[];
       main.innerHTML='<h2>我的公會</h2>'+(own.map(c=>'<article><strong>'+safe(c.name)+'</strong> ['+safe(c.tag)+'] ('+safe(c.role)+') <button data-clan-chat="'+safe(c.clan_id)+'">公會聊天</button><button data-leave="'+safe(c.clan_id)+'">退出／解散</button></article>').join('')||'<p>尚未加入公會</p>')
       +'<h2>公開公會</h2>'+list.map(c=>'<article>'+safe(c.name)+' ['+safe(c.tag)+'] <button data-join="'+safe(c.id)+'">加入</button></article>').join('')

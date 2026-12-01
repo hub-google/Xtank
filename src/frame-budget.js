@@ -9,3 +9,11 @@ export function frameBudget(elapsed,remainder,{frequency=60,maxSteps=6}={}){
  const steps=Math.min(maxSteps,Math.floor(available/quantum+1e-8));
  return {steps,remainder:Math.max(0,available-steps*quantum),skipped:Math.max(0,frame+carry-available)};
 }
+
+// Preserve 20 Hz input/physics on severely slow software GPU systems by
+// dynamically skipping only some WebGL redraws. Normal hardware stays uncapped.
+export function renderCadenceMs({softwareGPU=false,qualityReduced=false,renderFrameLagMs=16}={}){
+ if(!softwareGPU&&!qualityReduced)return 0;
+ const lag=Number.isFinite(renderFrameLagMs)?Math.max(0,renderFrameLagMs):16;
+ return Math.max(48,Math.min(950,lag*2.5));
+}

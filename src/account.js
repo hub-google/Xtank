@@ -289,8 +289,8 @@ function panel(){
  <div class="xtank-inventory">${dashboard.inventory.length?dashboard.inventory.map(x=>`<span>${escaped(x.weapon_id||x.item_id||x.cosmetic_id)} × ${x.quantity}</span>`).join(''):'目前沒有購買的物品'}</div>
  <h3>已儲存配裝</h3>${dashboard.loadouts.length?dashboard.loadouts.map(x=>`<p>${escaped(x.tank_id)} / ${escaped(x.name)} (${x.is_selected?'使用中':'未選'}) <button type="button" data-edit-loadout="${escaped(x.loadout_id)}">載入編輯</button> <button type="button" data-manage-loadout="select:${escaped(x.loadout_id)}" ${x.is_selected?'disabled':''}>設為使用中</button> <button type="button" data-manage-loadout="delete:${escaped(x.loadout_id)}">刪除配裝</button></p>`).join(''):'尚未儲存配裝'}
  <p>戰鬥內仍可按數字鍵 1–7 切換武器；正式對戰需由伺服器讀取已保存的配裝。</p>
- <h3>建立或編輯配裝方案</h3><form id="xtankLoadoutForm">
- <label>坦克<select name="tank_id">${dashboard.tanks.map(t=>`<option value="${escaped(t.tank_id)}">${escaped(t.tank_id)}-TANK</option>`).join('')}</select></label>
+ <h3>為指定坦克裝備／管理同型號預設</h3><p>「套用」更新這台坦克的實際裝備；「儲存預設」僅保存同型號方案，不會自動套用到其他坦克。</p><form id="xtankLoadoutForm">
+ <label>指定坦克<select name="vehicle_id">${vehicles.map(v=>`<option value="${escaped(v.vehicle_id)}" ${v.vehicle_id===activeVehicle?.vehicle_id?'selected':''}>${escaped(v.name)} · ${escaped(v.tank_id)}-TANK</option>`).join('')}</select></label>
  <label>配裝名稱<input name="name" maxlength="40" value="標準配置" required></label>
  <div class="xtank-slot-grid">${Array.from({length:7},(_,i)=>`<label>武器 ${i+1}<select name="weapon_${i+1}">
  <option value="">— 空槽 —</option>${catalog.weapons.filter(w=>['hurricane','death_knight','vulcan','plasma','emp'].includes(w.weapon_id)||dashboard.inventory.some(v=>v.weapon_id===w.weapon_id)).map(w=>`<option value="${escaped(w.weapon_id)}">${escaped(w.display_name)}</option>`).join('')}
@@ -298,7 +298,7 @@ function panel(){
 
  <p>道具最多選 7 格，F1–F7 切換道具，空白鍵或滑鼠右鍵使用。</p>
  <div class="xtank-slot-grid">${Array.from({length:7},(_,i)=>`<label>道具 ${i+1}<select name="item_${i+1}"><option value="">— 空槽 —</option>${catalog.items.filter(x=>dashboard.inventory.some(v=>v.item_id===x.item_id&&v.quantity>0)).map(x=>`<option value="${escaped(x.item_id)}">${escaped(x.display_name)}</option>`).join('')}</select></label>`).join('')}</div>
- <button type="submit">儲存為使用中的配裝</button></form>`;
+ <button type="submit" name="intent" value="equip">套用裝備到這台坦克</button><button type="submit" name="intent" value="save">儲存／更新同型號配裝預設</button></form>`;
  if(tab==='shop'){
  const offers=catalog.offers||[];
  const lookup=o=>catalog.weapons.find(x=>x.weapon_id===o.weapon_id)||catalog.items.find(x=>x.item_id===o.item_id);
@@ -393,7 +393,9 @@ function draw(){
   $('#xtankSwitchAccount').onclick=()=>{saveSession(null);dashboard=null;catalog=null;draw()};
   return;
  }
- if(!qaGuest&&(!activeVehicle||tab==='garage'||tab==='inventory')){rosterView();return;}
+ // The vehicle roster is a selection screen. The separate inventory tab must
+  // render its full seven-weapon / seven-item loadout editor, not re-open garage.
+  if(!qaGuest&&(!activeVehicle||tab==='garage')){rosterView();return;}
  content.innerHTML=bar()+`<section class="xtank-account-panel">${panel()}</section>`;
  if(tab==='garage'){
   try{
@@ -469,11 +471,23 @@ function draw(){
  }));
  const loadoutForm=$('#xtankLoadoutForm');
  if(loadoutForm){
-  loadoutForm.elements.tank_id.addEventListener('change',()=>{delete loadoutForm.dataset.editLoadout});
+  const syncVehicleGear=()=>{
+   const current=vehicles.find(v=>v.vehicle_id===loadoutForm.elements.vehicle_id.value);
+   if(!current)return;
+   for(let i=1;i<=7;i++)for(const [kind,values] of [['weapon',current.weapons],['item',current.items]]){
+    const field=loadoutForm.elements[kind+'_'+i];
+    const selected=values?.[i-1]||'';
+    field.value=[...field.options].some(option=>option.value===selected)?selected:'';
+   }
+  };
+  loadoutForm.elements.vehicle_id.addEventListener('change',()=>{delete loadoutForm.dataset.editLoadout;syncVehicleGear()});
+  syncVehicleGear();
   content.querySelectorAll('[data-edit-loadout]').forEach(button=>button.addEventListener('click',()=>{
    const selected=dashboard.loadouts.find(x=>x.loadout_id===button.dataset.editLoadout);
    if(!selected)return;
-   loadoutForm.elements.tank_id.value=selected.tank_id;
+   const vehicle=vehicles.find(v=>v.vehicle_id===activeVehicle?.vehicle_id&&v.tank_id===selected.tank_id)||vehicles.find(v=>v.tank_id===selected.tank_id);
+   if(!vehicle){msg('尚未建立此型號坦克，無法編輯此預設');return;}
+   loadoutForm.elements.vehicle_id.value=vehicle.vehicle_id;
    loadoutForm.elements.name.value=selected.name;
    loadoutForm.dataset.editLoadout=selected.loadout_id;
    for(let i=1;i<=7;i++)loadoutForm.elements['weapon_'+i].value='';
@@ -492,8 +506,22 @@ function draw(){
  run(async()=>{
   const slots=[...Array.from({length:7},(_,i)=>({slot_type:'weapon',slot_number:i+1,ref:f.elements['weapon_'+(i+1)].value})),
    ...Array.from({length:7},(_,i)=>({slot_type:'item',slot_number:i+1,ref:f.elements['item_'+(i+1)].value}))].filter(v=>v.ref);
-  const saved=await rpcNamed('xtank_save_loadout',{p_tank_id:f.elements.tank_id.value,p_name:f.elements.name.value.trim(),p_slots:slots,p_loadout_id:f.dataset.editLoadout||null});
-  await reload();msg('配裝已儲存：'+saved);
+  const vehicle=vehicles.find(v=>v.vehicle_id===f.elements.vehicle_id.value);
+  if(!vehicle)throw Error('請先選擇自己持有的坦克');
+  const weapons=slots.filter(x=>x.slot_type==='weapon').map(x=>x.ref);
+  const items=slots.filter(x=>x.slot_type==='item').map(x=>x.ref);
+  if(!weapons.length||new Set(weapons).size!==weapons.length||new Set(items).size!==items.length)
+   throw Error('請至少裝備一種武器，且每種武器及道具不得重複');
+  const intent=e.submitter?.value==='save'?'save':'equip';
+  if(intent==='equip'){
+   // An exact vehicle-id RPC controls the next battle. Class-wide presets
+   // never silently alter the equipment of a different owned vehicle.
+   await vehicleRpc('equip',{vehicle_id:vehicle.vehicle_id,weapons,items});
+   await reload();msg('已套用至 '+vehicle.name+'，下一場將使用這些武器與道具');
+  }else{
+   const saved=await rpcNamed('xtank_save_loadout',{p_tank_id:vehicle.tank_id,p_name:f.elements.name.value.trim(),p_slots:slots,p_loadout_id:f.dataset.editLoadout||null});
+   await reload();msg('同型號配裝預設已儲存：'+saved+'；需點「套用裝備」才會影響出戰');
+  }
  });
  });
  if(tab==='ledger'){

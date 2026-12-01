@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {frameBudget} from '../src/frame-budget.js';
+import {frameBudget,renderCadenceMs} from '../src/frame-budget.js';
 test('normal foreground at 60 Hz yields one tick per frame',()=>{
  let remainder=0,total=0;
  for(let i=0;i<3600;i++){const b=frameBudget(1/60,remainder);remainder=b.remainder;total+=b.steps;}
@@ -46,4 +46,14 @@ test('20 Hz browser clock caps long wake-up after suspension',()=>{
  const result=frameBudget(300,0,{frequency:20,maxSteps:6});
  assert.equal(result.steps,6);
  assert.ok(result.skipped>299);
+});
+
+test('adaptive redraw throttles only slow/software GPUs, never the fixed 20 Hz simulation',()=>{
+ assert.equal(renderCadenceMs({softwareGPU:false,qualityReduced:false,renderFrameLagMs:600}),0);
+ assert.equal(renderCadenceMs({softwareGPU:true,renderFrameLagMs:16}),48);
+ assert.equal(renderCadenceMs({qualityReduced:true,renderFrameLagMs:200}),500);
+ assert.equal(renderCadenceMs({softwareGPU:true,renderFrameLagMs:10000}),950);
+ assert.equal(renderCadenceMs({qualityReduced:true,renderFrameLagMs:NaN}),48);
+ const tick=frameBudget(.2,0,{frequency:20,maxSteps:6});
+ assert.equal(tick.steps,4,'render throttling must not change authoritative physics steps');
 });

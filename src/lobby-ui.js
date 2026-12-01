@@ -1,6 +1,6 @@
 import './lobby-ui.css';
 import './classic-ui.css';
-import {localRoomRoster,localRoomSummary} from './local-room.js';
+import {localRoomRoster,localRoomSummary,normalizeLocalRoomTeams,LOCAL_TANK_KINDS} from './local-room.js';
 import {MAPS} from './simulation.js';
 const $=s=>document.querySelector(s);
 const qa=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&new URLSearchParams(location.search).get('qa_guest')==='1';
@@ -13,7 +13,7 @@ if(!qa){
  const side=document.createElement('aside');side.className='lobby-sidebar';side.innerHTML='<nav class="lobby-tabs"><button type="button" data-view="battle" class="selected">對戰大廳</button><button type="button" data-view="settings">快捷鍵與設定</button></nav>';
  side.append(nav);const more=document.createElement('div');more.className='lobby-more';for(const id of ['xtankCommunityOpen','xtankQuestsOpen','xtankAdminOpen']){const e=$('#'+id);if(e){if(id==='xtankCommunityOpen')e.textContent='社群';if(id==='xtankQuestsOpen')e.textContent='任務與獎勵';more.append(e);}}side.append(more);
  const center=document.createElement('section');center.className='lobby-center';const battle=document.createElement('section');battle.className='lobby-battle';root.append(battle);battle.innerHTML='<div class="lobby-heading"><div><h1>對戰大廳</h1><p>選擇戰場，建立或加入房間。</p></div><button type="button" id="lobbyCreateToggle" class="lobby-action">建立房間</button></div><section class="lobby-rooms"><div class="lobby-section-title"><h2>公開房間</h2></div><p id="lobbyEmpty">目前沒有已讀取的房間。</p></section>';
- const modes=document.createElement('section');modes.className='lobby-modes';modes.innerHTML='<div class="lobby-modes-title"><h2>選擇對戰模式</h2><span>GAME MODES</span></div><div class="lobby-mode-grid"><button type="button" data-mode="FFA" class="lobby-mode-card"><small>01 / FREE FOR ALL</small><strong>限時擊殺戰</strong><p>在指定時間內累積最高擊殺數，成為戰場第一名。</p><span>建立此模式　›</span></button><button type="button" data-mode="TDM" class="lobby-mode-card"><small>02 / TEAM DEATHMATCH</small><strong>團隊死鬥</strong><p>與隊友協作，擊敗敵方坦克，率先取得團隊勝利。</p><span>建立此模式　›</span></button><button type="button" data-mode="FLAG_HOLD" class="lobby-mode-card"><small>03 / FLAG CONTROL</small><strong>奪旗戰</strong><p>搶下唯一旗幟，帶回己方基地取得一分。</p><span>建立此模式　›</span></button></div>';battle.querySelector('.lobby-heading').after(modes);
+ const modes=document.createElement('section');modes.className='lobby-modes';modes.innerHTML='<div class="lobby-modes-title"><h2>選擇對戰模式</h2><span>GAME MODES</span></div><div class="lobby-mode-grid"><button type="button" data-mode="TDM" class="lobby-mode-card"><small>01 / TEAM DEATHMATCH</small><strong>人頭數</strong><p>自由分成 2–8 隊，最多一人一隊；最先達到擊殺數的隊伍獲勝。</p><span>建立此模式　›</span></button><button type="button" data-mode="FLAG_HOLD" class="lobby-mode-card"><small>02 / FLAG CONTROL</small><strong>奪旗戰</strong><p>搶下唯一旗幟，帶回己方基地取得一分。</p><span>建立此模式　›</span></button></div>';battle.querySelector('.lobby-heading').after(modes);
  const rooms=battle.querySelector('.lobby-rooms');rooms.querySelector('.lobby-section-title').append($('#listRoomsButton'));rooms.append($('#publicRoomList'));
  const create=document.createElement('section');create.className='lobby-create';create.hidden=true;create.innerHTML='<div class="lobby-section-title"><h2>建立房間</h2><button type="button" id="lobbyCreateClose">返回</button></div>';battle.append(create);
  const summary=online.querySelector('summary');summary.hidden=true;online.open=true;online.querySelector('h2').hidden=true;
@@ -23,28 +23,69 @@ if(!qa){
  create.append(start);start.textContent='開始 AI 對戰';$('#makeRoomButton').textContent='建立房間';$('#joinRoomButton').textContent='加入';$('#quickMatchButton').textContent='快速配對';$('#spectateRoomButton').textContent='觀戰';$('#listRoomsButton').textContent='重新整理';
  const join=document.createElement('div');join.className='lobby-join';join.innerHTML='<h2>加入房間</h2>';const jc=$('#roomCode').closest('label'),pw=$('#roomPassword').closest('label');join.append(jc,pw,$('#joinRoomButton'),$('#quickMatchButton'),$('#spectateRoomButton'));battle.append(join);
  const status=$('#networkStatus');rooms.append(status);status.textContent='尚未連線';const watch=new MutationObserver(()=>{if(/WSS|WebSocket|伺服器網址|多人伺服器/.test(status.textContent)){status.textContent='線上房間暫時無法使用，仍可開始 AI 對戰。';}$('#lobbyEmpty').hidden=!$('#publicRoomList').hidden;});watch.observe(status,{childList:true,characterData:true,subtree:true});watch.observe($('#publicRoomList'),{attributes:true,attributeFilter:['hidden']});
- const onlineAvailable=Boolean($('#serverAddress').value.trim());if(!onlineAvailable){rooms.querySelector('#lobbyEmpty').textContent='目前僅開放 AI 練習房。正式線上房間尚未啟用。';$('#listRoomsButton').hidden=true;join.hidden=true;} 
+ // LAN and custom WSS room controls must respond when the address changes.
+ // Their old visibility was calculated only once while the page loaded,
+ // leaving Join/Quick Match permanently inaccessible after entering a URL.
+ const serverField=$('#serverAddress');
+ const updateLobbyConnectivity=()=>{
+  const connected=Boolean(serverField.value.trim());
+  join.hidden=!connected;
+  $('#listRoomsButton').hidden=!connected;
+  rooms.querySelector('#lobbyEmpty').textContent=connected?'尚未讀取房間；點選「重新整理」取得目前公開房。':'目前僅開放 AI 練習房；亦可在進階設定連線自架 LAN 伺服器。';
+ };
+ serverField.addEventListener('input',updateLobbyConnectivity);
+ serverField.addEventListener('change',updateLobbyConnectivity);
+ updateLobbyConnectivity();
  // Keep all queried controls connected until the final dashboard is mounted.
- const room=$('#networkLobby');const localRoom=document.createElement('section');localRoom.className='lobby-local-room';localRoom.hidden=true;localRoom.innerHTML='<div class="lobby-section-title"><h2>房間等待</h2><button type="button" id="localRoomBack">離開房間</button></div><p id="localRoomInfo"></p><div id="localRoomSeats"></div><p class="lobby-ai-note">AI 練習不發放正式戰績或金幣。</p>';battle.append(create,room,localRoom);localRoom.append(start);center.append(battle,settings);const right=document.createElement('aside');right.className='lobby-right';right.innerHTML='<div class="lobby-selected"><small>目前坦克</small><strong id="lobbyVehicleName">—</strong></div>';right.append(chat);
+ const room=$('#networkLobby');const localRoom=document.createElement('section');localRoom.className='lobby-local-room';localRoom.hidden=true;localRoom.innerHTML='<div class="lobby-section-title"><h2>房間等待</h2><button type="button" id="localRoomBack">離開房間</button></div><p id="localRoomInfo"></p><div id="localRoomSeats"></div><p class="lobby-ai-note" id="localTeamWarning" role="status"></p><p class="lobby-ai-note">AI 練習不發放正式戰績或金幣。</p>';battle.append(create,room,localRoom);localRoom.append(start);center.append(battle,settings);const right=document.createElement('aside');right.className='lobby-right';right.innerHTML='<div class="lobby-selected"><small>目前坦克</small><strong id="lobbyVehicleName">—</strong></div>';right.append(chat);
  const active=$('#activeVehicleLabel');active.hidden=true;brand.append(active);const body=document.createElement('div');body.className='lobby-body';body.append(side,center,right);root.replaceChildren(brand,body);
  const switchView=name=>{battle.hidden=name!=='battle';settings.hidden=name!=='settings';side.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('selected',b.dataset.view===name));};
+ const leaveLocalRoom=()=>{localRoom.hidden=true;start.disabled=false;};
  side.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>switchView(b.dataset.view));
- modes.querySelectorAll('[data-mode]').forEach(button=>button.onclick=()=>{const select=$('#modeSelect');select.value=button.dataset.mode;select.dispatchEvent(new Event('change',{bubbles:true}));modes.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('is-active',b===button));localRoom.hidden=true;create.hidden=false;create.scrollIntoView({block:'nearest'});});
- $('#lobbyCreateToggle').onclick=()=>{localRoom.hidden=true;create.hidden=false;create.scrollIntoView({block:'nearest'});};$('#lobbyCreateClose').onclick=()=>{create.hidden=true;};
- $('#localRoomBack').onclick=()=>{localRoom.hidden=true;create.hidden=true;};
+ modes.querySelectorAll('[data-mode]').forEach(button=>button.onclick=()=>{const select=$('#modeSelect');select.value=button.dataset.mode;select.dispatchEvent(new Event('change',{bubbles:true}));modes.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('is-active',b===button));leaveLocalRoom();create.hidden=false;create.scrollIntoView({block:'nearest'});});
+ $('#lobbyCreateToggle').onclick=()=>{leaveLocalRoom();create.hidden=false;create.scrollIntoView({block:'nearest'});};$('#lobbyCreateClose').onclick=()=>{create.hidden=true;};
+ $('#localRoomBack').onclick=()=>{leaveLocalRoom();create.hidden=true;};
  $('#makeRoomButton').addEventListener('click',event=>{if($('#serverAddress').value.trim())return;event.preventDefault();event.stopImmediatePropagation();const v=window.xtankAccount?.getActiveVehicle?.();if(!v)return;const count=Number(cap.value),mode=$('#modeSelect'),mapSelect=$('#mapSelect');
  const settings={capacity:count,mode:mode.value,mapName:MAPS[mapSelect.value]?.name||'戰場',
   teamCount:Number($('#roomTeamCount').value),minutes:Number($('#roomMinutes').value),
   killTarget:Number($('#roomKillTarget').value),flagTarget:Number($('#roomFlagTarget').value),
   playerName:v.name,tankKind:v.tank_id};
  $('#localRoomInfo').textContent=($('#roomName').value.trim()||v.name+' 的房間')+' · '+localRoomSummary(settings);
+ const teamLimit=mode.value==='FLAG_HOLD'?2:Math.max(2,Math.min(count,settings.teamCount));
  $('#localRoomSeats').replaceChildren(...localRoomRoster(settings).map(seat=>{
   const row=document.createElement('div');row.className='local-seat';
-  const team=seat.team===null?'自由混戰':mode.value==='FLAG_HOLD'?(seat.team===0?'紅隊':'藍隊'):'第'+(seat.team+1)+'隊';
-  row.textContent=(seat.isHuman?seat.name+'（你） · '+seat.tankKind+'-TANK':seat.name)+' · '+team;
+  const name=document.createElement('strong');name.textContent=seat.isHuman?seat.name+'（你） · '+seat.tankKind+'-TANK':seat.name;
+  row.append(name);
+  if(!seat.isHuman){
+   const tankLabel=document.createElement('label');tankLabel.textContent='AI 坦克：';
+   const tankSelect=document.createElement('select');tankSelect.dataset.localTank=String(seat.seat);
+   tankSelect.setAttribute('aria-label','第 '+seat.seat+' 席 AI 坦克');
+   for(const kind of LOCAL_TANK_KINDS){const opt=document.createElement('option');opt.value=kind;opt.textContent=kind+'-TANK';tankSelect.append(opt);}
+   tankSelect.value=seat.tankKind;tankLabel.append(tankSelect);row.append(tankLabel);
+  }
+  if(seat.team===null){const free=document.createElement('span');free.textContent='自由混戰';row.append(free);return row;}
+  const label=document.createElement('label');label.textContent='分配隊伍：';
+  const select=document.createElement('select');select.dataset.localTeam=String(seat.seat);
+  select.setAttribute('aria-label','第 '+seat.seat+' 席隊伍');
+  for(let index=0;index<teamLimit;index++){
+   const opt=document.createElement('option');opt.value=String(index);
+   opt.textContent=mode.value==='FLAG_HOLD'?(index===0?'紅隊':'藍隊'):'第 '+(index+1)+' 隊';
+   select.append(opt);
+  }
+  select.value=String(seat.team);label.append(select);row.append(label);
   return row;
- }));create.hidden=true;localRoom.hidden=false;localRoom.scrollIntoView({block:'nearest'});},true);
- new MutationObserver(()=>{if(!room.hidden){create.hidden=true;localRoom.hidden=true;room.scrollIntoView({block:'nearest'});}}).observe(room,{attributes:true,attributeFilter:['hidden']});
- const sync=()=>{const v=window.xtankAccount?.getActiveVehicle?.();if(v){$('#lobbyVehicleName').textContent=v.name+' / '+v.tank_id+'-TANK';$('#lobbyIdentity').textContent=v.name;switchView('battle');create.hidden=true;localRoom.hidden=true;}};document.addEventListener('xtank-vehicle-entered',sync);sync();
+ }));
+ const warning=$('#localTeamWarning');
+ const validateTeams=()=>{
+  if(mode.value==='FFA'){start.disabled=false;warning.textContent='';return;}
+  try{
+   normalizeLocalRoomTeams([...localRoom.querySelectorAll('select[data-local-team]')].map(s=>s.value),settings);
+   start.disabled=false;warning.textContent='分隊完成；開戰後按此分配實際出戰。';
+  }catch(error){start.disabled=true;warning.textContent=error.message;}
+ };
+ localRoom.querySelectorAll('select[data-local-team]').forEach(s=>s.addEventListener('change',validateTeams));
+ validateTeams();create.hidden=true;localRoom.hidden=false;localRoom.scrollIntoView({block:'nearest'});},true);
+ new MutationObserver(()=>{if(!room.hidden){create.hidden=true;leaveLocalRoom();room.scrollIntoView({block:'nearest'});}}).observe(room,{attributes:true,attributeFilter:['hidden']});
+ const sync=()=>{const v=window.xtankAccount?.getActiveVehicle?.();if(v){$('#lobbyVehicleName').textContent=v.name+' / '+v.tank_id+'-TANK';$('#lobbyIdentity').textContent=v.name;switchView('battle');create.hidden=true;leaveLocalRoom();}};document.addEventListener('xtank-vehicle-entered',sync);sync();
  const styleNav=()=>{const labels={hubGarageButton:'坦克',hubEquipmentButton:'裝備',hubShopButton:'商城',xtankAccountOpen:'帳號'};Object.entries(labels).forEach(([id,text])=>{const e=$('#'+id);if(e)e.textContent=text;});};styleNav();
 }

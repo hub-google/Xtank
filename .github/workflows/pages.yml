@@ -1,7 +1,7 @@
 name: 發布 X-TANK 網頁試玩
 on:
   push:
-    branches: [main]
+    branches: [main, codex/xtank-goal-fix-20261201]
     paths: ['index.html', 'src/**', 'package.json', 'vite.config.js', 'scripts/**', 'test/**', '.github/workflows/pages.yml']
   workflow_dispatch:
     inputs:
@@ -16,9 +16,28 @@ concurrency:
   group: xtank-pages-${{ github.sha }}
   cancel-in-progress: false
 jobs:
+  cancel-superseded:
+    name: 取消同一分支被取代的測試 Run
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: 只取消較舊 Pages 分支測試，不影響進階驗收或 main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/runs" -f branch="$GITHUB_REF_NAME" -f per_page=30 --jq '.workflow_runs[] | [.id,.status] | @tsv' |
+          while read -r run_id state; do
+            if [[ "$run_id" -lt "$GITHUB_RUN_ID" && ( "$state" == "queued" || "$state" == "in_progress" ) ]]; then
+              gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/cancel" >/dev/null || true
+            fi
+          done
   build-and-test:
     name: 編譯、瀏覽器試玩與視覺驗收
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     permissions:
       contents: read
       pages: write
@@ -70,10 +89,12 @@ jobs:
             acceptance-results/
           if-no-files-found: ignore
       - name: 啟用及設定 GitHub Pages
+        if: github.ref == 'refs/heads/main'
         uses: actions/configure-pages@v5
         with:
           enablement: true
       - name: 上傳網站
+        if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist
@@ -125,6 +146,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/prune-actions-runs.py
   deploy:
+    if: github.ref == 'refs/heads/main'
     name: 確認網站成品可見並發布 Pages
     needs: build-and-test
     runs-on: ubuntu-latest

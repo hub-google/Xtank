@@ -46,13 +46,13 @@ export function createMapSurfaceDetails(mapId,width,depth,obstacles=[]){
  };
  if(mapId==='desk'){
   const hairlines=[],heads=[],accents=[];
-  for(let i=0;i<160;i++){
+  for(let i=0;i<850;i++){
    const x=4+random()*(width-8),z=4+random()*(depth-8);
    if(!safe(x,z,.75))continue;
    const length=C(1+random()*9,1,Math.min(width,depth)*.08);
    hairlines.push([x,.012,z,length,.010,.026,(random()-.5)*.12]);
   }
-  for(let i=0;i<40;i++){
+  for(let i=0;i<130;i++){
    const x=3+random()*(width-6),z=3+random()*(depth-6);
    if(!safe(x,z,1))continue;
    const a=(random()-.5)*.9;
@@ -76,7 +76,7 @@ export function createMapSurfaceDetails(mapId,width,depth,obstacles=[]){
    corners.push([x,.068,z,1.6,.016,.20,0]);
    corners.push([x,.068,z,.20,.016,1.6,0]);
   }
-  for(let i=0;i<48;i++){
+  for(let i=0;i<360;i++){
    const x=3+random()*(width-6),z=3+random()*(depth-6);
    if(!safe(x,z,1))continue;
    ticks.push([x,.068,z,.16,.008,.028,random()*Math.PI]);
@@ -86,8 +86,8 @@ export function createMapSurfaceDetails(mapId,width,depth,obstacles=[]){
   batch(root,ticks,0x7f6754,{metalness:.28,roughness:.57});
  }else{
   // Circuit solder vias and micro-routes with a bright copper treatment.
-  const traces=[],vias=[],luminous=[];
-  for(let i=0;i<110;i++){
+  const traces=[],vias=[],luminous=[],chipPins=[];
+  for(let i=0;i<560;i++){
    const x=3+random()*(width-6),z=3+random()*(depth-6);
    if(!safe(x,z,.65))continue;
    const horizontal=random()>.5;
@@ -95,13 +95,26 @@ export function createMapSurfaceDetails(mapId,width,depth,obstacles=[]){
    traces.push([x,.026,z,horizontal?len:.045,.015,horizontal?.045:len,0]);
    if(i%3===0)luminous.push([x,.043,z,horizontal?len*.52:.025,.012,horizontal?.025:len*.52,0]);
   }
-  for(let i=0;i<180;i++){
+  for(let i=0;i<800;i++){
    const x=2+random()*(width-4),z=2+random()*(depth-4);
    if(!safe(x,z,.4))continue;
    vias.push([x,.034,z,.20,.02,.20,0]);
   }
+  // Pin rows around each real obstacle's chip footprint. These are thin
+  // copper pads on the floor, not a new obstacle or invisible hitbox.
+  for(const chip of obstacles.filter(o=>o.type==='box'&&o.name?.includes('chip'))){
+   const count=Math.max(6,Math.min(40,Math.round((chip.x2-chip.x1)/1.8)));
+   for(let n=0;n<count;n++){
+    const x=chip.x1+(chip.x2-chip.x1)*(n+.5)/count;
+    for(const z of [chip.z1-1.3,chip.z2+1.3])if(safe(x,z,.2)){
+     chipPins.push([x,.035,z,.30,.018,1.1,0]);
+     traces.push([x,.027,z+(z<chip.z1?-1.2:1.2),.062,.012,1.35,0]);
+    }
+   }
+  }
   batch(root,traces,0x4d9d89,{metalness:.62,roughness:.35});
   batch(root,vias,0xc6a45b,{metalness:.75,roughness:.23});
+  batch(root,chipPins,0xd5c69c,{metalness:.78,roughness:.24});
   batch(root,luminous,0x40d9bb,{metalness:.20,roughness:.3,emissive:0x0c735f});
  }
  return root;

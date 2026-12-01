@@ -1,13 +1,14 @@
 import {battleAudio} from './audio.js';
 import {version as appVersion} from '../package.json';
 import {CAMERA_MODES,CAMERA_VIEWS,cameraPose,normalizeAimYaw,headingToward} from './camera-presets.js';
+import {normalizeLocalRoomTeams,normalizeLocalRoomBotKinds} from './local-room.js';
 import {TouchLookTracker} from './touch-look.js';
 import {yawAfterPlayerRespawn} from './respawn-aim.js';
 import {createArenaBackdrop} from './world-environment.js';
 import {createMapSurfaceDetails} from './map-surface-details.js';
 import {readPracticeGear} from './guest-gear.js';
 import {chessBoardTiles} from './map-geometry.js';
-import {frameBudget} from './frame-budget.js';
+import {frameBudget,renderCadenceMs} from './frame-budget.js';
 import {GRAPHICS_PRESETS,loadGraphicsQuality,saveGraphicsQuality,loadHighContrast,saveHighContrast} from './graphics-settings.js';
 import {DEFAULT_BINDINGS,ACTION_LABELS,isAllowedCode,assignBinding,normalizeBindings,loadBindings,saveBindings,displayCode} from './controls.js';
 import * as THREE from 'three';
@@ -90,8 +91,10 @@ sun.shadow.camera.top=WIDTH*.78;sun.shadow.camera.bottom=-WIDTH*.78;sun.shadow.b
 const mat=(c,rough=.7,metal=0)=>new THREE.MeshStandardMaterial({color:c,roughness:rough,metalness:metal});
 // Locally generated material maps: no copied artwork or network asset requests.
 function surfaceTexture(kind){
- const c=document.createElement('canvas');c.width=c.height=256;
- const ctx=c.getContext('2d');let seed=7919;
+ const c=document.createElement('canvas');
+ const resolution=kind==='cup'?1024:kind==='wood'||kind==='circuit'?512:256;
+ c.width=c.height=resolution;
+ const ctx=c.getContext('2d');ctx.scale(resolution/256,resolution/256);let seed=7919;
  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  ctx.fillStyle=kind==='wood'?'#c4a17e':kind==='paper'?'#f6f1de':kind==='cup'?'#f0e7d4':'#8caaa3';ctx.fillRect(0,0,256,256);
  if(kind==='wood'){
@@ -118,7 +121,8 @@ function surfaceTexture(kind){
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(kind==='cup'?1:kind==='wood'?5:3,kind==='cup'?1:kind==='wood'?8:3);return t;
 }
 const wood=mat(0xb59476),paper=mat(0xe5dfcc),bluePaper=mat(0x526784);
-wood.map=surfaceTexture('wood');paper.map=surfaceTexture('paper');
+wood.map=surfaceTexture('wood');wood.bumpMap=wood.map;wood.bumpScale=.028;
+paper.map=surfaceTexture('paper');paper.bumpMap=paper.map;paper.bumpScale=.007;
 const steel=mat(0x495c6b,.4,.45),pencilMat=mat(0xf0bd48),dark=mat(0x192430);
 function box(w,h,d,material,x,y,z,parent=scene){
   const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
@@ -136,7 +140,7 @@ box(WIDTH+1,2,.85,steel,WIDTH/2,.50,-.3); box(WIDTH+1,2,.85,steel,WIDTH/2,.50,DE
 box(.85,2,DEPTH+1,steel,-.3,.50,DEPTH/2); box(.85,2,DEPTH+1,steel,WIDTH+.3,.50,DEPTH/2);
 const levelGroup=new THREE.Group();scene.add(levelGroup);
 const squareMaterials=[mat(0xe2d6bb),mat(0x576978)];
-const circuitFloor=mat(0x417d70,.5,.2);circuitFloor.map=surfaceTexture('circuit');
+const circuitFloor=mat(0x417d70,.5,.2);circuitFloor.map=surfaceTexture('circuit');circuitFloor.bumpMap=circuitFloor.map;circuitFloor.bumpScale=.012;
 // Keep materials reused by the static arena and shared projectile definitions alive.
 const permanentMaterials=new Set([wood,paper,bluePaper,steel,pencilMat,dark,...squareMaterials,circuitFloor]);
 function releaseRenderResources(root){
@@ -231,7 +235,7 @@ function buildLevel(mapId,obstacles){
       }
     } else if(mapId==='desk'){
       const cup=mat(0xffffff,.28,.05),coffee=mat(0x4a291b,.35);
-      cup.map=surfaceTexture('cup');
+      cup.map=surfaceTexture('cup');cup.bumpMap=cup.map;cup.bumpScale=.008;
       const wall=new THREE.Mesh(new THREE.CylinderGeometry(o.r,o.r*.86,o.height,24,1,true),cup);
       wall.material.side=THREE.DoubleSide;wall.position.set(o.x,o.height/2,o.z);wall.castShadow=true;wall.receiveShadow=true;levelGroup.add(wall);
       cylinder(o.r*.88,.07,coffee,o.x,o.height-.20,o.z,levelGroup);
@@ -410,6 +414,19 @@ function clearModels(){
   for(const p of sparks)removeAndRelease(p.mesh);
   models=new Map();bulletModels=new Map();zoneModels=new Map();sparks.length=0;
 }
+function selectedLocalRoomTeams(){
+ const room=document.querySelector('.lobby-local-room:not([hidden])');
+ if(!room||el('modeSelect').value==='FFA')return null;
+ const selectors=[...room.querySelectorAll('select[data-local-team]')];
+ return normalizeLocalRoomTeams(selectors.map(select=>select.value),{
+  capacity:Number(el('roomCapacity').value),mode:el('modeSelect').value,teamCount:Number(el('roomTeamCount').value)
+ });
+}
+function selectedLocalRoomBots(){
+ const room=document.querySelector('.lobby-local-room:not([hidden])');
+ if(!room)return null;
+ return normalizeLocalRoomBotKinds([...room.querySelectorAll('select[data-local-tank]')].map(select=>select.value),{capacity:Number(el('roomCapacity').value)});
+}
 function start(){
   const vehicle=window.xtankAccount?.getActiveVehicle?.();if(!vehicle&&!window.xtankAccount?.isQaGuest?.())return window.xtankAccount?.show?.();
   el('battleChat').hidden=true;
@@ -418,7 +435,7 @@ function start(){
   online?.close();online=null;networkSlot=null;
   try {
     clearModels();
-    match=new Game({mode:el('modeSelect').value,selectedTank:el('tankSelect').value,mapId:el('mapSelect').value,seed:Date.now()>>>0,size:Number(el('roomCapacity').value),minutes:Number(el('roomMinutes').value),flagTarget:Number(el('roomFlagTarget').value),killTarget:Number(el('roomKillTarget').value),teamCount:Number(el('roomTeamCount').value)});
+    match=new Game({mode:el('modeSelect').value,selectedTank:el('tankSelect').value,mapId:el('mapSelect').value,seed:Date.now()>>>0,size:Number(el('roomCapacity').value),minutes:Number(el('roomMinutes').value),flagTarget:Number(el('roomFlagTarget').value),killTarget:Number(el('roomKillTarget').value),teamCount:Number(el('roomTeamCount').value),teamAssignments:selectedLocalRoomTeams(),botKinds:selectedLocalRoomBots()});
     buildLevel(match.mapId,match.obstacles);
     const practice=readPracticeGear(window.localStorage);
      officialWeaponAllowlist=vehicle?new Set(vehicle.weapons.filter(k=>allWeaponKeys.includes(k))):null;
@@ -474,6 +491,12 @@ function goHome(){
   online?.close();online=null;networkSlot=null;networkRoomId=null;officialWeaponAllowlist=null;
   officialRound=false;roundSettlementSaved=false;
   el('networkLobby').hidden=true;if(el('localRoomPanel'))el('localRoomPanel').hidden=true;
+  // The authenticated lobby builds a different AI-room panel. Clear it when
+  // returning from battle; otherwise the previous room remains over the hub.
+  const authenticatedRoom=document.querySelector('.lobby-local-room');
+  if(authenticatedRoom)authenticatedRoom.hidden=true;
+  const createPanel=document.querySelector('.lobby-create');
+  if(createPanel)createPanel.hidden=true;
   paused=true;match=null;clearModels();el('startMenu').hidden=false;el('resultMenu').hidden=true;
   el('hud').hidden=true;el('pauseBadge').hidden=true;el('matchInfo').textContent='未開始';
   if(document.pointerLockElement)document.exitPointerLock();
@@ -853,10 +876,23 @@ document.addEventListener('xtank-player-preferences',event=>{
    applyGraphicsQuality();
  }
 });
+// The menu, account and shop have their own UI/garage renderer. Never
+// continuously render the entire battlefield behind those overlays. A game
+// start explicitly renders its first frame, so the scene is not stale in battle.
+// A software rasterizer can starve screenshot capture and controls if every
+// requestAnimationFrame redraws eight highly detailed vehicles. Hardware GPUs
+// retain normal high refresh; software GPUs limit *rendering only*, never
+// the authoritative 20 Hz simulation or input processing.
+// Frame lag is measured on the callback AFTER an actual render; skipped
+// frames never erase the slow-GPU estimate, avoiding cadence oscillations.
+let lastBattleRender=-Infinity,renderLagEstimate=16,renderedPreviousFrame=false;
 function animate(now){
   requestAnimationFrame(animate);
   const elapsed=Math.max(0,(now-last)/1000||0);
   const dt=Math.min(.06,elapsed);last=now;frameMs=elapsed*1000;
+  if(renderedPreviousFrame&&Number.isFinite(frameMs))
+    renderLagEstimate=Math.min(1200,renderLagEstimate*.82+frameMs*.18);
+  renderedPreviousFrame=false;
   // Sleeping browser tabs cannot create a backlog of hundreds of input
   // messages or block the main thread with overdue simulation ticks.
   if(!document.hidden){
@@ -877,9 +913,16 @@ function animate(now){
       if(paused&&!online){accum=0;break;}
     }
   }else accum=0;
-  viewUpdate(dt);
-  if(match&&!el('hud').hidden){hudAccumulator+=dt;if(hudAccumulator>=.1){updateHUD();hudAccumulator=0;}}
-  renderer.render(scene,camera);
+  if(match){
+    if(!el('hud').hidden){hudAccumulator+=dt;if(hudAccumulator>=.1){updateHUD();hudAccumulator=0;}}
+    const cadence=renderCadenceMs({softwareGPU,qualityReduced,renderFrameLagMs:renderLagEstimate});
+    if(!cadence||now-lastBattleRender>=cadence){
+      viewUpdate(dt);
+      renderer.render(scene,camera);
+      lastBattleRender=now;
+      renderedPreviousFrame=true;
+    }
+  }
 }
 window.xtankAudio=battleAudio;
 const volumeSlider=el('masterVolume');
@@ -1361,7 +1404,7 @@ handleEvents=function(events){
 };
 Object.defineProperty(window,'xtankDiagnostics',{value:()=>JSON.parse(JSON.stringify({
  now:performance.now()/1000,gpuRenderer,softwareGPU,frameMs,viewport:{width:innerWidth,height:innerHeight},view:{mode:cameraMode,name:CAMERA_VIEWS[cameraMode].name,yaw:fpsYaw},mapBounds:{width:WIDTH,depth:DEPTH},qualityReduced,graphics:{quality:graphicsQuality,pixelRatio:renderer.getPixelRatio(),shadows:renderer.shadowMap.enabled,highContrast},paused,controls:{bindings,selectedItem,selectedWeapon},online:!!online,networkSlot,networkRoomId,
- match:match?{mode:match.mode,mapId:match.mapId,time:match.time,tick:match.tick,ended:match.ended,
+ match:match?{mode:match.mode,mapId:match.mapId,target:match.target,time:match.time,tick:match.tick,ended:match.ended,
  tanks:match.tanks,projectiles:match.projectiles,scores:match.scores,flag:match.flag,
  smokes:match.smokes,repairFields:match.repairFields}:null,
  events:qaEvents,networkFrames:qaNetworkFrames,networkStatus:el('networkStatus').textContent,screen:match?.tanks.map(t=>{const v=new THREE.Vector3(t.x,.84,t.z).project(camera);return {id:t.id,x:(v.x+1)*innerWidth/2,y:(1-v.y)*innerHeight/2,visible:v.z<1};}),render:{calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,

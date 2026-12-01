@@ -19,7 +19,8 @@ export const TANK_VISUALS=Object.freeze({
 // Layered automotive-style paint and soft bevels rather than flat toy blocks.
 function paint(color,metalness=.30,roughness=.40,emissive=0){
  return new THREE.MeshPhysicalMaterial({
-  color,metalness,roughness,clearcoat:.34,clearcoatRoughness:.34,
+  color,metalness,roughness:Math.max(.46,roughness),
+  clearcoat:.12,clearcoatRoughness:.62,
   emissive,emissiveIntensity:emissive?.35:0
  });
 }
