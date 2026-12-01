@@ -4,6 +4,7 @@ import {CAMERA_MODES,CAMERA_VIEWS,cameraPose,normalizeAimYaw,headingToward} from
 import {TouchLookTracker} from './touch-look.js';
 import {yawAfterPlayerRespawn} from './respawn-aim.js';
 import {createArenaBackdrop} from './world-environment.js';
+import {createMapSurfaceDetails} from './map-surface-details.js';
 import {readPracticeGear} from './guest-gear.js';
 import {chessBoardTiles} from './map-geometry.js';
 import {frameBudget} from './frame-budget.js';
@@ -165,6 +166,7 @@ function buildLevel(mapId,obstacles){
   releaseRenderResources(levelGroup);
   levelGroup.clear();
   levelGroup.add(createArenaBackdrop(mapId,WIDTH,DEPTH));
+  levelGroup.add(createMapSurfaceDetails(mapId,WIDTH,DEPTH,obstacles));
   scene.background=new THREE.Color(mapId==='circuit'?0x193447:mapId==='chess'?0x28384e:0x31465e);
   scene.fog.color.copy(scene.background);
   desk.material=mapId==='chess'?squareMaterials[0]:mapId==='circuit'?circuitFloor:wood;
