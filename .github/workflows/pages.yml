@@ -4,6 +4,11 @@ on:
     branches: [main]
     paths: ['index.html', 'src/**', 'package.json', 'vite.config.js', 'scripts/**', 'test/**', '.github/workflows/pages.yml']
   workflow_dispatch:
+    inputs:
+      prune_runs:
+        description: '清除無驗收成果且已被取代的舊 Runs'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -42,6 +47,10 @@ jobs:
           npx playwright install --with-deps chromium
       - name: 實際啟動網頁並操作遊戲
         run: npm run test:web
+      - name: 武器、道具與 NPC 實戰驗收
+        run: node scripts/web-features.cjs
+      - name: 三模式、三地圖、八車與 AI 房實際操作
+        run: node scripts/web-local-complete.cjs
       - name: 顯示可核對的實際道具配裝截圖
         if: always()
         run: |
@@ -55,7 +64,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: xtank-web-play-test
-          path: test-results/
+          path: |
+            test-results/
+            feature-results/
+            acceptance-results/
           if-no-files-found: ignore
       - name: 啟用及設定 GitHub Pages
         uses: actions/configure-pages@v5
@@ -98,6 +110,20 @@ jobs:
           name: xtank-art-candidate-evidence
           path: visual-results/
           if-no-files-found: warn
+  prune-obsolete-runs:
+    name: 清除已取消及無驗收成果的過期 Runs
+    if: github.ref == 'refs/heads/main' && (inputs.prune_runs == true || contains(github.event.head_commit.message, '[prune-runs]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: 清理舊 Runs（保留有效驗收與部署紀錄）
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/prune-actions-runs.py
   deploy:
     name: 確認網站成品可見並發布 Pages
     needs: build-and-test

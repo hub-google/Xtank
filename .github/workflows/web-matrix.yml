@@ -1,17 +1,10 @@
-name: X-TANK 網頁 72 組開局驗證
+name: XTANK 進階網頁驗收（手動）
 on:
-  push:
-    branches: [main]
-    paths: ['src/**', 'index.html', 'scripts/web-matrix.cjs', 'scripts/web-natural.cjs', '.github/workflows/web-matrix.yml']
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  # Retain the newest commit's evidence even when GitHub delivers push events out of order.
-  group: xtank-matrix-${{ github.sha }}
-  cancel-in-progress: false
 jobs:
-  browser:
+  browser-matrix:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
@@ -27,16 +20,15 @@ jobs:
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       - run: npm run build:web
-      - run: |
-          npm install --no-save --no-audit --no-fund playwright
-          npx playwright install --with-deps chromium
+      - run: npm install --no-save --no-audit --no-fund playwright
+      - run: npx playwright install --with-deps chromium
       - run: node scripts/web-matrix.cjs "${{ matrix.mode }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: browser-matrix-${{ matrix.mode }}
           path: matrix-results/
-
+          if-no-files-found: warn
   natural-match:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -54,12 +46,90 @@ jobs:
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       - run: npm run build:web
-      - run: |
-          npm install --no-save --no-audit --no-fund playwright
-          npx playwright install --with-deps chromium
+      - run: npm install --no-save --no-audit --no-fund playwright
+      - run: npx playwright install --with-deps chromium
       - run: node scripts/web-natural.cjs "${{ matrix.mode }}" "${{ matrix.map }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: natural-match-${{ matrix.mode }}-${{ matrix.map }}
+          name: natural-${{ matrix.mode }}-${{ matrix.map }}
           path: natural-results/
+          if-no-files-found: warn
+  cross-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm run build:web
+      - run: npm install --no-save --no-audit --no-fund playwright
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: 跨瀏覽器實測
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          MOZ_WEBRENDER: '1'
+          XTANK_FIREFOX_HEADED: '1'
+        run: |
+          if [ "${{ matrix.engine }}" = "firefox" ]; then
+            xvfb-run -a -s "-screen 0 1920x1080x24" node scripts/web-cross-browser.cjs firefox
+          else
+            node scripts/web-cross-browser.cjs webkit
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-${{ matrix.engine }}
+          path: browser-results/
+          if-no-files-found: warn
+  focused-visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm run build:web
+      - run: npm install --no-save --no-audit --no-fund playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/web-focused-visual.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: focused-camera-weapon-screenshots
+          path: focused-visual-results/
+          if-no-files-found: warn
+  paired-map-balance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        map: [desk, chess, circuit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: node scripts/map-balance.mjs --map=${{ matrix.map }} --seeds=100
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: flag-balance-${{ matrix.map }}
+          path: balance-results/
+          if-no-files-found: warn

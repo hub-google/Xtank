@@ -1,51 +1,58 @@
-name: X-TANK 8-player authoritative server soak
+name: XTANK 多人連線與耐久驗收（手動）
 on:
-  push:
-    branches: [feat/8-player-load-soak-20261028]
-    paths:
-      - scripts/soak-wss.cjs
-      - .github/workflows/server-soak.yml
   workflow_dispatch:
     inputs:
       duration_minutes:
-        description: 'Full eight-client sustained load (1–60 minutes); choose 30 for release acceptance'
+        description: '八人 WebSocket 耐久測試分鐘數（1–180）'
         type: number
-        required: true
         default: 30
+        required: true
 permissions:
   contents: read
 jobs:
   soak:
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    timeout-minutes: 200
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
-      - name: Real WebSocket eight-client load
-        shell: bash
         env:
-          REQUEST_MINUTES: ${{ inputs.duration_minutes || '30' }}
-          EVENT_NAME: ${{ github.event_name }}
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - name: 八人耐久測試
+        env:
+          REQUEST_MINUTES: ${{ inputs.duration_minutes }}
         run: |
           set -euo pipefail
-          if [ "$EVENT_NAME" = "push" ]; then
-            seconds=20
-          else
-            if ! [[ "$REQUEST_MINUTES" =~ ^[0-9]+$ ]] || [ "$REQUEST_MINUTES" -lt 1 ] || [ "$REQUEST_MINUTES" -gt 60 ]; then
-              echo "duration_minutes must be between 1 and 60" >&2
-              exit 1
-            fi
-            seconds=$(( REQUEST_MINUTES * 60 ))
-          fi
+          [[ "$REQUEST_MINUTES" =~ ^[0-9]+$ ]] && [ "$REQUEST_MINUTES" -ge 1 ] && [ "$REQUEST_MINUTES" -le 180 ]
           mkdir -p qa-evidence
-          XTANK_SOAK_SECONDS="$seconds" XTANK_SOAK_REPORT=qa-evidence/server-soak.json node scripts/soak-wss.cjs
+          XTANK_SOAK_SECONDS="$(( REQUEST_MINUTES * 60 ))" XTANK_SOAK_REPORT=qa-evidence/server-soak.json node scripts/soak-wss.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: XTANK-8Player-WebSocket-Soak
           path: qa-evidence/server-soak.json
           if-no-files-found: warn
-          retention-days: 30
+  browser-lan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm run build:web
+      - run: npm install --no-save --no-audit --no-fund playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/web-multiplayer.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xtank-three-browser-lan
+          path: multiplayer-results/
+          if-no-files-found: warn
