@@ -667,6 +667,7 @@ function gate(){
   document.body.classList.remove('xtank-before-lobby');
   launch.classList.remove('xtank-lobby-locked');
   overlay.classList.remove('xtank-login-gate');
+  overlay.dataset.screen=['garage','inventory','shop'].includes(tab)?tab:'login';
   $('#xtankAccountClose').hidden=false;
   const guestTank=$('#tankSelect');if(guestTank)guestTank.disabled=false;
   return;
