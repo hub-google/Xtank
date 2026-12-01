@@ -1,5 +1,8 @@
 name: XTANK 進階網頁驗收（手動）
 on:
+  push:
+    branches: [codex/xtank-goal-fix-20261201]
+    paths: ['.github/workflows/web-matrix.yml']
   workflow_dispatch:
 permissions:
   contents: read
