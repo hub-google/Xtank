@@ -70,7 +70,7 @@ export const WEAPONS = Object.freeze({
   napalm: {"name":"凝固汽油彈","cooldown":2.4,"speed":55,"damage":48,"radius":0.3,"range":110,"splash":9,"ammo":10,"arc":16,"color":16747314},
   humming_missile: {"name":"蜂鳴飛彈","cooldown":1.6,"speed":80,"damage":29,"radius":0.2,"range":105,"splash":1.5,"ammo":14,"homing":true,"lockRange":65,"turnRate":2,"color":8450751},
   harpoon_missile: {"name":"魚叉飛彈","cooldown":2.9,"speed":70,"damage":48,"radius":0.25,"range":155,"splash":2.5,"ammo":8,"homing":true,"lockRange":105,"turnRate":2.8,"color":6793215},
-  nuke: {"name":"核彈炮","cooldown":5,"speed":45,"damage":85,"radius":0.45,"range":130,"splash":13,"ammo":3,"arc":22,"color":15131723},
+  nuke: {"name":"核彈高射炮","cooldown":5,"speed":45,"damage":85,"radius":0.45,"range":130,"splash":13,"ammo":3,"arc":22,"proximity":4.5,"color":15131723},
   cloaking_mine: {"name":"隱形地雷","cooldown":1.8,"speed":0,"damage":50,"radius":0.25,"range":0,"splash":3,"ammo":4,"mine":true,"hidden":true,"color":8031379},
   nitromethane: {"name":"硝基甲烷彈","cooldown":1.45,"speed":85,"damage":38,"radius":0.28,"range":105,"splash":4.5,"ammo":18,"arc":10,"shieldShare":0.45,"color":16766556},
   mine: {name:'接觸地雷',cooldown:1.3,speed:0,damage:45,radius:.25,range:0,splash:2.6,ammo:5,mine:true},
