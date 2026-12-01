@@ -19,8 +19,10 @@ const {chromium}=require('playwright');
   await page.selectOption('#graphicsQuality','low');await page.selectOption('#modeSelect',mode);await page.selectOption('#mapSelect',map);
   // The user-visible room setting permits 1-minute matches. Keep the real
   // simulation clock untouched; a 10-minute game is not a useful 11-minute CI.
-  if(mode==='FFA'){
-   await page.selectOption('#roomCapacity','4');
+  if(mode==='FFA')await page.selectOption('#roomCapacity','4');
+  if(mode==='FFA'||mode==='TDM'){
+   // Both timed modes allow 1-minute rooms in the real UI. This validates
+   // an ordinary naturally completed short match, not altered game time.
    await page.locator('#roomMinutes').fill('1');
   }
   if(mode==='FLAG_HOLD'){
@@ -35,6 +37,11 @@ const {chromium}=require('playwright');
   if(mode==='FFA'){
    const d=await page.evaluate(()=>window.xtankDiagnostics().match);
    if(d.tanks.length!==4||d.time<=0||d.time>60)throw Error('FFA room failed to apply legitimate 4-seat / 1-minute settings');
+  }
+  if(mode==='TDM'){
+   const d=await page.evaluate(()=>window.xtankDiagnostics().match);
+   if(d.tanks.length!==8||d.target!==30||d.time<=0||d.time>60)
+     throw Error('TDM room ignored the legitimate 8-seat / 1-minute / 30-kill settings');
   }
   if(mode==='FLAG_HOLD'){
    const d=await page.evaluate(()=>window.xtankDiagnostics().match);
