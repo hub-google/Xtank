@@ -34,6 +34,8 @@ await page.locator('#xtankAccountOverlay').waitFor({state:'hidden'});await page.
  await page.locator('#serverAddress').fill('ws://127.0.0.1:8668');
  assert.equal(await page.locator('.lobby-join').isVisible(),true,'typing a LAN URL must reveal Join');
  assert.equal(await page.locator('#listRoomsButton').isVisible(),true,'typing a LAN URL must reveal Room List');
+ await page.locator('#networkStatus').evaluate(e=>{e.textContent='WebSocket 測試文字：連線成功（不是實際連線）';});
+ assert.match(await page.locator('#networkStatus').textContent(),/連線成功/,'the UI must not falsely overwrite online status');
  await page.locator('#serverAddress').fill('');
  assert.equal(await page.locator('.lobby-join').isHidden(),true,'clearing LAN URL must hide unavailable Join');
  await page.locator('#lobbyCreateClose').click();await page.screenshot({path:'test-results/new-lobby.png'});
