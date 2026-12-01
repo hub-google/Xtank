@@ -573,7 +573,10 @@ export class Game {
     const p=this.tanks[0];
     if(this.mode==='FFA'){
       const leaderboard=[...this.tanks].sort((a,b)=>b.score-a.score||a.deaths-b.deaths||b.damage-a.damage);
-      return {title:leaderboard[0].id==='player'?'你贏了！':'對戰結束',rank:leaderboard.findIndex(t=>t.id==='player')+1,kills:p.kills,deaths:p.deaths,score:p.score,teamScore:null};
+      const highest=leaderboard[0].score;
+      const topTied=leaderboard.filter(t=>t.score===highest).length>1;
+      const rank=this.tanks.filter(t=>t.score>p.score).length+1;
+      return {title:p.score===highest?(topTied?'平手':'你贏了！'):'對戰結束',rank,kills:p.kills,deaths:p.deaths,score:p.score,teamScore:null};
     }
     const myTeam=this.tanks[0]?.team??RED;
     const best=Math.max(...this.scores);const winner=this.scores[myTeam]===best&&this.scores.filter(v=>v===best).length>1?'平手':this.scores[myTeam]===best?'你的小隊獲勝！':'敵隊獲勝';
