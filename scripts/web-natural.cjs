@@ -23,17 +23,35 @@ const {chromium}=require('playwright');
    await page.selectOption('#roomCapacity','4');
    await page.locator('#roomMinutes').fill('1');
   }
+  if(mode==='FLAG_HOLD'){
+   // A user can legitimately set first-to-one flag. Test an actual earned
+   // capture instead of timing out on the default five-flag marathon.
+   await page.locator('#roomFlagTarget').fill('1');
+  }
   await page.locator('#startButton').click();
   await page.waitForFunction(()=>window.xtankDiagnostics()?.match?.tick>.3,null,{timeout:30000});
   if(mode==='FFA'){
    const d=await page.evaluate(()=>window.xtankDiagnostics().match);
    if(d.tanks.length!==4||d.time<=0||d.time>60)throw Error('FFA room failed to apply legitimate 4-seat / 1-minute settings');
   }
+  if(mode==='FLAG_HOLD'){
+   const d=await page.evaluate(()=>window.xtankDiagnostics().match);
+   if(d.target!==1||d.mode!=='FLAG_HOLD')throw Error('Flag mode did not apply selected first-to-one capture rule');
+  }
   await page.keyboard.down('Control');
   try{await page.waitForFunction(()=>window.xtankDiagnostics()?.events.some(e=>e.type==='fire'&&e.owner==='player'),null,{timeout:45000})}finally{await page.keyboard.up('Control')}
   await page.screenshot({path:prefix+'-battle.png'});
   // No modification of the game, simulation clock, HP, score or test-only match duration.
-  await page.locator('#resultMenu').waitFor({state:'visible',timeout:11*60*1000});
+  // Do not change actual game time/HP/flags. A failure saves a read-only
+  // snapshot to distinguish no flag captures from a stuck UI/game clock.
+  try{await page.locator('#resultMenu').waitFor({state:'visible',timeout:7*60*1000})}
+  catch(error){
+   result.timeoutDiagnostics=await page.evaluate(()=>{
+    const m=window.xtankDiagnostics()?.match;
+    return m?{mode:m.mode,tick:m.tick,time:m.time,ended:m.ended,scores:m.scores,flag:m.flag,player:m.tanks.find(t=>t.id==='player'),bots:m.tanks.filter(t=>t.id!=='player').map(t=>({id:t.id,team:t.team,alive:t.alive,kills:t.kills,x:t.x,z:t.z}))}:null;
+   }).catch(e=>({error:e.message}));
+   throw error;
+  }
   const match=await page.evaluate(()=>window.xtankDiagnostics().match);
   if(!match.ended||match.mode!==mode||match.mapId!==map)throw Error('Incorrect natural result');
   result.match={tick:match.tick,time:match.time,ended:match.ended,scores:match.scores,player:match.tanks.find(t=>t.id==='player')};
