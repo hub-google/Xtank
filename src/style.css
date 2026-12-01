@@ -114,7 +114,7 @@
 @media(pointer:coarse){.touch-actions{grid-template-columns:repeat(3,minmax(44px,1fr));gap:4px}.touch-actions button{min-width:44px!important;min-height:38px!important;font-size:10px!important}.touch-actions .touch-fire{min-height:48px!important}#itemList{gap:3px}.item-slot{font-size:9px;padding:2px 4px}.item-slot small{font-size:8px}}
 
 #startMenu .panel{max-height:calc(100dvh - 24px);overflow-y:auto}
-.hub-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0 16px}
+.hub-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 16px}
 .hub-nav button{font-weight:800;background:linear-gradient(#203f58,#10283e);color:#ffdb91;border:1px solid #7c98af;border-radius:8px;min-height:48px;padding:9px 4px;font-size:12px;cursor:pointer}
 .hub-nav button:hover,.hub-nav button:focus-visible{background:#375979;outline:2px solid #ffd46e}
 .xtank-guest-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}
