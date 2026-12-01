@@ -354,10 +354,11 @@ function updateFollowCamera(player,dt){
  camera.lookAt(cameraTarget);
 }
 const allWeaponKeys=Object.keys(WEAPONS);
+const TEAM_COLORS=Object.freeze([0xff8b7b,0x77b3fa,0x6cd8ad,0xf4c36a,0xc39dff,0x63c8e6,0xe785b9,0xb7cf72]);
 let weaponKeys=[...LEGACY_WEAPON_KEYS];
 function tankModel(t){
   const group=createTankVisual(t.kind);
-  const teamRing=new THREE.Mesh(new THREE.RingGeometry(.92,1.06,32),new THREE.MeshBasicMaterial({color:t.team===0?0xff655d:0x65a9fc,side:THREE.DoubleSide,transparent:true,opacity:.9}));
+  const teamRing=new THREE.Mesh(new THREE.RingGeometry(.92,1.06,32),new THREE.MeshBasicMaterial({color:TEAM_COLORS[t.team%TEAM_COLORS.length],side:THREE.DoubleSide,transparent:true,opacity:.9}));
   teamRing.rotation.x=-Math.PI/2;teamRing.position.y=.052;group.add(teamRing);
   // Persistent status effects use a second ring so team affiliation stays legible.
   const effectRing=new THREE.Mesh(
@@ -569,7 +570,7 @@ function viewUpdate(dt){
     m.rotation.y=t.yaw;
     m.userData.turret.rotation.y=t.aimYaw-t.yaw;
     animateTankVisual(m,t,dt,performance.now()/1000);
-    m.userData.teamRing.material.color.setHex(match.mode==='FFA'?0x78bdff:(t.team===0?0xff655d:0x65a9fc));
+    m.userData.teamRing.material.color.setHex(match.mode==='FFA'?(t.id==='player'?0xffde69:0xff7b70):TEAM_COLORS[t.team%TEAM_COLORS.length]);
     const effectRing=m.userData.effectRing;
     if(effectRing){
       const stunned=t.stunTime>0,slowed=t.slowTime>0,draining=t.vampireTime>0;
@@ -670,7 +671,7 @@ function showResult(){
     ' / 助攻 '+(own?.assists||0)+' / 傷害 '+Math.round(own?.damage||0)+
     (match.mode==='FLAG_HOLD'?' / 旗分 '+(own?.score||0):'')))+
     (!spectating&&info.rank?' / 名次 第 '+info.rank+' 名':'')+
-    (info.teamScore?' / 紅隊 '+info.teamScore[0]+' : '+info.teamScore[1]+' 藍隊':'');
+    (info.teamScore?' / '+info.teamScore.map((score,i)=>(match.mode==='FLAG_HOLD'?(i===0?'紅隊':'藍隊'):'第'+(i+1)+'隊')+' '+score).join('、'):'');
   el('resultRewards').textContent=spectating?'觀戰不會獲得正式獎勵':
     !online?'單機練習不發放正式獎勵':
     !officialRound?'LAN 練習不發放正式獎勵':'等待官方資料庫結算與入帳…';
@@ -765,8 +766,7 @@ function drawMap(){
     const enemy=t.id!=='player'&&(match.mode==='FFA'||t.team!==own.team);
     if(enemy&&Math.hypot(t.x-own.x,t.z-own.z)>60&&own.radarTime<=0&&!(own.kind==='A'&&own.abilityTime>0))continue;
     if(enemy&&t.kind==='S'&&t.abilityTime>0)continue;
-    const teamColors=['#ff8b7b','#77b3fa','#6cd8ad','#f4c36a','#c39dff','#63c8e6','#e785b9','#b7cf72'];
-    ctx.fillStyle=t.id==='player'?'#ffe46a':match.mode==='FFA'?'#ff7b70':teamColors[t.team%teamColors.length];
+    ctx.fillStyle=t.id==='player'?'#ffe46a':match.mode==='FFA'?'#ff7b70':'#'+TEAM_COLORS[t.team%TEAM_COLORS.length].toString(16).padStart(6,'0');
     ctx.beginPath();ctx.arc(t.x*sx,t.z*sz,t.id==='player'?4:2.6,0,2*Math.PI);ctx.fill();
   }
 }
