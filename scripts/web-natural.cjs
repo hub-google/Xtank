@@ -30,6 +30,8 @@ const {chromium}=require('playwright');
   }
   await page.locator('#startButton').click();
   await page.waitForFunction(()=>window.xtankDiagnostics()?.match?.tick>.3,null,{timeout:30000});
+  const actualRoom=await page.evaluate(()=>{const m=window.xtankDiagnostics().match;return {mode:m.mode,mapId:m.mapId,target:m.target,time:m.time,tanks:m.tanks.length}});
+  console.log('NATURAL_CONFIG',JSON.stringify(actualRoom));
   if(mode==='FFA'){
    const d=await page.evaluate(()=>window.xtankDiagnostics().match);
    if(d.tanks.length!==4||d.time<=0||d.time>60)throw Error('FFA room failed to apply legitimate 4-seat / 1-minute settings');
