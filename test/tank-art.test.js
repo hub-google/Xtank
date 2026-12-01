@@ -53,3 +53,18 @@ test('eight models distinguish polished metal from matte seams',()=>{
   }finally{disposeTankVisual(model);}
  }
 });
+
+test('sloped armor has non-collapsed UVs on all faces',()=>{
+ for(const kind of Object.keys(TANK_VISUALS)){
+  const model=createTankVisual(kind);
+  try{model.traverse(node=>{
+   if(!node.geometry?.userData.slopedArmor)return;
+   const uv=node.geometry.getAttribute('uv');
+   for(let i=0;i<uv.count;i+=3){
+    const a=uv.getX(i+1)-uv.getX(i),b=uv.getY(i+1)-uv.getY(i);
+    const c=uv.getX(i+2)-uv.getX(i),d=uv.getY(i+2)-uv.getY(i);
+    assert.ok(Math.abs(a*d-b*c)>1e-8,kind+' collapsed armor texture coordinates');
+   }
+  });}finally{disposeTankVisual(model);}
+ }
+});

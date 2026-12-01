@@ -1,46 +1,43 @@
 import * as THREE from 'three';
 
-// Neutral, deterministic micro-surface map. It multiplies the authentic X-TANK
-// body colours rather than inventing camouflage/decals. No external assets.
-export function createTankPatina(kind){
+// Separate sRGB albedo from linear roughness (G) and micro-height (R).
+// Cache deterministic CPU canvases; each model still owns its GPU textures.
+const surfaceCanvases=new Map();
+function surfaceAtlas(kind){
  if(typeof document==='undefined')return null;
- const canvas=document.createElement('canvas');
- canvas.width=canvas.height=512;
- const ctx=canvas.getContext('2d',{willReadFrequently:true});
- if(!ctx)return null;
+ if(surfaceCanvases.has(kind))return surfaceCanvases.get(kind);
+ const canvas=document.createElement('canvas'),dataCanvas=document.createElement('canvas');
+ canvas.width=canvas.height=dataCanvas.width=dataCanvas.height=512;
+ const ctx=canvas.getContext('2d'),dc=dataCanvas.getContext('2d');
+ if(!ctx||!dc)return null;
  let seed=(kind.charCodeAt(0)*2654435761)>>>0;
- const random=()=>{
-  seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-  return seed/4294967296;
- };
+ const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  const w=canvas.width,h=canvas.height;
- const data=ctx.createImageData(w,h);
+ const albedo=ctx.createImageData(w,h),surface=dc.createImageData(w,h);
  for(let i=0;i<w*h;i++){
-  const grain=(random()-.5)*26;
-  const streak=Math.sin((i%w)*.24+Math.floor(i/w)*.05)*2.4;
-  const shade=Math.max(203,Math.min(253,239+grain+streak));
-  const p=i*4;
-  data.data[p]=shade;data.data[p+1]=shade;data.data[p+2]=shade;
-  data.data[p+3]=255;
+  const x=i%w,y=Math.floor(i/w),grain=random()-.5;
+  const brush=Math.sin(x*.13+y*.055)*2.0+Math.sin(y*.4)*1.2;
+  const shade=Math.max(214,Math.min(252,239+grain*18+brush)),p=i*4;
+  albedo.data[p]=albedo.data[p+1]=albedo.data[p+2]=shade;albedo.data[p+3]=255;
+  surface.data[p]=Math.max(24,Math.min(230,128+grain*40+brush*4));
+  surface.data[p+1]=Math.max(150,Math.min(255,221+grain*28+brush*2));
+  surface.data[p+2]=255;surface.data[p+3]=255;
  }
- ctx.putImageData(data,0,0);
- // Only faint directional brushed-metal lines; larger panel seams are geometry.
- for(let i=0;i<160;i++){
-  let x=random()*w,y=random()*h,length=4+random()*32;
-  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+length,y+(random()-.5)*1.1);
-  ctx.strokeStyle=i%4===0?'rgba(41,48,53,.19)':'rgba(255,255,255,.32)';
-  ctx.lineWidth=.3+random()*.55;ctx.stroke();
+ ctx.putImageData(albedo,0,0);dc.putImageData(surface,0,0);
+ for(let i=0;i<220;i++){
+  const x=random()*w,y=random()*h,len=3+random()*23;
+  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+len,y+(random()-.5)*.9);
+  ctx.strokeStyle=i%4===0?'rgba(65,65,65,.13)':'rgba(255,255,255,.25)';
+  ctx.lineWidth=.3+random()*.5;ctx.stroke();
  }
- for(let i=0;i<54;i++){
-  const x=random()*w,y=random()*h;
-  ctx.fillStyle='rgba(35,35,40,.09)';
-  ctx.fillRect(x,y,1+random()*2,1+random()*1.3);
- }
- const tex=new THREE.CanvasTexture(canvas);
- tex.colorSpace=THREE.SRGBColorSpace;
- tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
- tex.anisotropy=8;
- return tex;
+ const atlas={canvas,dataCanvas};surfaceCanvases.set(kind,atlas);return atlas;
+}
+function texture(canvas,colorSpace){
+ const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=colorSpace;
+ tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=8;return tex;
+}
+export function createTankPatina(kind){
+ const atlas=surfaceAtlas(kind);return atlas?texture(atlas.canvas,THREE.SRGBColorSpace):null;
 }
 
 // Repeated softboxes reflected in metallic armour. This makes physically-based
@@ -80,8 +77,10 @@ export function createStudioReflection(){
 }
 
 export function textureTankGeometry(root,kind){
- const finish=createTankPatina(kind);
- if(!finish)return;
+ const atlas=surfaceAtlas(kind);
+ if(!atlas)return;
+ const finish=texture(atlas.canvas,THREE.SRGBColorSpace);
+ const data=texture(atlas.dataCanvas,THREE.NoColorSpace);
  // A separate texture is created for each tank mesh group so the normal model
  // disposer can release the GPU resources safely during garage changes.
  root.traverse(o=>{
@@ -91,10 +90,11 @@ export function textureTankGeometry(root,kind){
   o.material.map=finish;
   // Shared deterministic micrograin also affects reflected highlights and
   // raised finish without loading copied source-art textures or extra maps.
-  o.material.roughnessMap=finish;
-  o.material.bumpMap=finish;
-  o.material.bumpScale=.007;
+  o.material.roughnessMap=data;
+  o.material.bumpMap=data;
+  o.material.bumpScale=o.material.metalness>.5?.005:.003;
   o.material.needsUpdate=true;
  });
  root.userData.surfaceMap=finish;
+ root.userData.surfaceDataMap=data;
 }

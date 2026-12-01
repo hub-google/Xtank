@@ -68,6 +68,11 @@ export function finishTankVisual(kind,{body,turret}){
    plate(body,plated,s*.14,.642,-.45,.20,.040,.19,.014,s*.02);
   }
   vent(body,gunmetal,0,.78,.33,4,.067,.025);
+  for(let i=0;i<8;i++){
+   const a=i*Math.PI/4;
+   plate(body,gunmetal,Math.sin(a)*.64,.246,Math.cos(a)*.64,.115,.065,.046,.009,0,a);
+   rivet(body,plated,Math.sin(a)*.217,.933,Math.cos(a)*.217,.013);
+  }
   plate(turret,plated,0,-.05,-.36,.30,.11,.29,.018);
  }else if(kind==='A'){
   // Keep the conical silver crown. Detailed purple lip and three supports.
@@ -85,6 +90,11 @@ export function finishTankVisual(kind,{body,turret}){
   ring(turret,gunmetal,0,.375,0,.177,.013);
   plate(turret,gunmetal,0,.16,-.22,.30,.11,.26,.016);
   vent(body,plated,0,.67,.47,3,.06,.02);
+  for(let i=0;i<3;i++){
+   const a=i*2*Math.PI/3;
+   tube(body,plated,Math.sin(a)*.55,.24,Math.cos(a)*.55,.25,.028,a);
+   plate(body,gunmetal,Math.sin(a)*.62,.18,Math.cos(a)*.62,.10,.07,.13,.014,0,a);
+  }
  }else if(kind==='H'){
   // Red twin prongs and raised silver middle shield, with the classic central cannon.
   for(const s of [-1,1]){
@@ -97,6 +107,8 @@ export function finishTankVisual(kind,{body,turret}){
   plate(body,white,0,.675,-.23,.29,.040,.62,.02,0,0,-.06);
   plate(body,gunmetal,0,.675,.20,.34,.025,.15,.012);
   plate(turret,plated,0,.18,-.13,.25,.03,.16,.010);
+  vent(body,gunmetal,0,.662,.34,5,.078,.048);
+  for(const s of [-1,1])plate(body,seam,s*.654,.30,-.30,.016,.16,.36,.008);
  }else if(kind==='M'){
   // Two blue armored ram pods with high contrast silver shoulders.
   for(const s of [-1,1]){
@@ -109,6 +121,11 @@ export function finishTankVisual(kind,{body,turret}){
   plate(turret,plated,0,.38,.20,.32,.032,.20,.012);
   plate(turret,gunmetal,0,.30,-.26,.18,.10,.12,.016);
   vent(body,gunmetal,0,.44,.37,4,.054,.025);
+  for(const s of [-1,1]){
+   plate(body,carbon,s*.47,.245,-.832,.31,.095,.045,.010);
+   plate(body,plated,s*.47,.335,-.825,.29,.045,.039,.009);
+   rivetPairs(body,s*.36,s*.56,.577,-.58,.014);
+  }
  }else if(kind==='D'){
   // Massive low-slung gold armor, raised central steel ramp, heavy black side tracks.
   for(const s of [-1,1]){
@@ -123,6 +140,10 @@ export function finishTankVisual(kind,{body,turret}){
   for(const s of [-1,1])rail(turret,ochre,s*.24,.410,.05,.19);
   vent(turret,gunmetal,0,.436,.22,4,.080,.045);
   plate(turret,plated,0,.245,-.42,.25,.10,.27,.017);
+  for(const s of [-1,1]){
+   plate(body,seam,s*.35,.675,.39,.12,.025,.35,.011);
+   for(let j=0;j<3;j++)rail(body,plated,s*.35,.699,.29+j*.085,.105);
+  }
  }else if(kind==='O'){
   // Original rounded black hover skirt and green back-mounted circular propeller.
   // The fan is vertical: circles lie in XY plane at the rear of the gun housing.
@@ -144,6 +165,10 @@ export function finishTankVisual(kind,{body,turret}){
   ring(body,plated,0,.445,0,.65,.021);
   plate(turret,green,0,.30,-.30,.39,.145,.36,.036);
   plate(turret,plated,0,.288,-.40,.19,.045,.24,.011);
+  for(let i=0;i<8;i++){
+   const a=i*Math.PI/4;
+   plate(body,plated,Math.sin(a)*.59,.346,Math.cos(a)*.66,.14,.048,.035,.008,0,a);
+  }
  }else if(kind==='R'){
   // Blue-and-white racing craft with the broad horizontal rear spoiler.
   for(const s of [-1,1]){
@@ -156,7 +181,11 @@ export function finishTankVisual(kind,{body,turret}){
   plate(turret,cyan,0,.358,-.12,.32,.020,.30,.009);
   plate(turret,gunmetal,0,.240,-.30,.34,.022,.15,.01);
   rail(body,plated,0,1.060,.44,1.02);
-  for(const s of [-1,1])plate(body,plated,s*.485,1.04,.45,.065,.08,.26,.019);
+  for(const s of [-1,1]){
+   plate(body,plated,s*.485,1.04,.45,.065,.08,.26,.019);
+   plate(body,gunmetal,s*.50,.65,.20,.12,.055,.34,.012);
+   for(let j=0;j<3;j++)rail(body,plated,s*.50,.685,.12+j*.08,.105);
+  }
  }else if(kind==='S'){
   // Double black guns are real independently visible barrels. No third barrel.
   for(const s of [-1,1]){
@@ -169,5 +198,9 @@ export function finishTankVisual(kind,{body,turret}){
   }
   plate(turret,white,0,.57,.37,.22,.043,.39,.015,0,0,-.16);
   plate(turret,red,0,.34,-.05,.44,.036,.22,.017);
+  for(const s of [-1,1])for(const z of [.02,.52]){
+   const band=add(body,new THREE.TorusGeometry(.179,.012,6,24),gunmetal,s*.59,.34,z);
+   band.name='S-side-power-cylinder-collar';
+  }
  }
 }

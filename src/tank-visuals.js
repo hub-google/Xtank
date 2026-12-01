@@ -19,8 +19,8 @@ export const TANK_VISUALS=Object.freeze({
 // Layered automotive-style paint and soft bevels rather than flat toy blocks.
 function paint(color,metalness=.30,roughness=.40,emissive=0){
  return new THREE.MeshPhysicalMaterial({
-  color,metalness,roughness:Math.max(.46,roughness),
-  clearcoat:.12,clearcoatRoughness:.62,
+  color,metalness,roughness:Math.max(.24,Math.min(.86,roughness)),
+  clearcoat:metalness>.5?.05:.16,clearcoatRoughness:metalness>.5?.38:.48,
   emissive,emissiveIntensity:emissive?.35:0
  });
 }
@@ -61,7 +61,12 @@ export function createTankVisual(kind){
   box(body,black,width,.31,length,x,.23,0);
   for(let i=0;i<4;i++){
    const wheel=cyl(body,metal,.14,.14,.08,x+(x<0?-.13:.13),.22,(i-1.5)*length*.22,10);
-   wheel.rotation.z=Math.PI/2;wheels.push(wheel);
+   wheel.rotation.z=Math.PI/2;
+   const side=x<0?1:-1;
+   cyl(wheel,dark,.105,.105,.022,0,side*.050,0,18);
+   cyl(wheel,metal,.069,.069,.018,0,side*.067,0,16);
+   cyl(wheel,black,.026,.026,.025,0,side*.079,0,10);
+   wheels.push(wheel);
   }
   for(let i=0;i<5;i++){
    const link=box(body,edge,width+.015,.043,.11,x,.407,(i-2)*length*.17);
@@ -125,14 +130,23 @@ export function createTankVisual(kind){
   geo.setIndex(ids);
   geo.computeVertexNormals();
   const finished=geo.toNonIndexed();geo.dispose();
-  // Planar UVs permit neutral metal grain on original-style sloped armour.
+  // Dominant-plane UVs keep vertical armor faces from collapsing.
   const vertices=finished.getAttribute('position');
   const uv=new Float32Array(vertices.count*2);
-  for(let i=0;i<vertices.count;i++){
-   uv[i*2]=(vertices.getX(i)+bw*.5)/Math.max(.05,bw);
-   uv[i*2+1]=(vertices.getZ(i)+bd*.5)/Math.max(.05,bd);
+  const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3(),n=new THREE.Vector3();
+  for(let i=0;i<vertices.count;i+=3){
+   a.fromBufferAttribute(vertices,i);b.fromBufferAttribute(vertices,i+1);c.fromBufferAttribute(vertices,i+2);
+   n.subVectors(b,a).cross(c.sub(a));
+   const x=Math.abs(n.x),y=Math.abs(n.y),z=Math.abs(n.z);
+   for(let j=i;j<i+3;j++){
+    const px=vertices.getX(j),py=vertices.getY(j),pz=vertices.getZ(j);
+    if(y>=x&&y>=z){uv[j*2]=(px+bw*.5)/bw;uv[j*2+1]=(pz+bd*.5)/bd;}
+    else if(x>=z){uv[j*2]=(pz+bd*.5)/bd;uv[j*2+1]=py/height;}
+    else{uv[j*2]=(px+bw*.5)/bw;uv[j*2+1]=py/height;}
+   }
   }
   finished.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+  finished.userData.slopedArmor=true;
   // Faceted chamfers, smoothly shaded large body panels.
   return mesh(p,finished,m,x,y,z);
  }
@@ -325,5 +339,5 @@ export function disposeTankVisual(root){
  const geometries=new Set(),materials=new Set();
  root.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])if(m)materials.add(m);});
  geometries.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());
- root.userData.surfaceMap?.dispose();
+ for(const texture of new Set([root.userData.surfaceMap,root.userData.surfaceDataMap]))texture?.dispose();
 }

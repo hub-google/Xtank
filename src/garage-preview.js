@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {TANKS} from './simulation.js';
 import {createTankVisual,disposeTankVisual,animateTankVisual} from './tank-visuals.js';
-import {garageCameraDistance} from './garage-framing.js';
+import {garageOrbitDistance} from './garage-framing.js';
 import {createStudioReflection} from './tank-surface.js';
 
 const thumbnailCache=new Map();
@@ -15,8 +15,9 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTar
  const camera=new THREE.PerspectiveCamera(38,1.8,.1,100);
  // Front three-quarter angle: forward is -Z, so show the actual cannon and armour.
  const cameraDirection=new THREE.Vector3(3.1,2.3,-4.8).normalize();
- const sphere=new THREE.Sphere();
+ const orbitCenter=new THREE.Vector3();
  const bounds=new THREE.Box3();
+ let orbitProfile=[];
  const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true,powerPreference:'high-performance'});
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
  renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -80,22 +81,29 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTar
  let displayedTank=null;
  const idleTankState={vx:0,vz:0,cooldown:0,x:0};
  function previewHeight(width){return Math.max(220,Math.min(440,Math.round(width*.56)));}
- function frameModel(width,height){
-  // Frame only the actual vehicle. The AABB sphere includes unused box
-  // corners and made all eight vehicles unnecessarily small in screenshots.
-  bounds.setFromObject(model);bounds.getCenter(sphere.center);
-  let radiusSquared=0;
-  model.updateWorldMatrix(true,true);
+ function collectOrbitProfile(){
+  bounds.setFromObject(model);bounds.getCenter(orbitCenter);
+  orbitCenter.x=orbitCenter.z=0;
+  const floating=displayedTank?.userData.hover;
+  if(floating)orbitCenter.y+=.045;
+  orbitProfile=[];model.updateWorldMatrix(true,true);
+  const v=new THREE.Vector3();
   model.traverse(node=>{
    const p=node.isMesh&&node.geometry.getAttribute('position');if(!p)return;
-   const v=new THREE.Vector3();
-   for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(node.matrixWorld);radiusSquared=Math.max(radiusSquared,v.distanceToSquared(sphere.center));}
+   for(let i=0;i<p.count;i++){
+    v.fromBufferAttribute(p,i).applyMatrix4(node.matrixWorld);
+    const r=Math.hypot(v.x,v.z),y=v.y-orbitCenter.y;
+    orbitProfile.push([r,y]);
+    if(floating)orbitProfile.push([r,y+.14]);
+   }
   });
-  sphere.radius=Math.sqrt(radiusSquared);
+ }
+ function frameModel(width,height){
+  if(!orbitProfile.length)return;
   camera.aspect=width/height;camera.updateProjectionMatrix();
-  const distance=garageCameraDistance(Math.max(.1,sphere.radius),camera.fov,camera.aspect,1.08);
-  camera.position.copy(sphere.center).addScaledVector(cameraDirection,distance);
-  camera.lookAt(sphere.center);
+  const distance=garageOrbitDistance(orbitProfile,camera.fov,camera.aspect,cameraDirection.y,1.07);
+  camera.position.copy(orbitCenter).addScaledVector(cameraDirection,distance);
+  camera.lookAt(orbitCenter);
  }
  function clear(){
   for(const child of [...model.children]){model.remove(child);disposeTankVisual(child);}
@@ -103,7 +111,7 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTar
  }
  function choose(tank){
   const kind=Object.hasOwn(TANKS,tank)?tank:'X';
-  clear();model.rotation.y=0;displayedTank=createTankVisual(kind);model.add(displayedTank);
+  clear();model.rotation.y=0;displayedTank=createTankVisual(kind);model.add(displayedTank);collectOrbitProfile();
   const width=Math.max(180,Math.round(root.clientWidth||480));frameModel(width,previewHeight(width));
  }
  // The generated meshes share materials; dispose them only when the entire model is cleared.
