@@ -150,3 +150,17 @@
 #startMenu label[hidden]{display:none!important}
 
 #startMenu label[hidden],#startMenu button[hidden]{display:none!important}
+
+/* True offline room staging. No WebSocket, account rewards or room join claims. */
+#localRoomPanel[hidden]{display:none!important}
+.xtank-local-room{display:block;margin:14px 0;padding:18px;border:1px solid #74664e;border-radius:10px;background:#15171c;color:#f1eee8}
+.xtank-local-room h2{font-size:18px;color:#f3d091;margin:0 0 7px}
+.xtank-local-notice{font-size:12px;color:#d4caba;line-height:1.6}
+#localRoomSummary{font-weight:700;font-size:13px;line-height:1.6}
+.xtank-local-roster{list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0;padding:0}
+.xtank-local-roster li{display:flex;justify-content:space-between;gap:8px;padding:10px;border:1px solid #484c54;border-radius:6px;background:#24272d;font-size:12px;min-width:0}
+.xtank-local-roster li.is-player{border-color:#c39b58;background:#393020}
+.xtank-local-roster strong{overflow-wrap:anywhere}
+.xtank-local-roster span{color:#c0c2c6;white-space:nowrap}
+.xtank-local-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+@media(max-width:640px){.xtank-local-roster{grid-template-columns:1fr}.xtank-local-actions{grid-template-columns:1fr}}
