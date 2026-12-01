@@ -1117,7 +1117,7 @@ if(/^wss:\/\/[^\s/]+(?:\/[^\s]*)?$/.test(officialWss)){
   el('serverAddress').value=officialWss;
   el('networkStatus').textContent='官方多人伺服器已設定，可登入並連線。';
 }else{
-  el('networkStatus').textContent='單機 AI 現在可直接遊玩。多人需要有效的 WSS 遊戲主機；目前尚無公共多人主機。';
+  el('networkStatus').textContent='本機 AI 模式可直接開始，不必設定伺服器。';
 }
 if(!window.xtankHost)el('hostServerButton').hidden=true;
 async function establishNetwork(action){
@@ -1156,8 +1156,12 @@ for(const id of ['roomCapacity','roomTeamCount','mapSelect','modeSelect','roomMi
 const updateRoomEntry=()=>{
  const connected=Boolean(el('serverAddress').value.trim());
  el('makeRoomButton').textContent=connected?'建立多人房間':'建立本機 AI 房間';
- for(const id of ['joinRoomButton','quickMatchButton','listRoomsButton','spectateRoomButton'])
+ for(const id of ['joinRoomButton','quickMatchButton','listRoomsButton','spectateRoomButton','roomCodeField','roomPasswordField'])
   el(id).hidden=!connected;
+ if(!connected){
+   el('networkStatus').textContent='本機 AI 模式：設定人數與勝利條件後即可開房。真人 1 位，剩餘由電腦補足。';
+   el('publicRoomList').hidden=true;
+ }
 };
 el('serverAddress').addEventListener('input',updateRoomEntry);
 updateRoomEntry();
