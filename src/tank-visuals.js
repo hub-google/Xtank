@@ -53,7 +53,7 @@ export function createTankVisual(kind){
  const color=colors[kind]||colors.X;
  const armor=paint(color,.38,.35),edge=paint(new THREE.Color(color).multiplyScalar(.70),.38,.45),metal=paint(0xb9c3c9,.66,.28),dark=paint(0x111923,.24,.67);
  const light=paint(0x96e7ff,.25,.28,0x278fe9),warm=paint(0xe9972a,.3,.4,0xe87724);
- const white=paint(0xe8ecec,.35,.33),black=paint(0x151b23,.19,.63),wheels=[],treads=[],barrels=[];
+ const white=paint(0xe8ecec,.35,.33),black=paint(0x151b23,.19,.63),wheels=[],treads=[],barrels=[],engineGlows=[];
  const hover=kind==='X'||kind==='A'||kind==='O';
  let radar=null; // A-TANK moving sensor: self-made P-design, not confirmed historical motion.
  function track(x,length,width=.29){
@@ -255,17 +255,36 @@ export function createTankVisual(kind){
    barrel(side*.31,.18,-.14,.53,black,.112);
   }
  }else{hull(body,armor,w,l,h,.65,shape);turret.position.y=.68;barrel(0,.15,-.23,gun);}
+ // Add velocity-reactive nozzle glows without altering the 1.5 m hitbox.
+ const glowColors={X:0x9ddcff,D:0xffc075,M:0x9dc6ff,R:0x8fdcff,H:0xffa57d,A:0xbb9cff,O:0x6af3b9,S:0xff7888};
+ const glowColor=glowColors[kind]||glowColors.X;
+ for(const x of (kind==='D'||kind==='R'?[.42,-.42]:[-.39,.39])){
+  const rearZ=kind==='D'?.78:kind==='S'?.72:.66;
+  const rearY=kind==='R'?.31:kind==='A'?.26:.22;
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(.085,.024,6,16),dark);
+  rim.position.set(x,rearY,rearZ);body.add(rim);
+  const core=new THREE.Mesh(new THREE.SphereGeometry(.057,12,8),
+    new THREE.MeshBasicMaterial({color:glowColor,transparent:true,opacity:.22,depthWrite:false}));
+  core.position.set(x,rearY,rearZ+.012);
+  core.scale.set(1,1,.45);body.add(core);engineGlows.push(core);
+ }
+ if(hover){
+  const halo=new THREE.Mesh(new THREE.RingGeometry(.28,.52,32),
+    new THREE.MeshBasicMaterial({color:glowColor,transparent:true,opacity:.16,depthWrite:false,side:THREE.DoubleSide}));
+  halo.rotation.x=-Math.PI/2;halo.position.y=.09;body.add(halo);
+  halo.userData.isHoverHalo=true;engineGlows.push(halo);
+ }
  // Build the complete high-detail renderable asset before measuring/scaling it.
  finishTankVisual(kind,{body,turret});
  textureTankGeometry(root,kind);
- Object.assign(root.userData,{body,turret,wheels,treads,barrels,radar,hover,kind});
+ Object.assign(root.userData,{body,turret,wheels,treads,barrels,radar,hover,kind,engineGlows});
  const bounds=new THREE.Box3().setFromObject(root),size=bounds.getSize(new THREE.Vector3());
  const scale=TANK_SIZE/Math.max(size.x,size.z);
  root.scale.setScalar(scale);
  return root;
 }
 export function animateTankVisual(root,t,dt,time){
- const {body,wheels,treads,hover,radar,barrels}=root.userData;
+ const {body,wheels,treads,hover,radar,barrels,engineGlows}=root.userData;
  if(!body)return;
  const speed=Math.hypot(t.vx||0,t.vz||0);
  const forward=-(t.vx||0)*Math.sin(t.yaw||0)-(t.vz||0)*Math.cos(t.yaw||0);
@@ -282,6 +301,13 @@ export function animateTankVisual(root,t,dt,time){
   }
  }
  if(hover)body.position.y=.09+Math.sin(time*5+(t.x||0))*.045;
+ const intensity=Math.min(1,speed/12);
+ for(const glow of engineGlows||[]){
+  const halo=glow.userData.isHoverHalo===true;
+  glow.material.opacity=(halo?.11:.17)+(halo?.25:.65)*intensity;
+  if(!halo)glow.scale.z=.45+intensity*1.8;
+  if(t.kind==='S'&&t.abilityTime>0)glow.material.opacity*=.12;
+ }
  if(radar)radar.rotation.y+=dt*2.4;
  const recoil=Math.max(0,Math.min(1,(t.cooldown||0)/.4));
  for(const b of barrels){if(b.userData.baseZ===undefined)b.userData.baseZ=b.position.z;b.position.z=b.userData.baseZ+recoil*.10;}
