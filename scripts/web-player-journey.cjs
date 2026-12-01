@@ -9,7 +9,7 @@ async function verifyPlayerJourney(browser,url){
  if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,OPTIONS'}});
  if(path==='/auth/v1/token')json={access_token:'qa-token',refresh_token:'qa-refresh',expires_in:3600,user:{id:uid,is_anonymous:false}};
  else if(path.endsWith('/xtank_player_api'))json=data.p_action==='dashboard'?dashboard():data.p_action==='catalog'?catalog:{ok:true};
- else if(path.endsWith('/xtank_vehicle_api')){const p=data.p_payload||{};if(data.p_action==='create')vehicles.push({vehicle_id:vid,tank_id:p.tank_id,name:p.name,upgrades:{},weapons:['hurricane'],items:[],is_selected:false});if(data.p_action==='select')vehicles[0].is_selected=true;if(data.p_action==='upgrade'){vehicles[0].upgrades[p.attribute]=1;points--;}json=data.p_action==='list'?{vehicles,points}:{ok:true};}
+ else if(path.endsWith('/xtank_vehicle_api')){const p=data.p_payload||{};if(data.p_action==='create')vehicles.push({vehicle_id:vid,tank_id:p.tank_id,name:p.name,upgrades:{},weapons:['hurricane'],items:[],is_selected:false});if(data.p_action==='select')vehicles[0].is_selected=true;if(data.p_action==='equip'){vehicles[0].weapons=[...(p.weapons||[])];vehicles[0].items=[...(p.items||[])];}if(data.p_action==='upgrade'){vehicles[0].upgrades[p.attribute]=1;points--;}json=data.p_action==='list'?{vehicles,points}:{ok:true};}
  else if(path.endsWith('/xtank_lobby_chat'))json=[];
  else if(path.endsWith('/xtank_admin_api')){status=403;json={message:'not admin'};}
  else json={ok:true};
@@ -24,6 +24,9 @@ async function verifyPlayerJourney(browser,url){
  assert.equal(await page.locator('#xtankLoadoutForm select[name^="weapon_"]').count(),7,'real account equipment must show seven weapon slots');
  assert.equal(await page.locator('#xtankLoadoutForm select[name^="item_"]').count(),7,'real account equipment must show seven item slots');
  await page.screenshot({path:'test-results/new-account-loadout.png'});
+ assert.equal(await page.locator('#xtankLoadoutForm select[name="vehicle_id"]').inputValue(),vid,'equipment editor must target a real owned vehicle');
+ await page.locator('#xtankLoadoutForm button[value="equip"]').click();
+ await page.waitForFunction(()=>document.querySelector('#xtankAccountStatus')?.textContent?.includes('已套用至'),null,{timeout:20000});
  await page.locator('#xtankAccountClose').click();
 await page.locator('#xtankAccountOverlay').waitFor({state:'hidden'});await page.locator('[data-mode="FLAG_HOLD"]').click();if(await page.locator('#modeSelect').inputValue()!=='FLAG_HOLD')throw Error('Flag mode card did not set game mode');await page.locator('#lobbyCreateClose').click();assert.equal(await page.locator('#lobbyVehicleName').textContent(),'QA Tank / X-TANK');
  await page.locator('#lobbyCreateToggle').click();
