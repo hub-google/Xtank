@@ -1,7 +1,7 @@
 import {battleAudio} from './audio.js';
 import {version as appVersion} from '../package.json';
 import {CAMERA_MODES,CAMERA_VIEWS,cameraPose,normalizeAimYaw,headingToward} from './camera-presets.js';
-import {normalizeLocalRoomTeams} from './local-room.js';
+import {normalizeLocalRoomTeams,normalizeLocalRoomBotKinds} from './local-room.js';
 import {TouchLookTracker} from './touch-look.js';
 import {yawAfterPlayerRespawn} from './respawn-aim.js';
 import {createArenaBackdrop} from './world-environment.js';
@@ -422,6 +422,11 @@ function selectedLocalRoomTeams(){
   capacity:Number(el('roomCapacity').value),mode:el('modeSelect').value,teamCount:Number(el('roomTeamCount').value)
  });
 }
+function selectedLocalRoomBots(){
+ const room=document.querySelector('.lobby-local-room:not([hidden])');
+ if(!room)return null;
+ return normalizeLocalRoomBotKinds([...room.querySelectorAll('select[data-local-tank]')].map(select=>select.value),{capacity:Number(el('roomCapacity').value)});
+}
 function start(){
   const vehicle=window.xtankAccount?.getActiveVehicle?.();if(!vehicle&&!window.xtankAccount?.isQaGuest?.())return window.xtankAccount?.show?.();
   el('battleChat').hidden=true;
@@ -430,7 +435,7 @@ function start(){
   online?.close();online=null;networkSlot=null;
   try {
     clearModels();
-    match=new Game({mode:el('modeSelect').value,selectedTank:el('tankSelect').value,mapId:el('mapSelect').value,seed:Date.now()>>>0,size:Number(el('roomCapacity').value),minutes:Number(el('roomMinutes').value),flagTarget:Number(el('roomFlagTarget').value),killTarget:Number(el('roomKillTarget').value),teamCount:Number(el('roomTeamCount').value),teamAssignments:selectedLocalRoomTeams()});
+    match=new Game({mode:el('modeSelect').value,selectedTank:el('tankSelect').value,mapId:el('mapSelect').value,seed:Date.now()>>>0,size:Number(el('roomCapacity').value),minutes:Number(el('roomMinutes').value),flagTarget:Number(el('roomFlagTarget').value),killTarget:Number(el('roomKillTarget').value),teamCount:Number(el('roomTeamCount').value),teamAssignments:selectedLocalRoomTeams(),botKinds:selectedLocalRoomBots()});
     buildLevel(match.mapId,match.obstacles);
     const practice=readPracticeGear(window.localStorage);
      officialWeaponAllowlist=vehicle?new Set(vehicle.weapons.filter(k=>allWeaponKeys.includes(k))):null;

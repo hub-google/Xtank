@@ -120,7 +120,7 @@ function tank(id,kind,team,x,z){
     lastDamage:0,aiDir:0,aiThink:0,aiStrafe:1,vx:0,vz:0};
 }
 export class Game {
-  constructor({mode='FFA',selectedTank='X',seed=42,size,mapId='desk',minutes=10,flagTarget=5,killTarget=30,teamCount=2,teamAssignments=null}={}){
+  constructor({mode='FFA',selectedTank='X',seed=42,size,mapId='desk',minutes=10,flagTarget=5,killTarget=30,teamCount=2,teamAssignments=null,botKinds=null}={}){
     if(!['FFA','TDM','FLAG_HOLD'].includes(mode))throw Error('invalid mode');
     if(!TANKS[selectedTank])throw Error('invalid tank');
     if(!MAPS[mapId])throw Error('invalid map');
@@ -173,6 +173,16 @@ export class Game {
           [vehicle.x,vehicle.z]=point;
         }
       });
+    }
+    // Explicit practice-room choices must create full, correctly statted
+    // AI tanks, not cosmetic labels or only a changed model kind.
+    if(botKinds!==null&&botKinds!==undefined){
+      if(!Array.isArray(botKinds)||botKinds.length!==this.tanks.length-1||botKinds.some(kind=>!Object.hasOwn(TANKS,kind)))
+        throw Error('INVALID_BOT_KINDS');
+      for(let i=1;i<this.tanks.length;i++){
+        const old=this.tanks[i];
+        this.tanks[i]=tank(old.id,botKinds[i-1],old.team,old.x,old.z);
+      }
     }
     this.flag={x:24*MAP_SCALE,z:4*MAP_SCALE_Z,holder:null,holdTime:0,respawn:0,spawnIndex:0};
     this.spawnFlag();

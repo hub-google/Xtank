@@ -1,8 +1,12 @@
+import {TANKS} from './simulation.js';
+
 // This is a PREVIEW of an offline AI match, not a network player lobby.
 // Real tank kinds and their spawn locations are decided by Game at start.
+export const LOCAL_TANK_KINDS=Object.freeze(Object.keys(TANKS));
 export function localRoomRoster({capacity=8,mode='TDM',teamCount=2,playerName='玩家',tankKind='X'}={}){
  const count=Math.max(2,Math.min(8,Math.trunc(Number(capacity))||8));
  const teams=mode==='TDM'?Math.max(2,Math.min(count,Math.trunc(Number(teamCount))||2)):2;
+ const aiKinds=LOCAL_TANK_KINDS.filter(kind=>kind!==tankKind);
  const assigned=(seat)=>{
   if(mode==='FFA')return null;
   if(mode==='TDM'&&teams>2)return seat%teams;
@@ -12,7 +16,7 @@ export function localRoomRoster({capacity=8,mode='TDM',teamCount=2,playerName='�
   seat:seat+1,
   isHuman:seat===0,
   name:seat===0?String(playerName||'玩家').slice(0,32):'電腦 AI '+seat,
-  tankKind:seat===0?tankKind:null,
+  tankKind:seat===0?tankKind:aiKinds[(seat-1)%aiKinds.length],
   team:assigned(seat)
  }));
 }
@@ -35,4 +39,12 @@ export function normalizeLocalRoomTeams(seats,{capacity=8,mode='TDM',teamCount=2
  if(selected.some(value=>!Number.isInteger(value)||value<0||value>=teams))throw Error('房間隊伍編號無效');
  if(new Set(selected).size!==teams)throw Error('每一隊至少需要一台坦克');
  return selected;
+}
+
+/** Tank type selections are seat-ordered, excluding the human in seat 1. */
+export function normalizeLocalRoomBotKinds(kinds,{capacity=8}={}){
+ const count=Math.max(2,Math.min(8,Math.trunc(Number(capacity))||8));
+ if(!Array.isArray(kinds)||kinds.length!==count-1)throw Error('AI 坦克席位數量不一致');
+ if(kinds.some(kind=>typeof kind!=='string'||!Object.hasOwn(TANKS,kind)))throw Error('AI 坦克型號無效');
+ return [...kinds];
 }

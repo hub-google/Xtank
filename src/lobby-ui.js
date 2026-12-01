@@ -1,6 +1,6 @@
 import './lobby-ui.css';
 import './classic-ui.css';
-import {localRoomRoster,localRoomSummary,normalizeLocalRoomTeams} from './local-room.js';
+import {localRoomRoster,localRoomSummary,normalizeLocalRoomTeams,LOCAL_TANK_KINDS} from './local-room.js';
 import {MAPS} from './simulation.js';
 const $=s=>document.querySelector(s);
 const qa=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&new URLSearchParams(location.search).get('qa_guest')==='1';
@@ -44,6 +44,13 @@ if(!qa){
   const row=document.createElement('div');row.className='local-seat';
   const name=document.createElement('strong');name.textContent=seat.isHuman?seat.name+'（你） · '+seat.tankKind+'-TANK':seat.name;
   row.append(name);
+  if(!seat.isHuman){
+   const tankLabel=document.createElement('label');tankLabel.textContent='AI 坦克：';
+   const tankSelect=document.createElement('select');tankSelect.dataset.localTank=String(seat.seat);
+   tankSelect.setAttribute('aria-label','第 '+seat.seat+' 席 AI 坦克');
+   for(const kind of LOCAL_TANK_KINDS){const opt=document.createElement('option');opt.value=kind;opt.textContent=kind+'-TANK';tankSelect.append(opt);}
+   tankSelect.value=seat.tankKind;tankLabel.append(tankSelect);row.append(tankLabel);
+  }
   if(seat.team===null){const free=document.createElement('span');free.textContent='自由混戰';row.append(free);return row;}
   const label=document.createElement('label');label.textContent='分配隊伍：';
   const select=document.createElement('select');select.dataset.localTeam=String(seat.seat);

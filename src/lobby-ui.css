@@ -109,3 +109,10 @@
 #localRoomSeats .local-seat select{max-width:65%;min-width:100px;padding:7px;background:#171a20;color:var(--ui-text);border:1px solid var(--ui-line)}
 #localTeamWarning{min-height:1.35em;margin:.25em 0;color:var(--ui-text)}
 @media(max-width:700px){#localRoomSeats{grid-template-columns:1fr}}
+
+/* Every AI seat exposes its actual tank class and team assignment. */
+.local-seat{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.local-seat>strong{flex-basis:100%;font-size:14px}
+.local-seat label{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--ui-muted);min-width:0}
+.local-seat label select{max-width:125px;padding:6px}
+@media(max-width:720px){#localRoomSeats{grid-template-columns:1fr}}

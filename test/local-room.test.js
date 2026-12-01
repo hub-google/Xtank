@@ -74,3 +74,28 @@ test('multi-team AI room spawns eight vehicles without stack and keeps respawn f
  assert.equal(player.alive,true);
  assert.ok(g.tanks.every(t=>Number.isFinite(t.x)&&Number.isFinite(t.z)));
 });
+
+// Tests are authored now; execute only after the full feature freeze.
+test('each AI seat may choose a tank, and its real health/shield stats follow that choice',async()=>{
+ const {Game,TANKS}=await import('../src/simulation.js');
+ const {normalizeLocalRoomBotKinds,localRoomRoster}=await import('../src/local-room.js');
+ const list=localRoomRoster({capacity:8,tankKind:'M',mode:'FLAG_HOLD'});
+ assert.equal(new Set(list.map(seat=>seat.tankKind)).size,8,'default lineup should showcase eight distinct tanks');
+ const picked=normalizeLocalRoomBotKinds(['D','O','S','A','R','X','H'],{capacity:8});
+ const sim=new Game({mode:'FLAG_HOLD',size:8,selectedTank:'M',teamAssignments:[0,0,0,0,1,1,1,1],botKinds:picked});
+ assert.deepEqual(sim.tanks.slice(1).map(t=>t.kind),picked);
+ assert.deepEqual(sim.tanks.map(t=>t.team),[0,0,0,0,1,1,1,1]);
+ for(const bot of sim.tanks.slice(1)){
+  assert.equal(bot.maxHp,TANKS[bot.kind].hp);
+  assert.equal(bot.maxShield,TANKS[bot.kind].shield);
+  assert.equal(sim.isWalkable(bot.x,bot.z),true);
+ }
+ assert.throws(()=>normalizeLocalRoomBotKinds(['X','D'],{capacity:8}),/席位/);
+ assert.throws(()=>new Game({mode:'TDM',size:3,botKinds:['D','illegal']}),/INVALID_BOT_KINDS/);
+});
+
+test('FFA AI selection also controls all real computer vehicles',async()=>{
+ const {Game}=await import('../src/simulation.js');
+ const sim=new Game({mode:'FFA',size:4,selectedTank:'O',botKinds:['S','H','D']});
+ assert.deepEqual(sim.tanks.map(t=>t.kind),['O','S','H','D']);
+});
