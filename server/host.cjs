@@ -244,6 +244,7 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
     tank.repair=Math.min(tank.repair,tank.itemsRemaining.repair||0);
     tank.shieldCells=Math.min(tank.shieldCells,tank.itemsRemaining.shield_cell||0);
     tank.weapon=player.allowedWeapons.values().next().value;
+    tank.equippedWeapons=[...player.allowedWeapons];
     accountBySlot.set(tank.id,player.accountUserId);if(player.vehicleId)vehicleBySlot.set(tank.id,player.vehicleId);
    }
    game.humanIds.add(tank.id);
