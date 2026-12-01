@@ -7,7 +7,7 @@ import {createArenaBackdrop} from './world-environment.js';
 import {createMapSurfaceDetails} from './map-surface-details.js';
 import {readPracticeGear} from './guest-gear.js';
 import {chessBoardTiles} from './map-geometry.js';
-import {frameBudget} from './frame-budget.js';
+import {frameBudget,renderCadenceMs} from './frame-budget.js';
 import {GRAPHICS_PRESETS,loadGraphicsQuality,saveGraphicsQuality,loadHighContrast,saveHighContrast} from './graphics-settings.js';
 import {DEFAULT_BINDINGS,ACTION_LABELS,isAllowedCode,assignBinding,normalizeBindings,loadBindings,saveBindings,displayCode} from './controls.js';
 import * as THREE from 'three';
@@ -869,11 +869,16 @@ document.addEventListener('xtank-player-preferences',event=>{
 // requestAnimationFrame redraws eight highly detailed vehicles. Hardware GPUs
 // retain normal high refresh; software GPUs limit *rendering only*, never
 // the authoritative 20 Hz simulation or input processing.
-let lastBattleRender=-Infinity;
+// Frame lag is measured on the callback AFTER an actual render; skipped
+// frames never erase the slow-GPU estimate, avoiding cadence oscillations.
+let lastBattleRender=-Infinity,renderLagEstimate=16,renderedPreviousFrame=false;
 function animate(now){
   requestAnimationFrame(animate);
   const elapsed=Math.max(0,(now-last)/1000||0);
   const dt=Math.min(.06,elapsed);last=now;frameMs=elapsed*1000;
+  if(renderedPreviousFrame&&Number.isFinite(frameMs))
+    renderLagEstimate=Math.min(1200,renderLagEstimate*.82+frameMs*.18);
+  renderedPreviousFrame=false;
   // Sleeping browser tabs cannot create a backlog of hundreds of input
   // messages or block the main thread with overdue simulation ticks.
   if(!document.hidden){
@@ -896,10 +901,12 @@ function animate(now){
   }else accum=0;
   if(match){
     if(!el('hud').hidden){hudAccumulator+=dt;if(hudAccumulator>=.1){updateHUD();hudAccumulator=0;}}
-    if(!softwareGPU||now-lastBattleRender>=40){
+    const cadence=renderCadenceMs({softwareGPU,qualityReduced,renderFrameLagMs:renderLagEstimate});
+    if(!cadence||now-lastBattleRender>=cadence){
       viewUpdate(dt);
       renderer.render(scene,camera);
       lastBattleRender=now;
+      renderedPreviousFrame=true;
     }
   }
 }
