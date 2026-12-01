@@ -853,10 +853,9 @@ document.addEventListener('xtank-player-preferences',event=>{
    applyGraphicsQuality();
  }
 });
-// In the lobby the heavyweight 3D battlefield is static. Avoid running its
-// entire WebGL scene at 60 FPS behind registration, hangar and shop overlays,
-// especially on software GPU runners where this stalls real UI interactions.
-let idleRenderStamp=-Infinity;
+// The menu, account and shop have their own UI/garage renderer. Never
+// continuously render the entire battlefield behind those overlays. A game
+// start explicitly renders its first frame, so the scene is not stale in battle.
 function animate(now){
   requestAnimationFrame(animate);
   const elapsed=Math.max(0,(now-last)/1000||0);
@@ -881,11 +880,10 @@ function animate(now){
       if(paused&&!online){accum=0;break;}
     }
   }else accum=0;
-  if(match||now-idleRenderStamp>=250){
+  if(match){
     viewUpdate(dt);
-    if(match&&!el('hud').hidden){hudAccumulator+=dt;if(hudAccumulator>=.1){updateHUD();hudAccumulator=0;}}
+    if(!el('hud').hidden){hudAccumulator+=dt;if(hudAccumulator>=.1){updateHUD();hudAccumulator=0;}}
     renderer.render(scene,camera);
-    idleRenderStamp=now;
   }
 }
 window.xtankAudio=battleAudio;
