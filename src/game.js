@@ -8,7 +8,7 @@ import {createArenaBackdrop} from './world-environment.js';
 import {createMapSurfaceDetails} from './map-surface-details.js';
 import {batchStaticBoxes} from './static-box-batch.js';
 import {ceramicDimensions,notebookDimensions} from './desk-props.js';
-import {createMuzzleFlash,visibleCombatEffect} from './combat-fx.js';
+import {createMuzzleFlash,visibleCombatEffect,effectStep,muzzleLocalPosition} from './combat-fx.js';
 import {readPracticeGear} from './guest-gear.js';
 import {chessBoardTiles} from './map-geometry.js';
 import {createChessPieceVisual} from './chess-piece-visuals.js';
@@ -417,7 +417,11 @@ const touchLook=new TouchLookTracker();let lastTouchLookAt=0;
 scene.add(camera);
 function refreshFirstPersonModel(kind){
  if(firstPersonKind===kind)return;
- if(firstPersonModel){camera.remove(firstPersonModel);releaseRenderResources(firstPersonModel);}
+ if(firstPersonModel){
+  // A cockpit model can change while a short-lived muzzle flash is attached.
+  for(let i=sparks.length-1;i>=0;i--){let p=sparks[i].mesh;while(p&&p!==firstPersonModel)p=p.parent;if(p){removeAndRelease(sparks[i].mesh);sparks.splice(i,1);}}
+  camera.remove(firstPersonModel);releaseRenderResources(firstPersonModel);
+ }
  firstPersonModel=createTankVisual(kind);
  placeFirstPersonModel(firstPersonModel);
  firstPersonModel.traverse(object=>{if(object.isMesh){object.castShadow=false;object.receiveShadow=false;}});
@@ -499,10 +503,11 @@ function makeFlag(){
 makeFlag();
 function clearModels(){
   clearTimeout(hitMarkerTimer);lastHitText='';lastHitUntil=0;el('hitMarker').hidden=true;
+  // Remove transient children before releasing their host tank meshes.
+  for(const p of sparks)removeAndRelease(p.mesh);
   for(const m of models.values())removeAndRelease(m);
   for(const m of bulletModels.values())removeAndRelease(m);
   for(const m of zoneModels.values())removeAndRelease(m);
-  for(const p of sparks)removeAndRelease(p.mesh);
   models=new Map();bulletModels=new Map();zoneModels=new Map();sparks.length=0;
 }
 function selectedLocalRoomTeams(){
@@ -592,12 +597,22 @@ function goHome(){
   el('hud').hidden=true;el('pauseBadge').hidden=true;el('matchInfo').textContent='未開始';
   if(document.pointerLockElement)document.exitPointerLock();
 }
-function muzzleFlash(color,x,z,yaw,size=.2){
- if(sparks.length>=218)return;
- const {mesh,corona}=createMuzzleFlash(color,yaw,size);
- mesh.position.set(x,.82,z);corona.position.copy(mesh.position);
- scene.add(mesh,corona);
- sparks.push({mesh,life:.16,total:.16,opacity:.92,muzzle:true},{mesh:corona,life:.10,total:.10,opacity:.85,muzzle:true});
+function muzzleFlash(color,x,z,yaw,size=.2,model=null){
+ const mount=(parent,position,angle,scale)=>{
+  if(sparks.length>=218)return;
+  const {mesh,corona}=createMuzzleFlash(color,angle,scale);
+  mesh.position.copy(position);corona.position.copy(position);
+  parent.add(mesh,corona);
+  sparks.push({mesh,life:.16,total:.16,opacity:.58,muzzle:true},{mesh:corona,life:.10,total:.10,opacity:.52,muzzle:true});
+ };
+ let attached=false;
+ for(const barrel of model?.userData?.barrels||[]){
+  const tip=muzzleLocalPosition(barrel,.09);
+  if(!tip)continue;
+  // Never draw a world-sized flash directly in front of the cockpit lens.
+  mount(barrel.parent,tip,0,Math.min(.11,size*.52));attached=true;
+ }
+ if(!attached)mount(scene,new THREE.Vector3(x,.82,z),yaw,Math.min(.15,size));
 }
 function flash(color, x, z, size=.22){
   if(sparks.length>=220)return;
@@ -646,7 +661,8 @@ function handleEvents(events){
       const colors={hurricane:0xffb45b,death_knight:0xff526e,vulcan:0xfff2cc,plasma:0x769cff,chemical:0x56ffc7,ion_missile:0x58eaff,mine:0xf0d44e,flak:0xffb24c,tomahawk:0xff7357};
       const t=match?.tanks.find(t=>t.id===e.owner);
       const x=e.x-(t?Math.sin(t.aimYaw)*1.0:0),z=e.z-(t?Math.cos(t.aimYaw)*1.0:0);
-      muzzleFlash(colors[e.weapon]||WEAPONS[e.weapon]?.color||0xffd16c,x,z,t?.aimYaw||0,e.weapon==='death_knight'?.30:.21);
+      const model=e.owner==='player'&&cameraMode===4?firstPersonModel:models.get(e.owner);
+      muzzleFlash(colors[e.weapon]||WEAPONS[e.weapon]?.color||0xffd16c,x,z,t?.aimYaw||0,e.weapon==='death_knight'?.30:.21,model);
     }
     if(e.type==='beam'){
       const dx=e.endX-e.x,dz=e.endZ-e.z,length=Math.hypot(dx,dz);
@@ -723,6 +739,8 @@ function handleEvents(events){
     if(e.type==='death'&&e.id==='player')el('statusText').textContent='坦克被擊毀 · 等待重生';
     if(e.type==='flagPickup')el('statusText').textContent=e.id==='player'?'你拿到旗幟！':'有人拿到旗幟！';
     if(e.type==='flagScore')el('statusText').textContent=e.team===0?'紅隊成功得分！':'藍隊成功得分！';
+    const bornAt=performance.now();
+    for(let i=effectStart;i<sparks.length;i++){sparks[i].bornAt=bornAt;sparks[i].updatedAt=bornAt;}
     if(qaEffectCapture&&['fire','beam','hit','explosion','death'].includes(e.type)){
       const key=e.type==='hit'||e.type==='death'||e.type==='fire'||e.type==='beam'?(e.owner==='player'?'player-'+e.type:'npc-'+e.type):e.type;
       for(let i=effectStart;i<sparks.length;i++)sparks[i].evidence={key,event:{...e,tick:match?.tick}};
@@ -730,7 +748,18 @@ function handleEvents(events){
   }
 }
 function viewUpdate(dt){
-  for(const s of sparks){s.life-=dt;s.mesh.material.opacity=Math.max(0,s.life/s.total)*(s.opacity??1);if(s.smoke){s.mesh.position.addScaledVector(s.velocity,dt);s.mesh.scale.setScalar(1+(1-s.life/s.total)*4);}else if(s.velocity){s.velocity.y-=5*dt;s.mesh.position.addScaledVector(s.velocity,dt);s.mesh.position.y=Math.max(.04,s.mesh.position.y);s.mesh.scale.setScalar(Math.max(.15,s.life/s.total));}else if(s.muzzle)s.mesh.scale.setScalar(.65+(s.life/s.total)*.65);else if(!s.beam)s.mesh.scale.setScalar(1+(1-s.life/s.total)*2);}
+  const effectNow=performance.now();
+  for(const s of sparks){
+    if(!Number.isFinite(s.bornAt)){s.bornAt=effectNow;s.updatedAt=effectNow;}
+    const step=effectStep(s,effectNow);s.life=step.life;s.updatedAt=step.updatedAt;
+    if(!s.life)continue;
+    const phase=s.life/s.total;
+    s.mesh.material.opacity=phase*(s.opacity??1);
+    if(s.smoke){s.mesh.position.addScaledVector(s.velocity,step.dt);s.mesh.scale.setScalar(1+(1-phase)*4);}
+    else if(s.velocity){s.velocity.y-=5*step.dt;s.mesh.position.addScaledVector(s.velocity,step.dt);s.mesh.position.y=Math.max(.04,s.mesh.position.y);s.mesh.scale.setScalar(Math.max(.15,phase));}
+    else if(s.muzzle)s.mesh.scale.setScalar(.60+phase*.40);
+    else if(!s.beam)s.mesh.scale.setScalar(1+(1-phase)*2);
+  }
   for(let i=sparks.length-1;i>=0;i--){if(sparks[i].life<=0){removeAndRelease(sparks[i].mesh);sparks.splice(i,1);}}
   if(!match||!match.tanks.length)return;
   // First-person cockpit is animated using the same weapon cooldown as the outside model.
