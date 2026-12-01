@@ -12,6 +12,8 @@ export function createArenaBackdrop(mapId,width,depth){
   throw Error('INVALID_BACKDROP_MAP');
  const p=THEMES[mapId],group=new THREE.Group();
  group.name='noncolliding-exterior-scenery';
+ group.userData.collidable=false;
+ group.userData.theme=mapId;
  const solid=new THREE.MeshStandardMaterial({color:p.wall,roughness:.85,metalness:.07});
  const trim=new THREE.MeshStandardMaterial({color:p.trim,roughness:.45,metalness:.2});
  const shadow=new THREE.MeshStandardMaterial({color:p.shadow,roughness:.85});
@@ -42,6 +44,18 @@ export function createArenaBackdrop(mapId,width,depth){
    put(.4,1.65,6.3,shadow,x,20,z);
   }
  }
+ // Complete the room above the battleground instead of showing a giant flat
+ // navy sky at the default first-person camera angle. Roof panels stay high
+ // above the tanks and are excluded from movement / firing collision.
+ const ceiling=wallHeight-1;
+ put(width+22,.65,depth+22,shadow,width/2,ceiling+.3,depth/2);
+ for(let x=4;x<width+4;x+=9){
+  put(.45,.38,depth+16,trim,x,ceiling-.12,depth/2);
+  for(const z of [depth*.18,depth*.5,depth*.82])
+   put(3,.12,1.1,glow,x,ceiling-.37,z);
+ }
+ for(let z=3;z<depth;z+=9)
+  put(width+15,.20,.4,solid,width/2,ceiling-.18,z);
  // Large recognizable thematic silhouettes outside the four arena edges.
  const rack=(x,z)=>{
   put(5.4,8,2.3,shadow,x,4.1,z);
@@ -55,9 +69,47 @@ export function createArenaBackdrop(mapId,width,depth){
    }
   }
  };
- for(const x of [width*.24,width*.5,width*.76]){
-  rack(x,-inset+2.3);rack(x,depth+inset-2.3);
+ if(mapId==='desk'){
+  // A miniature wooden office is identifiable by visible book stacks and
+  // shelving, not the same neon scaffolding reused for every environment.
+  for(const x of [width*.24,width*.5,width*.76]){
+   rack(x,-inset+2.3);rack(x,depth+inset-2.3);
+  }
+  for(let x=6;x<width;x+=14){
+   const z=depth+inset-2.1;
+   put(3.5,7.5,.5,trim,x,5.9,z);
+   put(2.5,5.5,.24,shadow,x,5.7,z-.45);
+   for(let j=0;j<3;j++)put(2,.22,.35,glow,x,3.8+j*1.6,z-.7);
+  }
+ }else if(mapId==='chess'){
+  // Tournament-board wall inlay and gilded display plinths replace book
+  // shelves. These lie behind the arena's collision boundary.
+  const columns=12,rows=4;
+  for(let col=0;col<columns;col++)for(let row=0;row<rows;row++){
+   const x=(col+.5)*width/columns,y=5.5+(row+.5)*3.8;
+   put(width/columns-.18,3.58,.16,(col+row)%2?trim:shadow,x,y,-inset+.78);
+  }
+  for(const x of [width*.18,width*.50,width*.82])for(const z of [-inset+2.1,depth+inset-2.1]){
+   put(5.2,1.2,4.4,shadow,x,.65,z);
+   put(4.6,.35,4.0,trim,x,1.4,z);
+   put(2.5,4.2,2.5,solid,x,3.6,z);
+   put(3.0,.35,3.0,trim,x,5.8,z);
+  }
+ }else{
+  // Circuit-board environment has illuminated bus rails, chip cabinets and
+  // monitor panels. Every piece is batched and purely decorative.
+  for(const x of [width*.17,width*.38,width*.62,width*.83])for(const z of [-inset+1.8,depth+inset-1.8]){
+   put(5.5,11,1.1,shadow,x,6.5,z);
+   put(4.8,7.1,.14,solid,x,7,z+(z<0?1:-1));
+   put(4.2,4.2,.12,glow,x,7.5,z+(z<0?1.15:-1.15));
+   for(let j=-2;j<=2;j++)put(.18,9,.21,trim,x+j*.84,6.2,z+.7*(z<0?1:-1));
+  }
+  for(let x=5;x<width;x+=8){
+   put(.20,12,.25,glow,x,11,-inset+.77);
+   put(.20,12,.25,glow,x,11,depth+inset-.77);
+  }
  }
+
  const temporary=new THREE.Object3D();
  for(const [material,instances] of batches){
   const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),material,instances.length);
