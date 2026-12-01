@@ -110,7 +110,7 @@ function surfaceTexture(kind){
   ctx.fillStyle=band;ctx.fillRect(0,0,256,256);
   ctx.fillStyle='#466078';ctx.fillRect(0,35,256,14);ctx.fillRect(0,215,256,9);
   ctx.fillStyle='#d19b52';ctx.fillRect(0,52,256,4);ctx.fillRect(0,202,256,4);
-  ctx.textAlign='center';ctx.fillStyle='#304b61';ctx.font='bold 34px Arial,sans-serif';
+  ctx.textAlign='center';ctx.fillStyle='#304b61';ctx.font='bold 24px Arial,sans-serif';
   ctx.fillText('X-TANK',64,131);ctx.fillText('X-TANK',192,131);
   ctx.font='11px Arial,sans-serif';ctx.fillText('BATTLE COFFEE',64,153);ctx.fillText('BATTLE COFFEE',192,153);
   ctx.strokeStyle='rgba(92,73,54,.10)';ctx.lineWidth=1;
@@ -222,7 +222,9 @@ function buildLevel(mapId,obstacles){
       if(mapId==='chess')material=mat(0x35455e,.4);
       else if(mapId==='circuit')material=mat(0x24445c,.4,.35);
       else material=o.name.includes('notebook')?bluePaper:pencilMat;
-      box(o.x2-o.x1,o.height,o.z2-o.z1,material,(o.x1+o.x2)/2,o.height/2,(o.z1+o.z2)/2,levelGroup);
+      // Recess circuit casing by 3 cm per face so metallic relief remains visible inside the authoritative footprint.
+      const recess=mapId==='circuit'?.06:0;
+      box(o.x2-o.x1-recess,o.height,o.z2-o.z1-recess,material,(o.x1+o.x2)/2,o.height/2,(o.z1+o.z2)/2,levelGroup);
       if(o.name.includes('notebook')){
         for(let j=1;j<=5;j++)box(o.x2-o.x1-.04,.035,o.z2-o.z1-.03,paper,(o.x1+o.x2)/2,o.height*.22+j*.23,(o.z1+o.z2)/2,levelGroup);
         box(o.x2-o.x1+.2,.08,o.z2-o.z1+.2,paper,(o.x1+o.x2)/2,o.height+.04,(o.z1+o.z2)/2,levelGroup);
