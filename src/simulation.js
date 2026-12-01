@@ -381,11 +381,10 @@ export class Game {
         // When the flag is free, converge on its actual position, not a kill.
         gx=this.flag.x;gz=this.flag.z;
       }else if(holder.id===t.id){
-        // A flag carrier must SURVIVE fifteen seconds. Do not charge toward
-        // the nearest enemy as an ordinary deathmatch bot would do.
-        const safeX=t.team===RED?WIDTH*.18:WIDTH*.82;
-        gx=t.team===RED?Math.min(t.x,safeX):Math.max(t.x,safeX);
-        gz=clamp(t.z,DEPTH*.24,DEPTH*.76);
+        // Capture-at-base rules: the carrier scores only after taking the
+        // neutral flag back to its own base, not by surviving in a safe zone.
+        gx=(t.team===RED?4:44)*MAP_SCALE;
+        gz=13*MAP_SCALE_Z;
       }else if(holder.team!==t.team){
         // The opposing carrier becomes the objective until the flag drops.
         gx=holder.x;gz=holder.z;
