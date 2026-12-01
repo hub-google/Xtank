@@ -13,7 +13,8 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTar
  const studioReflection=createStudioReflection();
  if(studioReflection){scene.environment=studioReflection;scene.environmentIntensity=1.35;}
  const camera=new THREE.PerspectiveCamera(38,1.8,.1,100);
- const cameraDirection=new THREE.Vector3(3.1,2.3,4.8).normalize();
+ // Front three-quarter angle: forward is -Z, so show the actual cannon and armour.
+ const cameraDirection=new THREE.Vector3(3.1,2.3,-4.8).normalize();
  const sphere=new THREE.Sphere();
  const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true,powerPreference:'high-performance'});
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
