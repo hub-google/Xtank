@@ -198,3 +198,10 @@
  background:#161a20e8;border-color:#5b6069;color:#efefed}
 #hud .slot.selected{border-color:#dfb365;box-shadow:0 0 8px #d6a55450}
 .xtank-battle-chat{background:#171b20f0;border-color:#6e6d6d}
+
+/* Keep rarely used network plumbing out of the standard local AI experience. */
+.xtank-network-advanced{grid-column:1/-1;background:#22252b;border:1px solid #54565c;border-radius:7px;padding:8px 11px}
+.xtank-network-advanced>summary{cursor:pointer;color:#c7c1b6;font-size:12px;font-weight:650;user-select:none}
+.xtank-network-advanced>summary:focus-visible{outline:2px solid #d1a35a}
+.xtank-network-advanced #serverAddressField{display:flex;flex-direction:column;margin-top:10px}
+#roomCodeField[hidden],#roomPasswordField[hidden]{display:none!important}
