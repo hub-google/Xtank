@@ -22,7 +22,11 @@ if(!qa){
  const cap=$('#roomCapacity');const ai=document.createElement('p');ai.className='lobby-ai-note';const update=()=>ai.textContent='房間容量 '+cap.value+' 人；真人不足時，由 AI 補足空位。';cap.addEventListener('change',update);update();ng.after(ai);
  create.append(start);start.textContent='開始 AI 對戰';$('#makeRoomButton').textContent='建立房間';$('#joinRoomButton').textContent='加入';$('#quickMatchButton').textContent='快速配對';$('#spectateRoomButton').textContent='觀戰';$('#listRoomsButton').textContent='重新整理';
  const join=document.createElement('div');join.className='lobby-join';join.innerHTML='<h2>加入房間</h2>';const jc=$('#roomCode').closest('label'),pw=$('#roomPassword').closest('label');join.append(jc,pw,$('#joinRoomButton'),$('#quickMatchButton'),$('#spectateRoomButton'));battle.append(join);
- const status=$('#networkStatus');rooms.append(status);status.textContent='尚未連線';const watch=new MutationObserver(()=>{if(/WSS|WebSocket|伺服器網址|多人伺服器/.test(status.textContent)){status.textContent='線上房間暫時無法使用，仍可開始 AI 對戰。';}$('#lobbyEmpty').hidden=!$('#publicRoomList').hidden;});watch.observe(status,{childList:true,characterData:true,subtree:true});watch.observe($('#publicRoomList'),{attributes:true,attributeFilter:['hidden']});
+ const status=$('#networkStatus');rooms.append(status);status.textContent='尚未連線';// Status text must reflect the real connection state emitted by game.js.
+ // Replacing every WSS/WebSocket message with "unavailable" made working LAN
+ // and user-configured WSS sessions look broken. This observer only toggles
+ // the empty-room placeholder, never falsifies connection diagnostics.
+ const watch=new MutationObserver(()=>{$('#lobbyEmpty').hidden=!$('#publicRoomList').hidden;});watch.observe(status,{childList:true,characterData:true,subtree:true});watch.observe($('#publicRoomList'),{attributes:true,attributeFilter:['hidden']});
  // LAN and custom WSS room controls must respond when the address changes.
  // Their old visibility was calculated only once while the page loaded,
  // leaving Join/Quick Match permanently inaccessible after entering a URL.
