@@ -74,10 +74,11 @@ async function main(){
   for(const [key,field,max,event] of [['F3','shield','maxShield','shield'],['F1','hp','maxHp','repair']]){
    await check('item-'+event,async()=>{
     await start('S');
-    await page.keyboard.down('d');
+    // Move *toward* enemy spawns, not sideways along the outer boundary.
+    await page.keyboard.down('w');
     try{
      await page.waitForFunction(({field,max})=>{const t=window.xtankDiagnostics()?.match?.tanks?.[0];return t&&t.alive&&t[field]<t[max]}, {field,max},{timeout:120000});
-    }finally{await page.keyboard.up('d');}
+    }finally{await page.keyboard.up('w');}
     await page.keyboard.press(key);await page.keyboard.press('Space');
     await wait(type=>window.xtankDiagnostics().events.some(e=>e.type===type&&e.id==='player'),event);
     await page.screenshot({path:'feature-results/item-'+event+'.png'});

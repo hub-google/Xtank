@@ -111,3 +111,16 @@ test('all three battle maps have walkable initial spawn points and a flag spawn'
   }
  }
 });
+
+// Legacy FFA remains playable for old rooms, but kills must now win immediately.
+test('FFA reaches configurable kill threshold before timeout without awarding repeat kills',()=>{
+ const g=new Game({mode:'FFA',size:4,killTarget:2,minutes:10}),p=g.tanks[0];
+ g.hit(g.tanks[1],9999,p.id);assert.equal(g.ended,false);
+ g.hit(g.tanks[2],9999,p.id);assert.equal(g.ended,true);
+ assert.equal(p.kills,2);assert.equal(g.summary().title,'你贏了！');
+});
+test('eight-seat headcount room can assign eight separate competing teams',()=>{
+ const g=new Game({mode:'TDM',size:8,teamCount:8,killTarget:1}),p=g.tanks[0];
+ assert.equal(g.teamCount,8);assert.equal(new Set(g.tanks.map(t=>t.team)).size,8);
+ g.hit(g.tanks[1],9999,p.id);assert.equal(g.scores[0],1);assert.equal(g.ended,true);
+});
