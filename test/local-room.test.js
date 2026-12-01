@@ -24,3 +24,12 @@ test('FFA preview has no fabricated teams and clamps invalid capacity',()=>{
  assert.ok(rows.every(r=>r.team===null));
  assert.equal(localRoomRoster({capacity:1}).length,2);
 });
+
+test('actual headless TDM never creates empty phantom teams beyond its seat count',async()=>{
+ const {Game}=await import('../src/simulation.js');
+ const game=new Game({mode:'TDM',size:3,teamCount:8,selectedTank:'X'});
+ assert.equal(game.tanks.length,3);
+ assert.equal(game.teamCount,3);
+ assert.deepEqual(game.tanks.map(t=>t.team),[0,1,2]);
+ assert.equal(game.scores.length,3);
+});
