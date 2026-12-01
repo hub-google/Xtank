@@ -24,7 +24,7 @@ export function createArenaBackdrop(mapId,width,depth){
  const put=(w,h,d,m,x,y,z)=>{batches.get(m).push({w,h,d,x,y,z});};
  // Four distant high walls turn a floating tabletop into an actual room.
  // Every mesh occupies only the outside of the arena's gameplay hitbox.
- const inset=5.2,wallHeight=27;
+ const inset=5.2,wallHeight=Math.max(58,Math.min(160,Math.max(width,depth)*.56));
  put(width+22,wallHeight,1.2,solid,width/2,wallHeight/2-1,-inset);
  put(width+22,wallHeight,1.2,solid,width/2,wallHeight/2-1,depth+inset);
  put(1.2,wallHeight,depth+22,solid,-inset,wallHeight/2-1,depth/2);
@@ -61,6 +61,39 @@ export function createArenaBackdrop(mapId,width,depth){
  for(let z=3;z<depth;z+=9)for(const x of [-inset-1,width+inset+1]){
   put(3,.20,.4,solid,x,ceiling-.18,z);
   put(.9,.12,3,glow,x,ceiling-.39,z);
+ }
+ // Upper room silhouettes fill the visible first-person skyline, with all
+ // geometry still outside the arena footprint. Four original material batches.
+ const upper=Math.max(24,wallHeight*.60);
+ for(const z of [-inset+.82,depth+inset-.82]){
+  for(let i=0;i<5;i++){
+   const x=width*(i+.5)/5,w=width/5*.82;
+   if(mapId==='desk'){
+    // Large office window panels with panes and warm wood surrounds.
+    put(w,wallHeight*.33,.22,trim,x,upper,z);
+    put(w*.91,wallHeight*.28,.30,shadow,x,upper,z+(z<0?.18:-.18));
+    for(let j=-1;j<=1;j++)put(w*.27,wallHeight*.25,.36,solid,x+j*w*.30,upper,z+(z<0?.32:-.32));
+    put(w*.94,.65,.50,glow,x,upper+wallHeight*.13,z+(z<0?.42:-.42));
+   }else if(mapId==='chess'){
+    // Tall alternating wall panels with gold tournament-board trim.
+    put(w,wallHeight*.32,.24,i%2?trim:shadow,x,upper,z);
+    put(w*.83,wallHeight*.26,.35,i%2?shadow:solid,x,upper,z+(z<0?.17:-.17));
+    put(w*.85,.58,.46,glow,x,upper+wallHeight*.135,z+(z<0?.36:-.36));
+    put(w*.85,.40,.46,trim,x,upper-wallHeight*.135,z+(z<0?.36:-.36));
+   }else{
+    // Raised equipment cabinets, horizontal display strips and bus rails.
+    put(w,wallHeight*.35,.25,shadow,x,upper,z);
+    put(w*.88,wallHeight*.30,.35,solid,x,upper,z+(z<0?.17:-.17));
+    for(let j=-2;j<=2;j++)put(w*.79,.55,.44,j%2?trim:glow,x,upper+j*wallHeight*.045,z+(z<0?.35:-.35));
+    for(const sign of [-1,1])put(.54,wallHeight*.31,.46,trim,x+sign*w*.46,upper,z+(z<0?.35:-.35));
+   }
+  }
+ }
+ for(const x of [-inset+.85,width+inset-.85])for(let i=0;i<4;i++){
+  const z=depth*(i+.5)/4,d=depth/4*.82;
+  put(.23,wallHeight*.32,d,mapId==='chess'&&i%2?trim:shadow,x,upper,z);
+  put(.35,wallHeight*.26,d*.88,solid,x+(x<0?.20:-.20),upper,z);
+  for(const sign of [-1,1])put(.45,.65,d*.90,mapId==='desk'?trim:glow,x+(x<0?.35:-.35),upper+sign*wallHeight*.115,z);
  }
  // Large recognizable thematic silhouettes outside the four arena edges.
  const rack=(x,z)=>{
