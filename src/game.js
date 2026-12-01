@@ -409,7 +409,7 @@ function start(){
      weaponKeys=battleWeaponKeys(officialWeaponAllowlist,practice.weapon);
       if(vehicle&&!officialWeaponAllowlist.size)throw Error('此坦克未配裝武器');
      match.tanks[0].weapon=vehicle?[...officialWeaponAllowlist][0]:practice.weapon;
-     match.tanks[0].equippedWeapons=vehicle?[...officialWeaponAllowlist]:[practice.weapon];
+     match.tanks[0].equippedWeapons=vehicle?[...officialWeaponAllowlist]:[...weaponKeys];
      if(vehicle){const t=match.tanks[0];t.upgrades=el('ruleClass').value==='growth'?vehicle.upgrades:{};t.maxShield=Math.round(t.maxShield*(1+.02*(t.upgrades.energy||0)));t.shield=t.maxShield;}
      match.tanks[0].itemSlots=vehicle?vehicle.items.slice(0,7):practice.slots;match.tanks[0].itemsRemaining=Object.fromEntries(Object.keys(ITEMS).map(id=>[id,(vehicle?vehicle.items.includes(id):practice.slots.includes(id)&&practice.items[id])?999:0]));
      for(const t of match.tanks)models.set(t.id,tankModel(t));
