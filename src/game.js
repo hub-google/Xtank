@@ -16,6 +16,7 @@ import {createTankVisual,animateTankVisual} from './tank-visuals.js';
 import {createStudioReflection} from './tank-surface.js';
 import {placeFirstPersonModel} from './cockpit-framing.js';
 import {OnlineConnection} from './online.js';
+import {battleWeaponKeys,LEGACY_WEAPON_KEYS} from './weapon-loadout.js';
 import {Game, TANKS, WEAPONS, ITEMS, DEFAULT_ITEM_SLOTS, OBSTACLES, MAPS, WIDTH, DEPTH, MAP_SCALE, MAP_SCALE_Z} from './simulation.js';
 
 const el = id => document.getElementById(id);
@@ -348,15 +349,8 @@ function updateFollowCamera(player,dt){
  camera.position.lerp(desired,Math.min(1,dt*7));
  camera.lookAt(cameraTarget);
 }
-const legacyWeaponKeys=['hurricane','death_knight','vulcan','plasma','chemical','ion_missile','mine'];
 const allWeaponKeys=Object.keys(WEAPONS);
-let weaponKeys=[...legacyWeaponKeys];
-function battleWeaponKeys(allowed,preferred){
- if(!allowed){const keys=[...legacyWeaponKeys];if(preferred==='flak')keys[4]='flak';if(preferred==='tomahawk')keys[5]='tomahawk';else if(allWeaponKeys.includes(preferred)&&!keys.includes(preferred))keys[4]=preferred;return keys;}
- const requested=[...allowed].filter(k=>allWeaponKeys.includes(k));
- if(allowed&&!requested.some(k=>!legacyWeaponKeys.includes(k)))return [...legacyWeaponKeys];
- return [...new Set([...requested,...legacyWeaponKeys])].slice(0,7);
-}
+let weaponKeys=[...LEGACY_WEAPON_KEYS];
 function tankModel(t){
   const group=createTankVisual(t.kind);
   const teamRing=new THREE.Mesh(new THREE.RingGeometry(.92,1.06,32),new THREE.MeshBasicMaterial({color:t.team===0?0xff655d:0x65a9fc,side:THREE.DoubleSide,transparent:true,opacity:.9}));
@@ -417,6 +411,7 @@ function start(){
      weaponKeys=battleWeaponKeys(officialWeaponAllowlist,practice.weapon);
       if(vehicle&&!officialWeaponAllowlist.size)throw Error('此坦克未配裝武器');
      match.tanks[0].weapon=vehicle?[...officialWeaponAllowlist][0]:practice.weapon;
+     match.tanks[0].equippedWeapons=vehicle?[...officialWeaponAllowlist]:[practice.weapon];
      if(vehicle){const t=match.tanks[0];t.upgrades=el('ruleClass').value==='growth'?vehicle.upgrades:{};t.maxShield=Math.round(t.maxShield*(1+.02*(t.upgrades.energy||0)));t.shield=t.maxShield;}
      match.tanks[0].itemSlots=vehicle?vehicle.items.slice(0,7):practice.slots;match.tanks[0].itemsRemaining=Object.fromEntries(Object.keys(ITEMS).map(id=>[id,(vehicle?vehicle.items.includes(id):practice.slots.includes(id)&&practice.items[id])?999:0]));
      for(const t of match.tanks)models.set(t.id,tankModel(t));
