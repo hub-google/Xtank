@@ -17,6 +17,8 @@ const mat=(color,metal=.30,rough=.32,glow=0)=>new THREE.MeshStandardMaterial({
 export function createProjectileVisual(kind,definition){
  if(!definition)throw Error('UNKNOWN_PROJECTILE');
  const root=new THREE.Group();root.name='projectile-'+kind;
+ const core=new THREE.Group();core.name='projectile-geometry';root.add(core);
+ root.userData.spinCore=core;
  const accent=Number.isInteger(definition.color)?definition.color:(DEFAULT_COLORS[kind]||0xffce75);
  const bright=mat(accent,.21,.26,.22),shell=mat(0x82919a,.65,.32),black=mat(0x172531,.25,.62);
  const pale=mat(0xe1ebec,.65,.22),hot=mat(accent,.1,.24,.83);
@@ -24,7 +26,7 @@ export function createProjectileVisual(kind,definition){
  function add(g,m,x=0,y=0,z=0){
   const object=new THREE.Mesh(g,m);
   object.position.set(x,y,z);object.castShadow=false;object.receiveShadow=false;
-  root.add(object);return object;
+  core.add(object);return object;
  }
  const tube=(r1,r2,len,m,x=0,y=0,z=0)=>add(new THREE.CylinderGeometry(r1,r2,len,16),m,x,y,z);
  const ball=(radius,m,x=0,y=0,z=0)=>add(new THREE.SphereGeometry(radius,12,10),m,x,y,z);
