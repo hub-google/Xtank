@@ -24,7 +24,8 @@ const modes=['FFA','TDM','FLAG_HOLD'],maps=['desk','chess','circuit'],tanks=['X'
     await page.locator('#startButton').click();
     await page.waitForFunction(()=>window.xtankDiagnostics()?.match?.tick>.3,null,{timeout:30000});
     const initial=await page.evaluate(()=>window.xtankDiagnostics().match);
-    if(initial.mode!==mode||initial.mapId!==map||initial.tanks[0].kind!==tank||initial.tanks.length!==(mode==='FFA'?4:8))throw Error('Incorrect start config');
+    const expectedSeats=Number(await page.locator('#roomCapacity').inputValue());
+    if(initial.mode!==mode||initial.mapId!==map||initial.tanks[0].kind!==tank||initial.tanks.length!==expectedSeats)throw Error('Incorrect start config: expected '+expectedSeats+' seats, got '+initial.tanks.length);
     const p=initial.tanks[0];
     // Direction W has open space from the initial spawn in all three P maps.
     await page.keyboard.down('w');
