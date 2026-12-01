@@ -441,6 +441,8 @@ function start(){
   } catch(e){console.error(e);el('matchInfo').textContent='啟動失敗：'+e.message;}
 }
 function openLocalRoom(){
+ // The authenticated lobby owns its separate local room component.
+ if(!el('localRoomPanel'))return;
  const vehicle=window.xtankAccount?.getActiveVehicle?.();
  if(!vehicle&&!window.xtankAccount?.isQaGuest?.())return window.xtankAccount?.show?.();
  const config={
@@ -471,7 +473,7 @@ function goHome(){
   spectating=false;
   online?.close();online=null;networkSlot=null;networkRoomId=null;officialWeaponAllowlist=null;
   officialRound=false;roundSettlementSaved=false;
-  el('networkLobby').hidden=true;el('localRoomPanel').hidden=true;
+  el('networkLobby').hidden=true;if(el('localRoomPanel'))el('localRoomPanel').hidden=true;
   paused=true;match=null;clearModels();el('startMenu').hidden=false;el('resultMenu').hidden=true;
   el('hud').hidden=true;el('pauseBadge').hidden=true;el('matchInfo').textContent='未開始';
   if(document.pointerLockElement)document.exitPointerLock();
@@ -1171,13 +1173,13 @@ el('xtankRoomSettings').addEventListener('submit',event=>{
  online?.send({type:'ROOM_SETTINGS',name:form.elements.name.value.trim(),
   mode:form.elements.mode.value,mapId:form.elements.mapId.value,ruleClass:form.elements.ruleClass.value,capacity:Number(form.elements.capacity.value),minutes:Number(form.elements.minutes.value),flagTarget:Number(form.elements.flagTarget.value),killTarget:Number(form.elements.killTarget.value),teamCount:Number(form.elements.teamCount.value)});
 });
-el('startLocalRoomButton').addEventListener('click',()=>{
+el('startLocalRoomButton')?.addEventListener('click',()=>{
  el('localRoomPanel').hidden=true;
  start();
 });
-el('cancelLocalRoomButton').addEventListener('click',()=>{el('localRoomPanel').hidden=true;});
+el('cancelLocalRoomButton')?.addEventListener('click',()=>{if(el('localRoomPanel'))el('localRoomPanel').hidden=true;});
 for(const id of ['roomCapacity','roomTeamCount','mapSelect','modeSelect','roomMinutes','roomKillTarget','roomFlagTarget']){
- el(id).addEventListener('change',()=>{if(!el('localRoomPanel').hidden)openLocalRoom();});
+ el(id).addEventListener('change',()=>{if(el('localRoomPanel')&&!el('localRoomPanel').hidden)openLocalRoom();});
 }
 const updateRoomEntry=()=>{
  const connected=Boolean(el('serverAddress').value.trim());
@@ -1388,7 +1390,7 @@ function syncTeamChoices(){
 }
 el('roomCapacity').addEventListener('change',()=>{
  syncTeamChoices();
- if(!el('localRoomPanel').hidden)openLocalRoom();
+ if(el('localRoomPanel')&&!el('localRoomPanel').hidden)openLocalRoom();
 });
 syncTeamChoices();
 function showRoomModeFields(){
