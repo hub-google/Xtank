@@ -20,7 +20,7 @@ export function localRoomSummary({capacity=8,mode='TDM',mapName='巨型書桌',m
  const roster=localRoomRoster({capacity,mode,teamCount});
  const modeLabel=mode==='FLAG_HOLD'?'奪旗':mode==='FFA'?'個人混戰':'團隊人頭數';
  const finish=mode==='FLAG_HOLD'?'先取得 '+flagTarget+' 旗分':
-  mode==='FFA'?'先達 '+killTarget+' 擊殺或 '+minutes+' 分鐘結束':
+  mode==='FFA'?minutes+' 分鐘結束':
   '先達 '+killTarget+' 擊殺或 '+minutes+' 分鐘結束';
  return `${mapName} · ${modeLabel} · ${roster.length} 台（1 真人＋${roster.length-1} 電腦） · ${finish}`;
 }
