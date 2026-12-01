@@ -564,10 +564,17 @@ function viewUpdate(dt){
     const own=match.tanks[0];
     mesh.visible=!w.hidden||b.owner==='player'||(match.mode!=='FFA'&&b.team===own.team);
     mesh.position.set(b.x,b.y??(w.mine?.13:.84),b.z);
-    if(!w.mine&&!w.arc&&b.kind!=='plasma'&&Number.isFinite(b.vx)&&Number.isFinite(b.vz)){
-      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(b.vx,0,b.vz).normalize());
+    if(!w.mine&&Number.isFinite(b.vx)&&Number.isFinite(b.vz)){
+      const flightRange=Math.max(.01,b.arcRange??w.range??1);
+      // Arc shells point along the local trajectory tangent, not straight up.
+      const climb=w.arc?4*w.arc*(1-2*Math.min(1,(b.travel||0)/flightRange))*w.speed/flightRange:0;
+      const travel=new THREE.Vector3(b.vx,climb,b.vz);
+      if(travel.lengthSq()>1e-8)
+        mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),travel.normalize());
     }
-    if(['chemical','roller','blade'].includes(b.kind))mesh.rotation.y+=dt*6;
+    // Spin only the projectile artwork, without undoing its flight direction.
+    if(['chemical','roller','blade'].includes(b.kind)&&mesh.userData.spinCore)
+      mesh.userData.spinCore.rotation.y+=dt*6;
   }
   const zones=[...(match.smokes||[]).map(z=>({...z,zone:'smoke'})),
     ...(match.repairFields||[]).map(z=>({...z,zone:'repair'}))];
