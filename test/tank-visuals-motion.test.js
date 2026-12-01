@@ -49,3 +49,30 @@ test('gameplay cockpit and garage actually drive the same animator',()=>{
  assert.ok(garage.includes('animateTankVisual(displayedTank,idleTankState,'));
  assert.ok(game.includes('animateTankVisual(firstPersonModel,playerTank,dt,'));
 });
+
+test('every cannon muzzle assembly recoils together and returns to rest',()=>{
+ for(const kind of Object.keys(TANK_VISUALS)){
+  const model=createTankVisual(kind);
+  try{
+   for(const barrel of model.userData.barrels){
+    const parts=[barrel,...barrel.userData.recoilParts];
+    const before=parts.map(p=>p.position.z);
+    animateTankVisual(model,{...idle,cooldown:.4},.05,1);
+    parts.forEach((p,i)=>assert.ok(Math.abs(p.position.z-before[i]-.10)<1e-8,kind));
+    animateTankVisual(model,idle,.05,1.05);
+    parts.forEach((p,i)=>assert.ok(Math.abs(p.position.z-before[i])<1e-8,kind));
+   }
+  }finally{disposeTankVisual(model);}
+ }
+});
+test('O fan rotor turns faster when moving and remains mounted on turret',()=>{
+ const model=createTankVisual('O');
+ try{
+  const rotor=model.userData.fanRotor;
+  assert.equal(rotor.parent,model.userData.turret);
+  animateTankVisual(model,idle,.1,1);
+  const rest=rotor.rotation.z;
+  animateTankVisual(model,{...idle,vz:-12},.1,1.1);
+  assert.ok(rotor.rotation.z-rest>rest);
+ }finally{disposeTankVisual(model);}
+});

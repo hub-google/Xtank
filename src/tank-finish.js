@@ -130,11 +130,13 @@ export function finishTankVisual(kind,{body,turret}){
   outerFanRing.name='O-fan-outer-ring';
   const innerFanRing=add(turret,new THREE.TorusGeometry(.246,.017,8,48),green,0,.51,.348);
   innerFanRing.name='O-fan-inner-ring';
+  const fanRotor=new THREE.Group();fanRotor.name='O-fan-rotor';fanRotor.position.set(0,.51,.362);turret.add(fanRotor);
   for(let i=0;i<5;i++){
    const a=i*Math.PI*2/5;
-   const blade=plate(turret,gunmetal,Math.cos(a)*.14,.51+Math.sin(a)*.14,.348,.14,.045,.018,.008,0,0,a+.6);
+   const blade=plate(fanRotor,gunmetal,Math.cos(a)*.14,Math.sin(a)*.14,0,.16,.045,.018,.008);
    blade.rotation.z=a+.55;
   }
+  add(fanRotor,new THREE.CylinderGeometry(.05,.05,.045,18),plated,0,0,.018,0,0,Math.PI/2);
   for(const s of [-1,1]){
    plate(body,white,s*.40,.725,-.14,.20,.037,.34,.020,0,s*.20);
    vent(body,gunmetal,s*.38,.734,.29,3,.050,.02);
