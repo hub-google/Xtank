@@ -477,6 +477,12 @@ function goHome(){
   online?.close();online=null;networkSlot=null;networkRoomId=null;officialWeaponAllowlist=null;
   officialRound=false;roundSettlementSaved=false;
   el('networkLobby').hidden=true;if(el('localRoomPanel'))el('localRoomPanel').hidden=true;
+  // The authenticated lobby builds a different AI-room panel. Clear it when
+  // returning from battle; otherwise the previous room remains over the hub.
+  const authenticatedRoom=document.querySelector('.lobby-local-room');
+  if(authenticatedRoom)authenticatedRoom.hidden=true;
+  const createPanel=document.querySelector('.lobby-create');
+  if(createPanel)createPanel.hidden=true;
   paused=true;match=null;clearModels();el('startMenu').hidden=false;el('resultMenu').hidden=true;
   el('hud').hidden=true;el('pauseBadge').hidden=true;el('matchInfo').textContent='未開始';
   if(document.pointerLockElement)document.exitPointerLock();

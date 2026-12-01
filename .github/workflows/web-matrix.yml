@@ -2,7 +2,7 @@ name: XTANK 進階網頁驗收（手動）
 on:
   push:
     branches: [codex/xtank-goal-fix-20261201]
-    paths: ['.github/workflows/web-matrix.yml', 'scripts/web-matrix.cjs', 'scripts/web-natural.cjs', 'src/game.js']
+    paths: ['.github/workflows/web-matrix.yml', 'scripts/web-matrix.cjs', 'scripts/web-natural.cjs', 'scripts/web-player-journey.cjs', 'src/game.js', 'src/lobby-ui.js']
   workflow_dispatch:
 permissions:
   contents: read

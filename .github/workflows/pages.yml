@@ -24,11 +24,11 @@ jobs:
       actions: write
       contents: read
     steps:
-      - name: 只取消較舊分支測試，不影響 main
+      - name: 只取消較舊 Pages 分支測試，不影響進階驗收或 main
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api -X GET "repos/$GITHUB_REPOSITORY/actions/runs" -f branch="$GITHUB_REF_NAME" -f per_page=30 --jq '.workflow_runs[] | [.id,.status] | @tsv' |
+          gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/runs" -f branch="$GITHUB_REF_NAME" -f per_page=30 --jq '.workflow_runs[] | [.id,.status] | @tsv' |
           while read -r run_id state; do
             if [[ "$run_id" -lt "$GITHUB_RUN_ID" && ( "$state" == "queued" || "$state" == "in_progress" ) ]]; then
               gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/cancel" >/dev/null || true
