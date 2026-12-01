@@ -859,6 +859,11 @@ document.addEventListener('xtank-player-preferences',event=>{
 // The menu, account and shop have their own UI/garage renderer. Never
 // continuously render the entire battlefield behind those overlays. A game
 // start explicitly renders its first frame, so the scene is not stale in battle.
+// A software rasterizer can starve screenshot capture and controls if every
+// requestAnimationFrame redraws eight highly detailed vehicles. Hardware GPUs
+// retain normal high refresh; software GPUs limit *rendering only*, never
+// the authoritative 20 Hz simulation or input processing.
+let lastBattleRender=-Infinity;
 function animate(now){
   requestAnimationFrame(animate);
   const elapsed=Math.max(0,(now-last)/1000||0);
@@ -884,9 +889,12 @@ function animate(now){
     }
   }else accum=0;
   if(match){
-    viewUpdate(dt);
     if(!el('hud').hidden){hudAccumulator+=dt;if(hudAccumulator>=.1){updateHUD();hudAccumulator=0;}}
-    renderer.render(scene,camera);
+    if(!softwareGPU||now-lastBattleRender>=40){
+      viewUpdate(dt);
+      renderer.render(scene,camera);
+      lastBattleRender=now;
+    }
   }
 }
 window.xtankAudio=battleAudio;

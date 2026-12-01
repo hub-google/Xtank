@@ -17,8 +17,18 @@ const {chromium}=require('playwright');
   await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
   await page.waitForFunction(()=>typeof window.xtankDiagnostics==='function',null,{timeout:30000});
   await page.selectOption('#graphicsQuality','low');await page.selectOption('#modeSelect',mode);await page.selectOption('#mapSelect',map);
+  // The user-visible room setting permits 1-minute matches. Keep the real
+  // simulation clock untouched; a 10-minute game is not a useful 11-minute CI.
+  if(mode==='FFA'){
+   await page.selectOption('#roomCapacity','4');
+   await page.locator('#roomMinutes').fill('1');
+  }
   await page.locator('#startButton').click();
   await page.waitForFunction(()=>window.xtankDiagnostics()?.match?.tick>.3,null,{timeout:30000});
+  if(mode==='FFA'){
+   const d=await page.evaluate(()=>window.xtankDiagnostics().match);
+   if(d.tanks.length!==4||d.time<=0||d.time>60)throw Error('FFA room failed to apply legitimate 4-seat / 1-minute settings');
+  }
   await page.keyboard.down('Control');
   try{await page.waitForFunction(()=>window.xtankDiagnostics()?.events.some(e=>e.type==='fire'&&e.owner==='player'),null,{timeout:45000})}finally{await page.keyboard.up('Control')}
   await page.screenshot({path:prefix+'-battle.png'});
