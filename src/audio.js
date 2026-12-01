@@ -36,8 +36,10 @@ export const battleAudio={
  },
  event(e,own){
   const t=performance.now(),type=e.type;
-  if(t-(this.last[type]||0)<(type==='fire'?85:150))return;
-  this.last[type]=t;const k=own?1:.5;
+  // Independent sound throttles prevent simultaneous different items muting each other.
+  const key=type==='itemEffect'?type+':'+e.item:type;
+  if(t-(this.last[key]||0)<(type==='fire'?85:150))return;
+  this.last[key]=t;const k=own?1:.5;
   if(type==='fire'){
    const weapon=e.weapon;
    if(weapon==='vulcan'||weapon==='plasma')this.play(weapon==='plasma'?800:360,weapon==='plasma'?120:80,.055,.08*k);
@@ -59,5 +61,12 @@ export const battleAudio={
   else if(type==='ability')this.play(310,950,.25,.15*k);
   else if(type==='ram'){this.play(85,35,.15,.15*k);this.noise(.12,.10*k,300);}
   else if(type==='flagPickup'||type==='flagScore')this.play(620,900,.25,.15*k);
+  else if(type==='itemEffect'){
+   if(e.item==='battlefield'){this.play(120,28,.65,.24*k);this.noise(.42,.18*k,300);}
+   else if(e.item==='vampire'){this.play(660,90,.46,.16*k);this.noise(.23,.06*k,720);}
+   else if(e.item==='ammo_double')this.play(360,1120,.28,.16*k);
+   else if(e.item==='stun'){this.play(890,120,.25,.15*k);this.noise(.14,.11*k,2400);}
+   else if(e.item==='slow')this.play(480,75,.35,.13*k);
+  }
  }
 };
