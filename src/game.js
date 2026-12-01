@@ -6,6 +6,7 @@ import {TouchLookTracker} from './touch-look.js';
 import {yawAfterPlayerRespawn} from './respawn-aim.js';
 import {createArenaBackdrop} from './world-environment.js';
 import {createMapSurfaceDetails} from './map-surface-details.js';
+import {batchStaticBoxes} from './static-box-batch.js';
 import {readPracticeGear} from './guest-gear.js';
 import {chessBoardTiles} from './map-geometry.js';
 import {createChessPieceVisual} from './chess-piece-visuals.js';
@@ -302,6 +303,7 @@ function buildLevel(mapId,obstacles){
       box(.065,.027,o.r*1.22,dark,o.x,o.height+.071,o.z,levelGroup);
     }
   }
+  batchStaticBoxes(levelGroup);
 }
 buildLevel('desk',OBSTACLES);
 const roomFloor=box(Math.max(WIDTH,DEPTH)+40,1,Math.max(WIDTH,DEPTH)+40,mat(0x182d3b),WIDTH/2,-5,DEPTH/2);roomFloor.receiveShadow=false;
@@ -999,7 +1001,7 @@ function animate(now){
       if(paused&&!online){accum=0;break;}
     }
   }else accum=0;
-  if(match){
+  if(match&&!document.hidden){
     if(!el('hud').hidden){hudAccumulator+=dt;if(hudAccumulator>=.1){updateHUD();hudAccumulator=0;}}
     const cadence=renderCadenceMs({softwareGPU,qualityReduced,renderFrameLagMs:renderLagEstimate});
     if(!cadence||now-lastBattleRender>=cadence){
