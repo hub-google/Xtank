@@ -164,3 +164,12 @@
 .xtank-local-roster span{color:#c0c2c6;white-space:nowrap}
 .xtank-local-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 @media(max-width:640px){.xtank-local-roster{grid-template-columns:1fr}.xtank-local-actions{grid-template-columns:1fr}}
+
+/* Three restrained, keyboard-accessible combat modes. */
+.xtank-mode-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:8px 0 14px}
+.xtank-mode-cards button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;text-align:left;min-height:86px;border:1px solid #55565a;background:#202329;color:#f4eee6;padding:12px;border-radius:8px;cursor:pointer}
+.xtank-mode-cards button strong{font-size:15px;font-weight:800}
+.xtank-mode-cards button small{font-size:11px;color:#c5c5c8;line-height:1.5}
+.xtank-mode-cards button[aria-pressed=true]{background:#362d1f;border-color:#d3a35a;box-shadow:inset 0 0 0 1px #b4854a;color:#ffdda4}
+.xtank-mode-cards button:hover,.xtank-mode-cards button:focus-visible{outline:2px solid #d3a35a;outline-offset:1px}
+@media(max-width:670px){.xtank-mode-cards{grid-template-columns:1fr}.xtank-mode-cards button{min-height:64px}}
