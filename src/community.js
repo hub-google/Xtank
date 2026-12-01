@@ -1,9 +1,10 @@
 import './community.css';
+import {friendshipRows,acceptedFriendships} from './friendships.js';
 const BASE='https://fanffwnhkxpfhttylntw.supabase.co';
 const API_KEY='sb_publishable_fsrieSLUXlq-_WDpPY9K_w_eO-dN_jT';
 const safe=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const qs=(x,root=document)=>root.querySelector(x);
-let data=null,friendData=null,tab='clans',busy=false,selectedClan=null,selectedFriend=null;
+let data=null,friendData=null,tab='friends',busy=false,selectedClan=null,selectedFriend=null;
 const menu=qs('#startMenu .panel');
 if(menu){
   const launch=document.createElement('button');
@@ -39,14 +40,29 @@ if(menu){
   function form(id,fields,button){
     return '<form id="'+id+'">'+fields+'<button type="submit">'+button+'</button></form>';
   }
-  const friends=()=>friendData?.friends?.filter(f=>f.status==='accepted').map(f=>({
-    id:f.player_id===window.xtankAccount?.getSignedInPlayerId?.()?f.friend_id:f.player_id,
-    name:f.friend_name}))||[];
+  const friends=()=>acceptedFriendships(friendData?.friends,window.xtankAccount?.getSignedInPlayerId?.());
   function render(){
     const nav=qs('#xtankCommunityNav'),main=qs('#xtankCommunityMain');
-    nav.innerHTML=[['clans','公會'],['chat','好友私訊'],['mail','信件'],['notifications','通知'],['report','檢舉']].map(([id,name])=>'<button type="button" data-tab="'+id+'" class="'+(tab===id?'active':'')+'">'+name+'</button>').join('');
+    nav.innerHTML=[['friends','好友管理'],['clans','公會'],['chat','好友私訊'],['mail','信件'],['notifications','通知'],['report','檢舉']].map(([id,name])=>'<button type="button" data-tab="'+id+'" class="'+(tab===id?'active':'')+'">'+name+'</button>').join('');
     nav.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
-    if(tab==='clans'){
+    if(tab==='friends'){
+      const myId=window.xtankAccount?.getSignedInPlayerId?.();
+      const entries=friendshipRows(friendData?.friends,myId);
+      main.innerHTML='<h2>好友邀請與管理</h2><p>交換玩家代碼，即可邀請好友。封鎖後會移除好友關係，目前尚未支援解除封鎖。</p>'+
+        form('xtankFriendInvite','<label>對方玩家代碼（UUID）<input name="player_id" required pattern="[0-9a-fA-F-]{36}" autocomplete="off" placeholder="00000000-0000-0000-0000-000000000000"></label>','發送好友邀請')+
+        '<div class="xtank-friend-my-id"><span>我的玩家代碼：<code>'+safe(myId||'尚未登入')+'</code></span><button type="button" id="xtankCopyMyId">複製</button></div>'+
+        '<h3>好友與待處理邀請</h3>'+
+        (entries.map(f=>'<article class="xtank-friend-row"><div><strong>'+safe(f.name)+'</strong><small>'+safe(f.id)+'</small></div><span>'+safe(f.statusLabel)+'</span>'+
+          (f.canAccept?'<button type="button" data-friend-accept="'+safe(f.id)+'">接受邀請</button>':'')+
+          (f.canBlock?'<button type="button" data-friend-block="'+safe(f.id)+'">封鎖</button>':'')+'</article>').join('')||'<p>目前沒有好友或邀請。</p>');
+      qs('#xtankFriendInvite').onsubmit=e=>{e.preventDefault();const target=e.currentTarget.elements.player_id.value.trim();if(target===myId)return status('不能邀請自己');run(()=>rpc('xtank_social_api',{p_action:'invite',p_target:target}))};
+      qs('#xtankCopyMyId').onclick=async()=>{try{if(!myId)throw Error('尚未取得玩家代碼');await navigator.clipboard.writeText(myId);status('已複製玩家代碼');}catch(e){status('無法複製：'+e.message)}};
+      main.querySelectorAll('[data-friend-accept]').forEach(b=>b.onclick=()=>run(()=>rpc('xtank_social_api',{p_action:'accept',p_target:b.dataset.friendAccept})));
+      main.querySelectorAll('[data-friend-block]').forEach(b=>b.onclick=()=>{
+        if(!confirm('封鎖後會移除好友關係，且目前沒有解除封鎖功能。確定封鎖？'))return;
+        run(()=>rpc('xtank_social_api',{p_action:'block',p_target:b.dataset.friendBlock}));
+      });
+    }else if(tab==='clans'){
       const own=data.clans||[],list=data.public_clans||[];
       main.innerHTML='<h2>我的公會</h2>'+(own.map(c=>'<article><strong>'+safe(c.name)+'</strong> ['+safe(c.tag)+'] ('+safe(c.role)+') <button data-clan-chat="'+safe(c.clan_id)+'">公會聊天</button><button data-leave="'+safe(c.clan_id)+'">退出／解散</button></article>').join('')||'<p>尚未加入公會</p>')
       +'<h2>公開公會</h2>'+list.map(c=>'<article>'+safe(c.name)+' ['+safe(c.tag)+'] <button data-join="'+safe(c.id)+'">加入</button></article>').join('')
