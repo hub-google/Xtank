@@ -355,6 +355,13 @@ function tankModel(t){
   const group=createTankVisual(t.kind);
   const teamRing=new THREE.Mesh(new THREE.RingGeometry(.92,1.06,32),new THREE.MeshBasicMaterial({color:t.team===0?0xff655d:0x65a9fc,side:THREE.DoubleSide,transparent:true,opacity:.9}));
   teamRing.rotation.x=-Math.PI/2;teamRing.position.y=.052;group.add(teamRing);
+  // Persistent status effects use a second ring so team affiliation stays legible.
+  const effectRing=new THREE.Mesh(
+    new THREE.RingGeometry(1.14,1.31,32),
+    new THREE.MeshBasicMaterial({color:0x79c7ff,side:THREE.DoubleSide,transparent:true,opacity:.7,depthWrite:false})
+  );
+  effectRing.rotation.x=-Math.PI/2;effectRing.position.y=.058;effectRing.visible=false;group.add(effectRing);
+  group.userData.effectRing=effectRing;
   if(t.id==='player'){
    const point=new THREE.Mesh(new THREE.ConeGeometry(.26,.40,4),new THREE.MeshBasicMaterial({color:0xffde69}));
    point.position.set(0,1.96,0);point.rotation.z=Math.PI;group.add(point);
@@ -545,6 +552,15 @@ function viewUpdate(dt){
     m.userData.turret.rotation.y=t.aimYaw-t.yaw;
     animateTankVisual(m,t,dt,performance.now()/1000);
     m.userData.teamRing.material.color.setHex(match.mode==='FFA'?0x78bdff:(t.team===0?0xff655d:0x65a9fc));
+    const effectRing=m.userData.effectRing;
+    if(effectRing){
+      const stunned=t.stunTime>0,slowed=t.slowTime>0,draining=t.vampireTime>0;
+      effectRing.visible=stunned||slowed||draining;
+      if(effectRing.visible){
+        effectRing.material.color.setHex(stunned?0x79c7ff:slowed?0x6de7dd:0xb57aff);
+        effectRing.material.opacity=.52+.20*Math.sin(performance.now()/190);
+      }
+    }
     const ownTeam=t.id==='player'||match.mode!=='FFA'&&t.team===match.tanks[0].team;
     if(t.kind==='S'&&t.abilityTime>0&&!ownTeam)m.visible=false;
   }
