@@ -111,15 +111,15 @@ function surfaceTexture(kind){
   ctx.fillStyle='#466078';ctx.fillRect(0,35,256,14);ctx.fillRect(0,215,256,9);
   ctx.fillStyle='#d19b52';ctx.fillRect(0,52,256,4);ctx.fillRect(0,202,256,4);
   ctx.textAlign='center';ctx.fillStyle='#304b61';ctx.font='bold 34px Arial,sans-serif';
-  ctx.fillText('X-TANK',128,131);
-  ctx.font='13px Arial,sans-serif';ctx.fillText('MINI BATTLE COFFEE',128,153);
+  ctx.fillText('X-TANK',64,131);ctx.fillText('X-TANK',192,131);
+  ctx.font='11px Arial,sans-serif';ctx.fillText('BATTLE COFFEE',64,153);ctx.fillText('BATTLE COFFEE',192,153);
   ctx.strokeStyle='rgba(92,73,54,.10)';ctx.lineWidth=1;
   for(let i=0;i<70;i++){const y=rand()*256;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(256,y+rand()*1.5);ctx.stroke();}
  }else{
   ctx.strokeStyle='rgba(19,73,64,.28)';ctx.lineWidth=1;for(let i=0;i<256;i+=16){ctx.strokeRect(i,0,1,256);ctx.strokeRect(0,i,256,1);}
   ctx.fillStyle='rgba(235,215,142,.42)';for(let x=8;x<256;x+=32)for(let y=8;y<256;y+=32){ctx.beginPath();ctx.arc(x,y,1.5,0,Math.PI*2);ctx.fill();}
  }
- const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(kind==='cup'?1:kind==='wood'?5:3,kind==='cup'?1:kind==='wood'?8:3);return t;
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(kind==='cup'?1:kind==='wood'?12:3,kind==='cup'?1:kind==='wood'?18:3);t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
 }
 const wood=mat(0xb59476),paper=mat(0xe5dfcc),bluePaper=mat(0x526784);
 wood.map=surfaceTexture('wood');wood.bumpMap=wood.map;wood.bumpScale=.028;
@@ -254,10 +254,23 @@ function buildLevel(mapId,obstacles){
           }
           for(let i=0;i<6;i++)box(w*.64,.022,d*.018,etch,cx,o.height+.073,cz+d*(i-2.5)*.09,levelGroup).castShadow=false;
           box(w*.075,.026,d*.075,copper,cx-w*.32,o.height+.075,cz-d*.28,levelGroup).castShadow=false;
+          // The first-person camera looks at SIDE faces, not only chip lids.
+          for(const side of [-1,1]){
+            for(let j=0;j<14;j++){
+              const x=o.x1+w*(.08+.84*j/13);
+              box(w*.034,o.height*.65,.028,copper,x,o.height*.43,cz+side*(d*.5-.015),levelGroup).castShadow=false;
+            }
+            box(w*.91,o.height*.07,.03,etch,cx,o.height*.85,cz+side*(d*.5-.015),levelGroup).castShadow=false;
+            for(let j=0;j<8;j++)box(.028,o.height*.57,d*.065,copper,cx+side*(w*.5-.015),o.height*.4,o.z1+d*(.10+.80*j/7),levelGroup).castShadow=false;
+          }
         }else{
           box(w*.76,.06,d*.82,insulator,cx,o.height+.03,cz,levelGroup).castShadow=false;
           for(const side of [-1,1])box(w*.12,.065,d*.94,copper,cx+side*w*.41,o.height+.032,cz,levelGroup).castShadow=false;
           for(let i=0;i<4;i++)box(w*.045,.025,d*.81,etch,cx+w*(i-1.5)*.09,o.height+.065,cz,levelGroup).castShadow=false;
+          for(const side of [-1,1]){
+            for(const end of [-1,1])box(w*.13,o.height*.82,.03,copper,cx+end*w*.41,o.height*.50,cz+side*(d*.5-.015),levelGroup).castShadow=false;
+            for(let i=0;i<4;i++)box(w*.045,o.height*.72,.03,etch,cx+w*(i-1.5)*.09,o.height*.5,cz+side*(d*.5-.015),levelGroup).castShadow=false;
+          }
         }
         for(let i=-2;i<=2;i++){
           box(.12,.25,.38,steel,(o.x1+o.x2)/2+(i*.8),.14,o.z1-.22,levelGroup);
@@ -273,8 +286,8 @@ function buildLevel(mapId,obstacles){
     } else if(mapId==='chess'){
       levelGroup.add(createChessPieceVisual(o));
     } else if(mapId==='desk'){
-      const cup=mat(0xffffff,.28,.05),coffee=mat(0x4a291b,.35);
-      cup.map=surfaceTexture('cup');cup.bumpMap=cup.map;cup.bumpScale=.008;
+      const cup=mat(0xffffff,.38,.05),coffee=mat(0x4a291b,.35);
+      cup.map=surfaceTexture('cup'); // Printed ceramic ink must not become relief geometry.
       const wall=new THREE.Mesh(new THREE.CylinderGeometry(o.r,o.r*.86,o.height,24,1,true),cup);
       wall.material.side=THREE.DoubleSide;wall.position.set(o.x,o.height/2,o.z);wall.castShadow=true;wall.receiveShadow=true;levelGroup.add(wall);
       cylinder(o.r*.88,.07,coffee,o.x,o.height-.20,o.z,levelGroup);

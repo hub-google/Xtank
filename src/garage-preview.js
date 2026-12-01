@@ -16,6 +16,7 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTar
  // Front three-quarter angle: forward is -Z, so show the actual cannon and armour.
  const cameraDirection=new THREE.Vector3(3.1,2.3,-4.8).normalize();
  const sphere=new THREE.Sphere();
+ const bounds=new THREE.Box3();
  const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true,powerPreference:'high-performance'});
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
  renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -80,7 +81,17 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTar
  const idleTankState={vx:0,vz:0,cooldown:0,x:0};
  function previewHeight(width){return Math.max(220,Math.min(440,Math.round(width*.56)));}
  function frameModel(width,height){
-  new THREE.Box3().setFromObject(model).getBoundingSphere(sphere);
+  // Frame only the actual vehicle. The AABB sphere includes unused box
+  // corners and made all eight vehicles unnecessarily small in screenshots.
+  bounds.setFromObject(model);bounds.getCenter(sphere.center);
+  let radiusSquared=0;
+  model.updateWorldMatrix(true,true);
+  model.traverse(node=>{
+   const p=node.isMesh&&node.geometry.getAttribute('position');if(!p)return;
+   const v=new THREE.Vector3();
+   for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(node.matrixWorld);radiusSquared=Math.max(radiusSquared,v.distanceToSquared(sphere.center));}
+  });
+  sphere.radius=Math.sqrt(radiusSquared);
   camera.aspect=width/height;camera.updateProjectionMatrix();
   const distance=garageCameraDistance(Math.max(.1,sphere.radius),camera.fov,camera.aspect,1.08);
   camera.position.copy(sphere.center).addScaledVector(cameraDirection,distance);
