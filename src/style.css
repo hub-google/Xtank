@@ -173,3 +173,28 @@
 .xtank-mode-cards button[aria-pressed=true]{background:#362d1f;border-color:#d3a35a;box-shadow:inset 0 0 0 1px #b4854a;color:#ffdda4}
 .xtank-mode-cards button:hover,.xtank-mode-cards button:focus-visible{outline:2px solid #d3a35a;outline-offset:1px}
 @media(max-width:670px){.xtank-mode-cards{grid-template-columns:1fr}.xtank-mode-cards button{min-height:64px}}
+
+/* Consolidated XTANK cockpit and lobby palette: charcoal, steel, single amber.
+   Keeps item/weapon danger colors confined to actual combat information. */
+#startMenu .panel{background:#17191ef5;border-color:#5c5b58;color:#f0eee8;border-radius:12px}
+#startMenu .lead,#startMenu .fields label,#startMenu .network-grid label{color:#c8c8c7}
+#startMenu select,#startMenu .network-grid input,#startMenu .display-settings select{
+ background:#262930;border:1px solid #585a5f;color:#f3eee6;border-radius:6px}
+#startMenu .hub-nav button{
+ background:#25282d;color:#f1ebe0;border-color:#62646b;border-radius:6px}
+#startMenu .hub-nav button:hover,#startMenu .hub-nav button:focus-visible{
+ background:#41382c;outline-color:#d3a35a}
+#startMenu .lobby-chat,#startMenu .online-box>summary,#startMenu .map-preview,
+#startMenu .control-settings,#startMenu #networkLobby{
+ background:#202328;color:#ece9e3;border-color:#5d5f63}
+#startMenu .map-preview canvas{background:#24272e;border-color:#68655d}
+#startMenu #globalChatInput,#startMenu #roomChatInput{background:#25282f;border-color:#606066}
+#startMenu .net-status,#startMenu .web-play-note,#startMenu .note{color:#c4c0b7}
+#startMenu .network-buttons button{border-color:#66635e}
+#startMenu .network-grid input:focus,#startMenu select:focus-visible{
+ outline:2px solid #d2a35c;outline-offset:1px}
+#startMenu .secondary{color:#ece9e2;border-color:#707075}
+#hud .stats,#hud .score,#hud .slot,#hud .item-slot{
+ background:#161a20e8;border-color:#5b6069;color:#efefed}
+#hud .slot.selected{border-color:#dfb365;box-shadow:0 0 8px #d6a55450}
+.xtank-battle-chat{background:#171b20f0;border-color:#6e6d6d}
