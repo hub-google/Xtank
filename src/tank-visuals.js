@@ -189,6 +189,10 @@ export function createTankVisual(kind){
   barrel(0,.19,-.29,.37,black,.09);
  }else if(kind==='D'){
   // Sand-gold tracked tank; original sloping monocoque and blue-gray center plate.
+  // Exposed wheels and segmented track links now move with the vehicle instead
+  // of staying as fixed painted armor. The final visual remains 1.5 m wide.
+  track(-.68,1.55,.31);
+  track(.68,1.55,.31);
   for(const side of [-1,1]){
    wedge(body,black,side*.53,.09,0,.37,1.65,.33,1.52,.25);
    wedge(body,gold,side*.53,.32,0,.32,1.49,.27,1.29,.33,.12);
