@@ -280,7 +280,7 @@ export function createTankVisual(kind){
  // Build the complete high-detail renderable asset before measuring/scaling it.
  finishTankVisual(kind,{body,turret});
  textureTankGeometry(root,kind);
- Object.assign(root.userData,{body,turret,wheels,treads,barrels,radar,hover,kind,engineGlows});
+ Object.assign(root.userData,{body,turret,wheels,treads,barrels,radar,hover,kind,engineGlows,fanRotor:turret.getObjectByName('O-fan-rotor')||null});
  const bounds=new THREE.Box3().setFromObject(root),size=bounds.getSize(new THREE.Vector3());
  const scale=TANK_SIZE/Math.max(size.x,size.z);
  root.scale.setScalar(scale);
@@ -312,6 +312,7 @@ export function animateTankVisual(root,t,dt,time){
   if(t.kind==='S'&&t.abilityTime>0)glow.material.opacity*=.12;
  }
  if(radar)radar.rotation.y+=dt*2.4;
+ if(root.userData.fanRotor)root.userData.fanRotor.rotation.z+=dt*(5+intensity*12);
  const recoil=Math.max(0,Math.min(1,(t.cooldown||0)/.4));
  for(const b of barrels){
   for(const part of [b,...(b.userData.recoilParts||[])]){

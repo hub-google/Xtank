@@ -161,7 +161,7 @@ function releaseRenderResources(root){
   for(const item of materials){
     // Only map-local materials reach this list; permanent shared materials
     // and their wood/paper textures must remain alive across matches.
-    for(const slot of ['map','normalMap','roughnessMap','emissiveMap'])item[slot]?.dispose?.();
+    for(const slot of ['map','normalMap','roughnessMap','emissiveMap','bumpMap','metalnessMap','alphaMap'])item[slot]?.dispose?.();
     item.dispose();
   }
 }
@@ -178,6 +178,17 @@ function buildLevel(mapId,obstacles){
   levelGroup.add(createMapSurfaceDetails(mapId,WIDTH,DEPTH,obstacles));
   scene.background=new THREE.Color(mapId==='circuit'?0x193447:mapId==='chess'?0x28384e:0x31465e);
   scene.fog.color.copy(scene.background);
+  // Separate room lighting rather than a shared orange wash across all maps.
+  const lightThemes={
+    desk:{sky:0xd4e9ff,ground:0x705137,key:0xffe3be,hemi:1.85,sun:2.85},
+    chess:{sky:0xe5ebff,ground:0x504b56,key:0xfff0d4,hemi:1.65,sun:3.15},
+    circuit:{sky:0x9ed9ff,ground:0x245949,key:0xb9efff,hemi:2.05,sun:2.5}
+  };
+  const lighting=lightThemes[mapId]||lightThemes.desk;
+  hemi.color.setHex(lighting.sky);hemi.groundColor.setHex(lighting.ground);hemi.intensity=lighting.hemi;
+  sun.color.setHex(lighting.key);sun.intensity=lighting.sun;
+  sun.target.position.set(WIDTH/2,0,DEPTH/2);if(!sun.target.parent)scene.add(sun.target);
+  sun.shadow.normalBias=.045;
   desk.material=mapId==='chess'?boardSurround:mapId==='circuit'?circuitFloor:wood;
   grid.visible=mapId==='desk';
   if(mapId==='chess'){
@@ -220,9 +231,34 @@ function buildLevel(mapId,obstacles){
           strip.castShadow=false;
         }
       }else if(mapId==='desk'){
-        cylinder(.4,o.height+1,mat(0x342c2b),(o.x1+o.x2)/2,o.height/2,(o.z1+o.z2)/2,levelGroup);
+        // Pencil obstacles retain their authoritative rectangular footprint.
+        // Model the hexagonal shaft's visible facets, ferrule and eraser
+        // as surface accents strictly inside that footprint.
+        const w=o.x2-o.x1,d=o.z2-o.z1,h=o.height,cx=(o.x1+o.x2)/2,cz=(o.z1+o.z2)/2;
+        const lacquer=mat(0xffd96e,.32),stripe=mat(0xb47727,.47),ferrule=mat(0xc6ced1,.28,.78),eraser=mat(0xc76f75,.8);
+        for(const side of [-1,1])box(w*.76,.025,d*.09,stripe,cx,h+.013,cz+side*d*.31,levelGroup).castShadow=false;
+        box(w*.73,.025,d*.60,lacquer,cx,h+.012,cz,levelGroup).castShadow=false;
+        box(w*.095,.025,d*.95,ferrule,o.x2-w*.16,h+.014,cz,levelGroup).castShadow=false;
+        for(let i=0;i<5;i++)box(w*.004,.028,d*.92,dark,o.x2-w*(.12+i*.018),h+.03,cz,levelGroup).castShadow=false;
+        box(w*.105,.028,d*.93,eraser,o.x2-w*.055,h+.014,cz,levelGroup).castShadow=false;
       } else if(mapId==='circuit'){
-        for(let i=0;i<5;i++)box((o.x2-o.x1)*.07,.10,(o.z2-o.z1)*.78,steel,o.x1+(i+1)*(o.x2-o.x1)/6,o.height+.05,(o.z1+o.z2)/2,levelGroup);
+        const w=o.x2-o.x1,d=o.z2-o.z1,cx=(o.x1+o.x2)/2,cz=(o.z1+o.z2)/2;
+        const lid=mat(0x142c39,.47,.4),copper=mat(0xc5a568,.31,.77),insulator=mat(0x243343,.66),etch=mat(0x769a9e,.42,.3);
+        if(o.name.includes('chip')){
+          box(w*.88,.06,d*.86,lid,cx,o.height+.03,cz,levelGroup).castShadow=false;
+          for(const side of [-1,1]){
+            for(let j=0;j<12;j++){
+              const x=o.x1+w*(.12+.76*j/11);
+              box(w*.027,.025,d*.08,copper,x,o.height+.05,cz+side*d*.45,levelGroup).castShadow=false;
+            }
+          }
+          for(let i=0;i<6;i++)box(w*.64,.022,d*.018,etch,cx,o.height+.073,cz+d*(i-2.5)*.09,levelGroup).castShadow=false;
+          box(w*.075,.026,d*.075,copper,cx-w*.32,o.height+.075,cz-d*.28,levelGroup).castShadow=false;
+        }else{
+          box(w*.76,.06,d*.82,insulator,cx,o.height+.03,cz,levelGroup).castShadow=false;
+          for(const side of [-1,1])box(w*.12,.065,d*.94,copper,cx+side*w*.41,o.height+.032,cz,levelGroup).castShadow=false;
+          for(let i=0;i<4;i++)box(w*.045,.025,d*.81,etch,cx+w*(i-1.5)*.09,o.height+.065,cz,levelGroup).castShadow=false;
+        }
         for(let i=-2;i<=2;i++){
           box(.12,.25,.38,steel,(o.x1+o.x2)/2+(i*.8),.14,o.z1-.22,levelGroup);
           box(.12,.25,.38,steel,(o.x1+o.x2)/2+(i*.8),.14,o.z2+.22,levelGroup);
@@ -505,10 +541,12 @@ function goHome(){
   if(document.pointerLockElement)document.exitPointerLock();
 }
 function flash(color, x, z, size=.22){
+  if(sparks.length>=220)return;
   const mesh=new THREE.Mesh(new THREE.SphereGeometry(size,8,7),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9}));
   mesh.position.set(x,.65,z);scene.add(mesh);sparks.push({mesh,life:.25,total:.25});
 }
 function pulseRing(color,x,z,radius=.75){
+  if(sparks.length>=220)return;
   const mesh=new THREE.Mesh(
    new THREE.RingGeometry(radius*.78,radius,24),
    new THREE.MeshBasicMaterial({color,transparent:true,opacity:.7,side:THREE.DoubleSide,depthWrite:false}));
@@ -527,6 +565,17 @@ function burstDebris(color,x,z,count=8,power=1){
     mesh.position.set(x,.55,z);mesh.rotation.y=-a;scene.add(mesh);
     const life=.32+(i%4)*.085;
     sparks.push({mesh,life,total:life,opacity:.95,velocity:new THREE.Vector3(Math.sin(a)*speed,(1.1+(i%3)*.5)*power,Math.cos(a)*speed)});
+  }
+}
+// Layered smoke puffs persist after a real blast and drift upward.
+function blastCloud(x,z,power=1){
+  for(let i=0;i<Math.min(5,Math.max(0,200-sparks.length));i++){
+    const a=i*2.39996323;
+    const mesh=new THREE.Mesh(new THREE.IcosahedronGeometry(.15*power,1),
+      new THREE.MeshBasicMaterial({color:i%2?0x49474a:0x746b64,transparent:true,opacity:.24,depthWrite:false}));
+    mesh.position.set(x+Math.cos(a)*.12,.45,z+Math.sin(a)*.12);scene.add(mesh);
+    const life=.9+i*.18;
+    sparks.push({mesh,life,total:life,opacity:.24,smoke:true,velocity:new THREE.Vector3(Math.cos(a)*.32,.45+i*.09,Math.sin(a)*.32)});
   }
 }
 let hitMarkerTimer,lastHitText='',lastHitUntil=0;
@@ -555,6 +604,7 @@ function handleEvents(events){
     if(e.type==='death'){
       pulseRing(0xff7739,e.x,e.z,1.65);
       burstDebris(0xffb15e,e.x,e.z,16,1.5);
+      blastCloud(e.x,e.z,1.8);
       for(let j=0;j<8;j++){const a=j*Math.PI/4;flash(j%2?0xffa13f:0xffe1a0,e.x+Math.cos(a)*.6,e.z+Math.sin(a)*.6,.24);}
     }
     if(e.type==='shield'||e.type==='radar'||e.type==='ability'||e.type==='teamRepair')
@@ -562,6 +612,7 @@ function handleEvents(events){
     if(e.type==='explosion'){
       pulseRing(WEAPONS[e.weapon]?.color||0xff923d,e.x,e.z,WEAPONS[e.weapon]?.splash||1.25);
       burstDebris(WEAPONS[e.weapon]?.color||0xffb35e,e.x,e.z,10,1.1);
+      blastCloud(e.x,e.z,Math.min(3,1+(WEAPONS[e.weapon]?.splash||0)*.09));
       for(let i=0;i<5;i++){const a=i*Math.PI*2/5;flash(0xff9d3f,e.x+Math.cos(a)*.35,e.z+Math.sin(a)*.35,.20);}
     }
     if(e.type==='hit'){
@@ -615,7 +666,7 @@ function handleEvents(events){
   }
 }
 function viewUpdate(dt){
-  for(const s of sparks){s.life-=dt;s.mesh.material.opacity=Math.max(0,s.life/s.total)*(s.opacity??1);if(s.velocity){s.velocity.y-=5*dt;s.mesh.position.addScaledVector(s.velocity,dt);s.mesh.position.y=Math.max(.04,s.mesh.position.y);s.mesh.scale.setScalar(Math.max(.15,s.life/s.total));}else if(!s.beam)s.mesh.scale.setScalar(1+(1-s.life/s.total)*2);}
+  for(const s of sparks){s.life-=dt;s.mesh.material.opacity=Math.max(0,s.life/s.total)*(s.opacity??1);if(s.smoke){s.mesh.position.addScaledVector(s.velocity,dt);s.mesh.scale.setScalar(1+(1-s.life/s.total)*4);}else if(s.velocity){s.velocity.y-=5*dt;s.mesh.position.addScaledVector(s.velocity,dt);s.mesh.position.y=Math.max(.04,s.mesh.position.y);s.mesh.scale.setScalar(Math.max(.15,s.life/s.total));}else if(!s.beam)s.mesh.scale.setScalar(1+(1-s.life/s.total)*2);}
   for(let i=sparks.length-1;i>=0;i--){if(sparks[i].life<=0){removeAndRelease(sparks[i].mesh);sparks.splice(i,1);}}
   if(!match||!match.tanks.length)return;
   // First-person cockpit is animated using the same weapon cooldown as the outside model.
