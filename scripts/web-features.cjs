@@ -12,8 +12,8 @@ async function main(){
   const page=await browser.newPage({viewport:{width:1366,height:768}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const wait=(fn,arg=null)=>page.waitForFunction(fn,arg,{timeout:45000});
-  const start=async(kind='X',capacity=8)=>{
-   await page.goto(url,{waitUntil:'domcontentloaded'});
+  const start=async(kind='X',capacity=8,evidence=false)=>{
+   await page.goto(url+(evidence?'&qa_effects=1':''),{waitUntil:'domcontentloaded'});
    await wait(()=>typeof window.xtankDiagnostics==='function');
    await page.selectOption('#graphicsQuality','low');
    await page.selectOption('#tankSelect',kind);
@@ -148,7 +148,7 @@ async function main(){
    });
   }
   await check('actual-browser-player-kills-active-npc',async()=>{
-   await start('D',2);await page.keyboard.press('4');
+   await start('D',2,true);await page.keyboard.press('4');
    await wait(()=>window.xtankDiagnostics().match.tanks[0].weapon==='plasma');
    // Read-only diagnostics for automated aiming; normal DOM mouse/keyboard inputs only.
    // Do not change positions, health, clock, NPC logic or invoke Game.hit/fire directly.
@@ -166,6 +166,16 @@ async function main(){
    }}finally{await page.keyboard.up('Control');}
    if(!firstHit||!death)throw Error('Browser failed actual NPC damage/kill: '+JSON.stringify({firstHit,death}));
    await page.screenshot({path:'feature-results/npc-kill.png'});
+   const frames=await page.evaluate(()=>window.xtankCombatFrames());
+   const metadata=[];
+   for(const {image,...entry} of frames){
+    const file='effect-'+entry.key+'.png';
+    fs.writeFileSync('feature-results/'+file,Buffer.from(image.split(',')[1],'base64'));
+    metadata.push({...entry,file});
+   }
+   fs.writeFileSync('feature-results/combat-effect-frames.json',JSON.stringify(metadata,null,2));
+   console.log('REAL_COMBAT_EFFECT_FRAMES',metadata.map(v=>v.key).join(','));
+   if(!metadata.some(v=>v.key==='player-hit'))throw Error('Actual player hit had no visible rendered effect frame');
   });
   await check('password-recovery-ui-local-only',async()=>{
    await page.goto(url+'&qa_recovery=1#type=recovery&access_token=a.b.c',{waitUntil:'domcontentloaded'});
