@@ -62,7 +62,12 @@ export function createTankVisual(kind){
    const wheel=cyl(body,metal,.14,.14,.08,x+(x<0?-.13:.13),.22,(i-1.5)*length*.22,10);
    wheel.rotation.z=Math.PI/2;wheels.push(wheel);
   }
-  for(let i=0;i<5;i++)treads.push(box(body,edge,width+.015,.043,.11,x,.407,(i-2)*length*.17));
+  for(let i=0;i<5;i++){
+   const link=box(body,edge,width+.015,.043,.11,x,.407,(i-2)*length*.17);
+   link.userData.trackOrigin=(i-2)*length*.17;
+   link.userData.trackSpan=length*.85;
+   treads.push(link);
+  }
  }
  function barrel(x,y,z,length,material=metal,r=.09){
   // Correct gun bore: metallic barrel, collar, black recessed muzzle, bright thin rim.
@@ -260,10 +265,22 @@ export function createTankVisual(kind){
  return root;
 }
 export function animateTankVisual(root,t,dt,time){
- const {body,wheels,hover,radar,barrels}=root.userData;
+ const {body,wheels,treads,hover,radar,barrels}=root.userData;
  if(!body)return;
  const speed=Math.hypot(t.vx||0,t.vz||0);
- for(const wheel of wheels)wheel.rotation.x+=speed*dt*4;
+ const forward=-(t.vx||0)*Math.sin(t.yaw||0)-(t.vz||0)*Math.cos(t.yaw||0);
+ for(const wheel of wheels)wheel.rotation.x+=forward*dt*4;
+ if(treads?.length){
+  // Each link advances along a small closed path on top of the track.
+  // It wraps at the underside near the nose/tail; reverse driving reverses it.
+  root.userData.trackTravel=(root.userData.trackTravel||0)+forward*dt*.24;
+  for(const link of treads){
+   const span=link.userData.trackSpan,half=span*.5;
+   const z=((link.userData.trackOrigin-root.userData.trackTravel+half)%span+span)%span-half;
+   link.position.z=z;
+   link.position.y=.407-.16*Math.max(0,(Math.abs(z)-half*.72)/(half*.28));
+  }
+ }
  if(hover)body.position.y=.09+Math.sin(time*5+(t.x||0))*.045;
  if(radar)radar.rotation.y+=dt*2.4;
  const recoil=Math.max(0,Math.min(1,(t.cooldown||0)/.4));
