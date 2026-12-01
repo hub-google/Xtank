@@ -264,13 +264,13 @@ export function createTankVisual(kind){
   const rim=new THREE.Mesh(new THREE.TorusGeometry(.085,.024,6,16),dark);
   rim.position.set(x,rearY,rearZ);body.add(rim);
   const core=new THREE.Mesh(new THREE.SphereGeometry(.057,12,8),
-    new THREE.MeshBasicMaterial({color:glowColor,transparent:true,opacity:.22,depthWrite:false}));
+    new THREE.MeshStandardMaterial({color:glowColor,roughness:.28,metalness:.08,emissive:glowColor,emissiveIntensity:.66,transparent:true,opacity:.22,depthWrite:false}));
   core.position.set(x,rearY,rearZ+.012);
   core.scale.set(1,1,.45);body.add(core);engineGlows.push(core);
  }
  if(hover){
   const halo=new THREE.Mesh(new THREE.RingGeometry(.28,.52,32),
-    new THREE.MeshBasicMaterial({color:glowColor,transparent:true,opacity:.16,depthWrite:false,side:THREE.DoubleSide}));
+    new THREE.MeshStandardMaterial({color:glowColor,roughness:.32,metalness:.12,emissive:glowColor,emissiveIntensity:.60,transparent:true,opacity:.16,depthWrite:false,side:THREE.DoubleSide}));
   halo.rotation.x=-Math.PI/2;halo.position.y=.09;body.add(halo);
   halo.userData.isHoverHalo=true;engineGlows.push(halo);
  }
