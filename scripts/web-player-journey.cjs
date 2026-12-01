@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 async function verifyPlayerJourney(browser,url){
  const context=await browser.newContext({viewport:{width:1440,height:900}});
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
- const uid='00000000-0000-4000-8000-000000000001',vid='00000000-0000-4000-8000-000000000011';let vehicles=[],points=1;
+ const uid='00000000-0000-4000-8000-000000000001',vid='00000000-0000-4000-8000-000000000011',peerId='00000000-0000-4000-8000-000000000031';let vehicles=[],points=1,socialActions=[];
  const dashboard=()=>({profile:{player_id:uid,display_name:'QA'},progress:{level:1,total_xp:0,unspent_points:points},wallet:[{currency_code:'COIN',balance:100}],stats:{matches_played:0,wins:0,kills:0},inventory:[],settings:{master_volume:.7,graphics_quality:'low',keybindings:{a:'KeyA'}},tanks:[],loadouts:[],slots:[],upgrades:[]});
  const catalog={weapons:[{weapon_id:'hurricane',display_name:'颶風砲'}],items:[{item_id:'repair',display_name:'維修'}],offers:[{offer_id:'weapon1',offer_key:'hurricane',weapon_id:'hurricane',quantity:1,unit_price:15,currency_code:'COIN'},{offer_id:'offer1',offer_key:'repair',item_id:'repair',quantity:1,unit_price:10,currency_code:'COIN'}]};
  await page.route('https://fanffwnhkxpfhttylntw.supabase.co/**',async route=>{const req=route.request(),path=new URL(req.url()).pathname;const data=req.postDataJSON?.()||{};let json={},status=200;
@@ -10,6 +10,10 @@ async function verifyPlayerJourney(browser,url){
  if(path==='/auth/v1/token')json={access_token:'qa-token',refresh_token:'qa-refresh',expires_in:3600,user:{id:uid,is_anonymous:false}};
  else if(path.endsWith('/xtank_player_api'))json=data.p_action==='dashboard'?dashboard():data.p_action==='catalog'?catalog:{ok:true};
  else if(path.endsWith('/xtank_vehicle_api')){const p=data.p_payload||{};if(data.p_action==='create')vehicles.push({vehicle_id:vid,tank_id:p.tank_id,name:p.name,upgrades:{},weapons:['hurricane'],items:[],is_selected:false});if(data.p_action==='select')vehicles[0].is_selected=true;if(data.p_action==='equip'){vehicles[0].weapons=[...(p.weapons||[])];vehicles[0].items=[...(p.items||[])];}if(data.p_action==='upgrade'){vehicles[0].upgrades[p.attribute]=1;points--;}json=data.p_action==='list'?{vehicles,points}:{ok:true};}
+ else if(path.endsWith('/xtank_community_api'))json={clans:[],public_clans:[],mail:[],notifications:[]};
+ else if(path.endsWith('/xtank_social_api')){if(data.p_action==='list')json={friends:[]};else{socialActions.push({action:data.p_action,target:data.p_target});json={ok:true};}}
+ else if(path.endsWith('/xtank_blocks_api'))json={blocked:[]};
+ else if(path.endsWith('/xtank_find_players'))json={players:[{player_id:peerId,name:'QA Friend'}]};
  else if(path.endsWith('/xtank_lobby_chat'))json=[];
  else if(path.endsWith('/xtank_admin_api')){status=403;json={message:'not admin'};}
  else json={ok:true};
@@ -19,6 +23,18 @@ async function verifyPlayerJourney(browser,url){
  await page.goto(url,{waitUntil:'domcontentloaded'});await page.locator('#xtankAuthForm').waitFor();await page.locator('#xtankAuthForm input[name=email]').fill('qa@example.test');await page.locator('#xtankAuthForm input[name=password]').fill('qa-password');await page.screenshot({path:'test-results/new-login.png'});await page.locator('#xtankAuthForm button[value=login]').click();
  await page.locator('#vehicleCreate').waitFor();await page.locator('#vehicleCreate input[name=name]').fill('QA Tank');await page.locator('#vehicleCreate button[type=submit]').click();await page.locator('[data-enter]').waitFor();await page.waitForFunction(()=>document.querySelector('#xtankAccountStatus')?.textContent==='坦克已建立');await page.locator('[data-upgrade$=":speed"]').click();await page.waitForFunction(()=>document.querySelector('#xtankAccountStatus')?.textContent==='升級成功');await page.waitForFunction(()=>document.querySelector('[data-upgrade$=":speed"]')?.disabled===true);await page.locator('.vehicle-thumb img').first().waitFor();await page.waitForFunction(()=>{const img=document.querySelector('.vehicle-thumb img');return img?.complete&&img.naturalWidth>0;});assert.equal(await page.locator('.classic-roster-screen').count(),1);assert.equal(await page.locator('.vehicle-card').count(),4);await page.screenshot({path:'test-results/new-hangar.png'});
  await page.locator('[data-enter]').click();await page.locator('.lobby-heading').waitFor();
+ // This mock-AUTH browser step verifies the real community UI wiring only;
+ // it never claims a Supabase friendship was persisted.
+ await page.locator('#xtankCommunityOpen').click();
+ await page.locator('#xtankFriendSearch').waitFor({state:'visible'});
+ await page.locator('#xtankFriendSearch input[name="query"]').fill('QA Friend');
+ await page.locator('#xtankFriendSearch button[type="submit"]').click();
+ await page.locator('[data-search-invite]').waitFor({state:'visible'});
+ await page.locator('[data-search-invite]').first().click();
+ await page.waitForFunction(()=>document.querySelector('#xtankCommunityStatus')?.textContent==='已完成並寫入資料庫');
+ assert.deepEqual(socialActions,[{action:'invite',target:peerId}],'friend invite must reach the real RPC connector with selected UUID');
+ await page.screenshot({path:'test-results/new-friend-search.png'});
+ await page.locator('#xtankCommunityClose').click();
  await page.locator('#hubEquipmentButton').click();
  await page.locator('#xtankLoadoutForm').waitFor({state:'visible'});
  assert.equal(await page.locator('#xtankLoadoutForm select[name^="weapon_"]').count(),7,'real account equipment must show seven weapon slots');
