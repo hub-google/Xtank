@@ -39,7 +39,7 @@ export function createTankPatina(kind){
  const tex=new THREE.CanvasTexture(canvas);
  tex.colorSpace=THREE.SRGBColorSpace;
  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
- tex.anisotropy=4;
+ tex.anisotropy=8;
  return tex;
 }
 

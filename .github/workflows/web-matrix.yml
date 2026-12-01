@@ -2,7 +2,7 @@ name: XTANK 進階網頁驗收（手動）
 on:
   push:
     branches: [codex/xtank-goal-fix-20261201]
-    paths: ['.github/workflows/web-matrix.yml', 'scripts/web-matrix.cjs', 'scripts/web-natural.cjs', 'scripts/web-player-journey.cjs', 'src/game.js', 'src/lobby-ui.js']
+    paths: ['.github/workflows/web-matrix.yml', 'scripts/web-matrix.cjs', 'scripts/web-natural.cjs', 'scripts/web-features.cjs', 'scripts/flag-idle-human.mjs', 'scripts/web-player-journey.cjs', 'src/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -114,6 +114,26 @@ jobs:
         with:
           name: focused-camera-weapon-screenshots
           path: focused-visual-results/
+          if-no-files-found: warn
+  local-flag-ai:
+    name: 單人靜止時 AI 仍能真實完成奪旗（${{ matrix.map }}）
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        map: [desk, chess, circuit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/flag-idle-human.mjs "${{ matrix.map }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: local-flag-ai-${{ matrix.map }}
+          path: balance-results/local-flag-*.json
           if-no-files-found: warn
   paired-map-balance:
     runs-on: ubuntu-latest
