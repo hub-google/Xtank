@@ -1,4 +1,34 @@
 // Original procedurally synthesized effects; no external audio files.
+// Distinct synthesized signatures for the full weapon roster; these are
+// original SFX, not samples from the early-2000s X-TANK client.
+// Tuple = opening frequency, ending frequency, duration, loudness, noise duration, noise filter.
+export const WEAPON_AUDIO=Object.freeze({
+ hurricane:[320,75,.19,.13,.10,720],
+ vulcan:[490,100,.052,.083,.030,1700],
+ chemical:[195,60,.23,.14,.16,690],
+ death_knight:[670,130,.19,.16,.08,1500],
+ plasma:[925,210,.09,.11,.020,2500],
+ ion_missile:[530,48,.31,.17,.13,1300],
+ flak:[245,34,.35,.18,.21,430],
+ flak_2:[350,43,.40,.18,.23,610],
+ flak_3:[180,30,.50,.22,.29,390],
+ tomahawk:[390,65,.40,.18,.16,1150],
+ emp:[980,85,.24,.16,.045,2400],
+ fireball:[520,135,.26,.14,.15,820],
+ assassin:[740,105,.18,.15,.047,1900],
+ ion_cannon:[1200,110,.29,.16,.055,2200],
+ blade:[610,220,.05,.088,.030,2700],
+ laser:[1550,390,.12,.13,.016,3600],
+ skull_thunder:[1230,90,.21,.20,.080,3000],
+ roller:[140,35,.40,.19,.28,380],
+ napalm:[230,40,.48,.21,.34,590],
+ humming_missile:[765,285,.23,.15,.10,1250],
+ harpoon_missile:[510,55,.34,.18,.15,950],
+ nuke:[95,24,.77,.26,.48,320],
+ cloaking_mine:[130,60,.17,.13,.05,520],
+ nitromethane:[260,51,.32,.19,.23,550],
+ mine:[120,55,.14,.12,.08,460]
+});
 export const battleAudio={
  ctx:null,volume:.7,last:{},
  unlock(){
@@ -41,16 +71,19 @@ export const battleAudio={
   if(t-(this.last[key]||0)<(type==='fire'?85:150))return;
   this.last[key]=t;const k=own?1:.5;
   if(type==='fire'){
-   const weapon=e.weapon;
-   if(weapon==='vulcan'||weapon==='plasma')this.play(weapon==='plasma'?800:360,weapon==='plasma'?120:80,.055,.08*k);
-   else if(weapon==='ion_missile')this.play(520,44,.28,.16*k);
-   else if(weapon==='mine')this.play(90,60,.1,.12*k);
-   else if(weapon==='chemical'){this.play(180,65,.20,.13*k);this.noise(.12,.07*k,700);}
-   else if(weapon==='death_knight'){this.play(660,110,.14,.15*k);this.noise(.08,.06*k,1500);}
-   else this.play(400,70,.09,.1*k);
+   const signature=WEAPON_AUDIO[e.weapon]||WEAPON_AUDIO.hurricane;
+   const [a,b,d,l,noiseDuration,noiseCutoff]=signature;
+   this.play(a,b,d,l*k);
+   if(noiseDuration>0)this.noise(noiseDuration,l*.52*k,noiseCutoff);
   }
   else if(type==='hit'){this.play(160,40,.1,.13*k);this.noise(.11,.06*k,1100);}
-  else if(type==='explosion'){this.play(120,30,.35,.24*k);this.noise(.35,.19*k,260);}
+  else if(type==='explosion'){
+   // Flak airbursts, fuel shells and nuclear payloads must not sound identical.
+   const heavy=e.weapon==='nuke',fuel=['chemical','napalm','nitromethane'].includes(e.weapon);
+   const flak=['flak','flak_2','flak_3'].includes(e.weapon);
+   this.play(heavy?72:flak?210:fuel?130:120,heavy?18:flak?39:30,heavy?.83:flak?.40:.35,heavy?.31*k:.24*k);
+   this.noise(heavy?.74:fuel?.48:flak?.34:.35,heavy?.29*k:.19*k,heavy?180:flak?530:fuel?410:260);
+  }
   else if(type==='death'){this.play(240,35,.5,.25*k);this.noise(.48,.16*k,180);}
   else if(type==='respawn')this.play(210,730,.22,.13*k);
   else if(type==='boost')this.play(160,780,.28,.13*k);
