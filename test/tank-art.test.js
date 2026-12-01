@@ -29,3 +29,27 @@ test('all eight tanks create valid production geometry and retain their barrels'
   }finally{disposeTankVisual(model);}
  }
 });
+
+test('O rear fan detail rings face rear and do not lie flat',()=>{
+ const model=createTankVisual('O');
+ try{
+  for(const name of ['O-fan-outer-ring','O-fan-inner-ring']){
+   const ring=model.getObjectByName(name);
+   assert.ok(ring?.isMesh,name);
+   const bounds=new THREE.Box3().setFromObject(ring);
+   const size=bounds.getSize(new THREE.Vector3());
+   assert.ok(size.x>size.z*8&&size.y>size.z*8,name+' must lie in XY');
+  }
+ }finally{disposeTankVisual(model);}
+});
+test('eight models distinguish polished metal from matte seams',()=>{
+ for(const kind of Object.keys(TANK_VISUALS)){
+  const model=createTankVisual(kind);
+  try{
+   const materials=new Set();
+   model.traverse(n=>{if(n.isMesh)materials.add(n.material);});
+   assert.ok([...materials].some(m=>m.metalness>=.5&&m.roughness<=.33),kind+' metallic highlights');
+   assert.ok([...materials].some(m=>m.roughness>=.59),kind+' matte seams');
+  }finally{disposeTankVisual(model);}
+ }
+});

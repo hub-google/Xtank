@@ -24,6 +24,11 @@
 | LAN／自訂 WSS 網址欄及狀態顯示 | 修復網址欄被隱藏、網址變更後房間入口不更新、真實連線狀態被誤覆寫；保留非瀏覽器 host 啟動限制 | PR [#8](https://github.com/hub-google/Xtank/pull/8)、[#9](https://github.com/hub-google/Xtank/pull/9)；只驗 UI 接線，沒有證據宣稱公網連線正式可用 |
 | 棋盤與三張地圖場景程式 | 棋王／主教／士兵／城堡改成可辨 3D 物件；書桌／棋盤／電路板使用不同室內景物；修復屋頂物件侵入遊戲平面邊界 | PR [#10](https://github.com/hub-google/Xtank/pull/10)、[#11](https://github.com/hub-google/Xtank/pull/11)、[#12](https://github.com/hub-google/Xtank/pull/12)；同 SHA 的 Node／WebGL 截圖工作通過，**尚未取得逐件原作人工比對 PASS** |
 
+### A.1 八車模型材質與 O 車後風扇修正（本輪開發）
+
+- G04 / ART-02：`src/tank-finish.js` 移除所有細節材質粗糙度最低 0.45 的限制，保留原有各材質設定，區分金屬、烤漆與霧面接縫；調整金屬清漆反射參數。O 車後風扇內外環改為正確 XY 垂直平面，保留車型輪廓、色彩與物理尺寸規則。
+- `test/tank-art.test.js` 新增八車金屬／霧面材質區分及 O 車風扇垂直方向回歸；本輪程式已提交，尚待同 SHA Actions、實際機庫與戰鬥畫面驗證。此為自製程序模型的品質修正，並非原作素材，八車人工美術驗收仍未完成。
+
 ### B. 完整功能與缺口總表（G01～G10；已做與未做同一列）
 
 | 群組／關聯需求 | 已實作並合併 main 的內容 | 目前判定 | 尚未完成、下一步及驗收條件 |

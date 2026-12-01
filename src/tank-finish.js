@@ -5,8 +5,8 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 // All pieces are physical, lit, rotatable geometry; there are no flat image stand-ins.
 // Forward is -Z. Decoration has no effect on hitboxes, movement, weapon counts or stats.
 const material=(color,metalness=.5,roughness=.33,glow=false)=>new THREE.MeshPhysicalMaterial({
- color,metalness,roughness:Math.max(.45,roughness),
- clearcoat:.13,clearcoatRoughness:.60,
+ color,metalness,roughness:Math.max(.22,Math.min(.85,roughness)),
+ clearcoat:metalness>=.5?.08:.13,clearcoatRoughness:metalness>=.5?.32:.55,
  emissive:glow?color:0x000000,emissiveIntensity:glow?.68:0
 });
 
@@ -126,8 +126,10 @@ export function finishTankVisual(kind,{body,turret}){
  }else if(kind==='O'){
   // Original rounded black hover skirt and green back-mounted circular propeller.
   // The fan is vertical: circles lie in XY plane at the rear of the gun housing.
-  ring(turret,plated,0,.51,.355,.306,.019);
-  ring(turret,green,0,.51,.348,.246,.017);
+  const outerFanRing=add(turret,new THREE.TorusGeometry(.306,.019,8,48),plated,0,.51,.355);
+  outerFanRing.name='O-fan-outer-ring';
+  const innerFanRing=add(turret,new THREE.TorusGeometry(.246,.017,8,48),green,0,.51,.348);
+  innerFanRing.name='O-fan-inner-ring';
   for(let i=0;i<5;i++){
    const a=i*Math.PI*2/5;
    const blade=plate(turret,gunmetal,Math.cos(a)*.14,.51+Math.sin(a)*.14,.348,.14,.045,.018,.008,0,0,a+.6);
