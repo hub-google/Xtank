@@ -165,7 +165,20 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTar
   if(!Object.hasOwn(TANKS,kind))continue;
   try{
    let src=thumbnailCache.get(kind);
-   if(!src){choose(kind);renderer.setSize(180,116,false);frameModel(180,116);renderer.render(scene,camera);src=renderer.domElement.toDataURL('image/png');thumbnailCache.set(kind,src);}
+   if(!src){
+    choose(kind);
+    // Clean vehicle portrait, not a tiny crop of the showroom.
+    // Restore every presentation property even if PNG capture throws.
+    const previousBackground=scene.background;
+    const decor=[showroom,floor,stageEdge,litRing],visibility=decor.map(o=>o.visible);
+    try{
+     scene.background=new THREE.Color(0x131d29);
+     decor.forEach(o=>o.visible=false);
+     renderer.setSize(384,224,false);frameModel(384,224);
+     renderer.render(scene,camera);
+     src=renderer.domElement.toDataURL('image/png');thumbnailCache.set(kind,src);
+    }finally{scene.background=previousBackground;decor.forEach((o,i)=>o.visible=visibility[i]);}
+   }
    const img=document.createElement('img');img.alt=kind+'-TANK';img.src=src;target.replaceChildren(img);
   }catch(error){console.warn('Tank thumbnail unavailable',kind,error.message);}
  }
