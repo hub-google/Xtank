@@ -3,6 +3,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {TANK_SIZE} from './simulation.js';
 import {textureTankGeometry} from './tank-surface.js';
 import {finishTankVisual} from './tank-finish.js';
+import {addWedgePanelSeams,addCylinderPanelSeams} from './armor-panels.js';
 
 // Hand-built low-poly meshes based on the eight 2002 vehicle images supplied by the player.
 // Small source images do not establish unseen rear details; these are reconstructions.
@@ -20,7 +21,7 @@ export const TANK_VISUALS=Object.freeze({
 function paint(color,metalness=.30,roughness=.40,emissive=0){
  return new THREE.MeshPhysicalMaterial({
   color,metalness,roughness:Math.max(.24,Math.min(.86,roughness)),
-  clearcoat:metalness>.5?.05:.16,clearcoatRoughness:metalness>.5?.38:.48,
+  clearcoat:metalness>.5?.035:.09,clearcoatRoughness:metalness>.5?.42:.58,
   emissive,emissiveIntensity:emissive?.35:0
  });
 }
@@ -32,8 +33,11 @@ function box(p,m,w,h,d,x=0,y=0,z=0){
  const r=Math.max(.001,Math.min(.048,Math.min(w,h,d)*.19));
  return mesh(p,new RoundedBoxGeometry(w,h,d,3,r),m,x,y,z);
 }
-const cyl=(p,m,r1,r2,h,x=0,y=0,z=0,n=20)=>
- mesh(p,new THREE.CylinderGeometry(r1,r2,h,n,1,false),m,x,y,z);
+function cyl(p,m,r1,r2,h,x=0,y=0,z=0,n=20){
+ const host=mesh(p,new THREE.CylinderGeometry(r1,r2,h,n,1,false),m,x,y,z);
+ if(Math.max(r1,r2)>=.28&&h>=.18)addCylinderPanelSeams(host,r1,r2,h,n);
+ return host;
+}
 function hull(parent,material,w,l,h,y,shape){
  // Bevelled polygon plate, not a rectangular block; each silhouette differs.
  const outline=shape==='racer'||shape==='hunter'
@@ -52,9 +56,9 @@ export function createTankVisual(kind){
  // This is a procedural reconstruction, not the original asset or original stats.
  const colors={X:0xbfc9ca,A:0x7136a8,H:0xd72d30,M:0x246ab8,D:0xc6a252,O:0x39834e,R:0x3983b9,S:0xdd342f};
  const color=colors[kind]||colors.X;
- const armor=paint(color,.38,.35),edge=paint(new THREE.Color(color).multiplyScalar(.70),.38,.45),metal=paint(0xb9c3c9,.66,.28),dark=paint(0x111923,.24,.67);
+ const armor=paint(color,.48,.44),edge=paint(new THREE.Color(color).multiplyScalar(.70),.43,.52),metal=paint(0xb9c3c9,.75,.31),dark=paint(0x111923,.24,.67);
  const light=paint(0x96e7ff,.25,.28,0x278fe9),warm=paint(0xe9972a,.3,.4,0xe87724);
- const white=paint(0xe8ecec,.35,.33),black=paint(0x151b23,.19,.63),wheels=[],treads=[],barrels=[],engineGlows=[];
+ const white=paint(0xd5dbdc,.49,.43),black=paint(0x151b23,.19,.63),wheels=[],treads=[],barrels=[],engineGlows=[];
  const hover=kind==='X'||kind==='A'||kind==='O';
  let radar=null; // A-TANK moving sensor: self-made P-design, not confirmed historical motion.
  function track(x,length,width=.29){
@@ -148,7 +152,9 @@ export function createTankVisual(kind){
   finished.setAttribute('uv',new THREE.BufferAttribute(uv,2));
   finished.userData.slopedArmor=true;
   // Faceted chamfers, smoothly shaded large body panels.
-  return mesh(p,finished,m,x,y,z);
+  const host=mesh(p,finished,m,x,y,z);
+  if(bw>=.45&&bd>=.55&&height>=.17)addWedgePanelSeams(host,pts);
+  return host;
  }
  if(kind==='X'){
   // Silver faceted magnetic-hover cone, orange crown and right/left armor accents.

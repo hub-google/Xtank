@@ -179,6 +179,54 @@ export function createArenaBackdrop(mapId,width,depth){
  }
  for(const z of [-inset+.82,depth+inset-.82])facade('z',z,width);
  for(const x of [-inset+.82,width+inset-.82])facade('x',x,depth);
+ // Bridge the empty wall band between the baseboards and upper fixtures.
+ // Taller architecture fills the actual low-angle view, still in four batches.
+ function midWall(axis,face,span){
+  const sign=face<0?1:-1;
+  const part=(u,y,w,h,mat,offset=.8,thickness=.5,tint=0xffffff)=>{
+   if(axis==='z')put(w,h,thickness,mat,u,y,face+sign*offset,tint);
+   else put(thickness,h,w,mat,face+sign*offset,y,u,tint);
+  };
+  const middle=wallHeight*.285,midHeight=wallHeight*.27;
+  if(mapId==='desk'){
+   // Vertical wooden stiles tie bookcase framing into the lower wainscot.
+   for(let i=0;i<6;i++){
+    const u=span*(i+.12)/5.24;if(u>span)continue;
+    part(u,middle,Math.min(2.2,span*.02),midHeight,trim,1.3,.65);
+    part(u,middle,.38,midHeight*.93,glow,1.73,.12,0x998366);
+   }
+   part(span*.5,wallHeight*.41,span,.62,trim,1.4,.65);
+   for(let i=0;i<5;i++){
+    const u=span*(i+.5)/5,w=span*.147;
+    // Alternating original wood panel and inset plaster wall framing.
+    part(u,middle,w,midHeight*.80,trim,1.12,.45);
+    part(u,middle,w*.94,midHeight*.74,solid,1.41,.22,0xc5b6a2);
+    for(const s of [-1,1])part(u+s*w*.43,middle,.35,midHeight*.68,shadow,1.61,.12);
+   }
+  }else if(mapId==='chess'){
+   // Long pilasters rise into the brass cornice of a grand hall.
+   for(let i=0;i<8;i++){
+    const u=span*(i+.5)/8;
+    part(u,middle,Math.min(3,span*.035),midHeight*1.26,trim,1.3,.9);
+    for(let j=-2;j<=2;j++)part(u+j*.37,middle,.18,midHeight*1.12,shadow,1.82,.13);
+    for(const s of [-1,1])part(u,middle+s*midHeight*.61,4.0,1.8,trim,1.3,1.2);
+   }
+   part(span*.5,wallHeight*.43,span,1.25,trim,1.5,.9);
+   part(span*.5,wallHeight*.43-2.0,span,.55,glow,1.55,.25,0xc1ad87);
+  }else{
+   // Vertical service towers and paired bus bars connect instrument tiers.
+   for(let i=0;i<10;i++){
+    const u=span*(i+.5)/10,w=span*.075;
+    part(u,middle,w,midHeight,shadow,1.12,.65);
+    part(u,middle,w*.85,midHeight*.90,solid,1.50,.35);
+    for(let j=0;j<9;j++)part(u,middle+(j-4)*midHeight*.08,w*.66,.55,trim,1.78,.22);
+    for(const s of [-1,1])part(u+s*w*.44,middle,.52,midHeight*.92,glow,1.77,.23,0x77bdb1);
+   }
+   for(const y of [wallHeight*.18,wallHeight*.42])part(span*.5,y,span,1.0,trim,1.18,.78);
+  }
+ }
+ for(const z of [-inset+.82,depth+inset-.82])midWall('z',z,width);
+ for(const x of [-inset+.82,width+inset-.82])midWall('x',x,depth);
  // Large recognizable thematic silhouettes outside the four arena edges.
  const rack=(x,z)=>{
   put(5.4,8,2.3,shadow,x,4.1,z);

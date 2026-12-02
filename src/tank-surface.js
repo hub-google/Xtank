@@ -16,18 +16,19 @@ function surfaceAtlas(kind){
  const albedo=ctx.createImageData(w,h),surface=dc.createImageData(w,h);
  for(let i=0;i<w*h;i++){
   const x=i%w,y=Math.floor(i/w),grain=random()-.5;
-  const brush=Math.sin(x*.13+y*.055)*2.0+Math.sin(y*.4)*1.2;
-  const shade=Math.max(214,Math.min(252,239+grain*18+brush)),p=i*4;
+  const brush=Math.sin(x*.13+y*.055)*3.0+Math.sin(y*.4)*2.0;
+  const mottled=Math.sin(x*.038)*Math.cos(y*.042)*4+Math.sin((x+y)*.09)*2;
+  const shade=Math.max(194,Math.min(254,230+grain*30+brush+mottled)),p=i*4;
   albedo.data[p]=albedo.data[p+1]=albedo.data[p+2]=shade;albedo.data[p+3]=255;
-  surface.data[p]=Math.max(24,Math.min(230,128+grain*40+brush*4));
-  surface.data[p+1]=Math.max(150,Math.min(255,221+grain*28+brush*2));
+  surface.data[p]=Math.max(24,Math.min(230,128+grain*64+brush*5+mottled*2));
+  surface.data[p+1]=Math.max(165,Math.min(255,229+grain*43+brush*3+mottled*2));
   surface.data[p+2]=255;surface.data[p+3]=255;
  }
  ctx.putImageData(albedo,0,0);dc.putImageData(surface,0,0);
- for(let i=0;i<220;i++){
+ for(let i=0;i<410;i++){
   const x=random()*w,y=random()*h,len=3+random()*23;
   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+len,y+(random()-.5)*.9);
-  ctx.strokeStyle=i%4===0?'rgba(65,65,65,.13)':'rgba(255,255,255,.25)';
+  ctx.strokeStyle=i%4===0?'rgba(65,65,65,.23)':'rgba(255,255,255,.32)';
   ctx.lineWidth=.3+random()*.5;ctx.stroke();
  }
  const atlas={canvas,dataCanvas};surfaceCanvases.set(kind,atlas);return atlas;
