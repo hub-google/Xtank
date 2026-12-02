@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {WEAPONS} from '../src/simulation.js';
+import {createProjectileTrail,updateProjectileTrail,trailStyle} from '../src/projectile-trail.js';
+test('visible flying weapons have bounded trails, but hidden, ground and beam weapons never expose trails',()=>{
+ for(const [kind,w] of Object.entries(WEAPONS)){
+  const t=createProjectileTrail(kind,w);
+  if(w.mine||w.beam||w.hidden||kind==='roller'){assert.equal(t,null);continue;}
+  assert.ok(t);assert.ok(t.style.duration<=210);assert.ok(t.style.length<=7.5);
+  t.mesh.geometry.dispose();t.mesh.material.dispose();
+ }
+});
+test('trail follows real turning positions, is bounded, clears hidden or stale snapshots',()=>{
+ const t=createProjectileTrail('hurricane',WEAPONS.hurricane),p=new THREE.Object3D(),c=new THREE.PerspectiveCamera();
+ c.position.set(1,4,7);c.updateMatrixWorld();
+ for(let i=0;i<20;i++){p.position.set(i*.4,.8,Math.sin(i*.3));updateProjectileTrail(t,p,c,i*10);}
+ assert.ok(t.history.length<=9);assert.ok(t.mesh.visible);
+ assert.equal(t.mesh.geometry.drawRange.count,(t.history.length-1)*6);
+ let length=0;for(let i=1;i<t.history.length;i++)length+=t.history[i].point.distanceTo(t.history[i-1].point);
+ assert.ok(length<=t.style.length+1e-6);
+ assert.ok(t.history.at(-1).point.equals(p.position));
+ p.visible=false;updateProjectileTrail(t,p,c,220);assert.equal(t.history.length,0);assert.equal(t.mesh.visible,false);
+ p.visible=true;updateProjectileTrail(t,p,c,240);p.position.x+=100;updateProjectileTrail(t,p,c,260);assert.equal(t.history.length,1);
+ t.mesh.geometry.dispose();t.mesh.material.dispose();
+});
