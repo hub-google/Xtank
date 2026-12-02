@@ -8,6 +8,7 @@ import {createArenaBackdrop} from './world-environment.js';
 import {createMapSurfaceDetails} from './map-surface-details.js';
 import {batchStaticBoxes} from './static-box-batch.js';
 import {ceramicDimensions,notebookDimensions} from './desk-props.js';
+import {createDeskLamp,createPencilVisual,createChipVisual,createCapacitorVisual} from './arena-props.js';
 import {createMuzzleFlash,visibleCombatEffect,effectStep,muzzleLocalPosition,createExplosionLayers} from './combat-fx.js';
 import {readPracticeGear} from './guest-gear.js';
 import {chessBoardTiles} from './map-geometry.js';
@@ -234,6 +235,10 @@ function buildLevel(mapId,obstacles){
     }
   }
   for(const o of obstacles){
+    if(mapId==='desk'&&o.name==='lamp'){levelGroup.add(createDeskLamp(o));continue;}
+    if(mapId==='desk'&&o.name.includes('pencil')){levelGroup.add(createPencilVisual(o));continue;}
+    if(mapId==='circuit'&&o.name.includes('chip')){levelGroup.add(createChipVisual(o));continue;}
+    if(mapId==='circuit'&&o.name.includes('capacitor')){levelGroup.add(createCapacitorVisual(o));continue;}
     if(mapId==='chess'&&/rook/.test(o.name)){
       // Rooks are physical tower silhouettes; their authoritative box obstacle
       // remains unchanged for AI, ray blocking and collision detection.
@@ -266,64 +271,10 @@ function buildLevel(mapId,obstacles){
         }
         box(w*.45,.014,d*.30,paper,cx,h+.007,cz-d*.19,levelGroup).castShadow=false;
         for(let i=0;i<5;i++)box(w*.34,.012,.035,steel,cx,h+.020,cz-d*.29+i*d*.045,levelGroup).castShadow=false;
-      }else if(mapId==='desk'){
-        // Pencil obstacles retain their authoritative rectangular footprint.
-        // Model the hexagonal shaft's visible facets, ferrule and eraser
-        // as surface accents strictly inside that footprint.
-        const w=o.x2-o.x1,d=o.z2-o.z1,h=o.height,cx=(o.x1+o.x2)/2,cz=(o.z1+o.z2)/2;
-        const lacquer=mat(0xffd96e,.32),stripe=mat(0xb47727,.47),ferrule=mat(0xc6ced1,.28,.78),eraser=mat(0xc76f75,.8);
-        // Side-on first-person view must also show ferrule, eraser and wooden tip.
-        const woodTip=mat(0xcaa376,.72),graphite=mat(0x323237,.62);
-        for(const s of [-1,1]){
-         const face=cz+s*(d*.5-.015);
-         box(w*.73,h*.48,.029,lacquer,cx,h*.68,face,levelGroup).castShadow=false;
-         box(w*.73,h*.22,.029,stripe,cx,h*.14,face,levelGroup).castShadow=false;
-         box(w*.095,h*.97,.029,ferrule,o.x2-w*.16,h*.5,face,levelGroup).castShadow=false;
-         box(w*.105,h*.97,.029,eraser,o.x2-w*.055,h*.5,face,levelGroup).castShadow=false;
-         box(w*.105,h*.96,.029,woodTip,o.x1+w*.055,h*.5,face,levelGroup).castShadow=false;
-         for(let j=0;j<4;j++)box(w*.003,h*.91,.031,dark,o.x2-w*(.124+j*.019),h*.5,face,levelGroup).castShadow=false;
-        }
-        box(.031,h*.88,d*.82,woodTip,o.x1+.015,h*.5,cz,levelGroup).castShadow=false;
-        box(.033,h*.23,d*.23,graphite,o.x1+.015,h*.5,cz,levelGroup).castShadow=false;
-        box(.031,h*.94,d*.93,eraser,o.x2-.015,h*.5,cz,levelGroup).castShadow=false;
-        for(const side of [-1,1])box(w*.76,.025,d*.09,stripe,cx,h+.013,cz+side*d*.31,levelGroup).castShadow=false;
-        box(w*.73,.025,d*.60,lacquer,cx,h+.012,cz,levelGroup).castShadow=false;
-        box(w*.095,.025,d*.95,ferrule,o.x2-w*.16,h+.014,cz,levelGroup).castShadow=false;
-        for(let i=0;i<5;i++)box(w*.004,.028,d*.92,dark,o.x2-w*(.12+i*.018),h+.03,cz,levelGroup).castShadow=false;
-        box(w*.105,.028,d*.93,eraser,o.x2-w*.055,h+.014,cz,levelGroup).castShadow=false;
       } else if(mapId==='circuit'){
         const w=o.x2-o.x1,d=o.z2-o.z1,cx=(o.x1+o.x2)/2,cz=(o.z1+o.z2)/2;
-        const lid=mat(0x172126,.52,.14),copper=mat(0xc5ad77,.27,.74),insulator=mat(0x202b30,.68),etch=mat(0x91b2ab,.50,.22);
-        if(o.name.includes('chip')){
-          box(w*.88,.06,d*.86,lid,cx,o.height+.03,cz,levelGroup).castShadow=false;
-          for(const side of [-1,1]){
-            for(let j=0;j<12;j++){
-              const x=o.x1+w*(.12+.76*j/11);
-              box(w*.027,.025,d*.08,copper,x,o.height+.05,cz+side*d*.45,levelGroup).castShadow=false;
-            }
-          }
-          for(let i=0;i<6;i++)box(w*.64,.022,d*.018,etch,cx,o.height+.073,cz+d*(i-2.5)*.09,levelGroup).castShadow=false;
-          box(w*.075,.026,d*.075,copper,cx-w*.32,o.height+.075,cz-d*.28,levelGroup).castShadow=false;
-          // The first-person camera looks at SIDE faces, not only chip lids.
-          for(const side of [-1,1]){
-            for(let j=0;j<14;j++){
-              const x=o.x1+w*(.08+.84*j/13);
-              const face=cz+side*(d*.5-.015);
-              // Stepped metal leads with a bright narrow spine, dark gap and
-              // visible solder foot; all relief remains inside the collider.
-              box(w*.042,o.height*.74,.029,dark,x,o.height*.43,face,levelGroup).castShadow=false;
-              box(w*.023,o.height*.68,.030,copper,x,o.height*.45,face+side*.0005,levelGroup).castShadow=false;
-              box(w*.042,o.height*.105,.031,copper,x,o.height*.105,face+side*.0005,levelGroup).castShadow=false;
-            }
-            box(w*.91,o.height*.07,.03,etch,cx,o.height*.85,cz+side*(d*.5-.015),levelGroup).castShadow=false;
-            for(let j=0;j<16;j++){
-              const z=o.z1+d*(.06+.88*j/15),face=cx+side*(w*.5-.015);
-              box(.029,o.height*.74,d*.045,dark,face,o.height*.43,z,levelGroup).castShadow=false;
-              box(.030,o.height*.68,d*.024,copper,face+side*.0005,o.height*.45,z,levelGroup).castShadow=false;
-              box(.031,o.height*.105,d*.044,copper,face+side*.0005,o.height*.105,z,levelGroup).castShadow=false;
-            }
-          }
-        }else{
+        const copper=mat(0xc5ad77,.27,.74),insulator=mat(0x202b30,.68),etch=mat(0x91b2ab,.50,.22);
+        {
           box(w*.76,.06,d*.82,insulator,cx,o.height+.03,cz,levelGroup).castShadow=false;
           for(const side of [-1,1])box(w*.12,.065,d*.94,copper,cx+side*w*.41,o.height+.032,cz,levelGroup).castShadow=false;
           for(let i=0;i<4;i++)box(w*.045,.025,d*.81,etch,cx+w*(i-1.5)*.09,o.height+.065,cz,levelGroup).castShadow=false;
@@ -337,12 +288,6 @@ function buildLevel(mapId,obstacles){
           box(.12,.25,.38,steel,(o.x1+o.x2)/2+(i*.8),.14,o.z2+.22,levelGroup);
         }
       }
-    } else if(o.name==='lamp'){
-      cylinder(o.r,.55,steel,o.x,.28,o.z,levelGroup);
-      cylinder(.30,5,steel,o.x,2.7,o.z,levelGroup);
-      const shade=cylinder(2.0,.8,mat(0xf7deaa),o.x,5.2,o.z,levelGroup,1.2);
-      shade.rotation.z=.16;
-      const bulb=new THREE.PointLight(0xffd8a7,24,21,2);bulb.position.set(o.x,4.7,o.z);bulb.visible=renderer.shadowMap.enabled;levelGroup.add(bulb);
     } else if(mapId==='chess'){
       levelGroup.add(createChessPieceVisual(o));
     } else if(mapId==='desk'){
@@ -360,12 +305,7 @@ function buildLevel(mapId,obstacles){
       cylinder(coffeeRadius,.07,coffee,o.x,fillY,o.z,levelGroup);
       const rim=new THREE.Mesh(new THREE.RingGeometry(o.r-thickness,o.r,96),glaze);
       rim.rotation.x=-Math.PI/2;rim.position.set(o.x,o.height,o.z);rim.castShadow=true;rim.receiveShadow=true;levelGroup.add(rim);
-    } else {
-      const cap=mat(0x476d7a,.3,.65);
-      cylinder(o.r,o.height,cap,o.x,o.height/2,o.z,levelGroup,o.r*.94);
-      cylinder(o.r*.90,.06,steel,o.x,o.height+.025,o.z,levelGroup);
-      box(o.r*1.22,.027,.065,dark,o.x,o.height+.07,o.z,levelGroup);
-      box(.065,.027,o.r*1.22,dark,o.x,o.height+.071,o.z,levelGroup);
+
     }
   }
   batchStaticBoxes(levelGroup);
