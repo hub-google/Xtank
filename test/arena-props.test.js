@@ -23,10 +23,13 @@ test('D track shoes circulate over both faces and return on reverse travel',()=>
  const tank=createTankVisual('D'),links=tank.userData.treads;
  try{
   assert.equal(links.length,48);
+  const batches=new Set(links.map(l=>l.userData.batch));assert.equal(batches.size,2);
+  assert.ok([...batches].every(b=>b.isInstancedMesh&&b.count===24));
   assert.ok(links.some(l=>l.position.y<.12)&&links.some(l=>l.position.y>.34));
   const before=links.map(l=>l.position.clone());
   animateTankVisual(tank,{vx:0,vz:-10,yaw:0},.1,1);
   assert.ok(links.some((l,i)=>l.position.distanceTo(before[i])>.05));
+  const matrix=new THREE.Matrix4();for(const link of links){link.userData.batch.getMatrixAt(link.userData.instanceIndex,matrix);assert.ok(new THREE.Vector3().setFromMatrixPosition(matrix).distanceTo(link.position)<1e-6);}
   animateTankVisual(tank,{vx:0,vz:10,yaw:0},.1,1.1);
   assert.ok(links.every((l,i)=>l.position.distanceTo(before[i])<1e-7));
  }finally{disposeTankVisual(tank);}

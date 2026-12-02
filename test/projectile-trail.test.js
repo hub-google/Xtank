@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {WEAPONS} from '../src/simulation.js';
-import {createProjectileTrail,updateProjectileTrail,trailStyle} from '../src/projectile-trail.js';
+import {createProjectileTrail,updateProjectileTrail,trailStyle,recordTrailPoint} from '../src/projectile-trail.js';
 test('visible flying weapons have bounded trails, but hidden, ground and beam weapons never expose trails',()=>{
  for(const [kind,w] of Object.entries(WEAPONS)){
   const t=createProjectileTrail(kind,w);
@@ -23,4 +23,13 @@ test('trail follows real turning positions, is bounded, clears hidden or stale s
  p.visible=false;updateProjectileTrail(t,p,c,220);assert.equal(t.history.length,0);assert.equal(t.mesh.visible,false);
  p.visible=true;updateProjectileTrail(t,p,c,240);p.position.x+=100;updateProjectileTrail(t,p,c,260);assert.equal(t.history.length,1);
  t.mesh.geometry.dispose();t.mesh.material.dispose();
+});
+
+test('one slow render retains a real path recorded by simulation ticks',()=>{
+ const trail=createProjectileTrail('hurricane',WEAPONS.hurricane),p=new THREE.Object3D(),camera=new THREE.PerspectiveCamera(),history=[];
+ for(let i=0;i<4;i++)recordTrailPoint(history,trail.style,new THREE.Vector3(i,.84,-i),100+i*20);
+ p.position.copy(history.at(-1).point);updateProjectileTrail(trail,p,camera,165,history);
+ assert.ok(trail.mesh.visible);assert.ok(trail.history.length>=3);
+ assert.ok(trail.history.at(-1).point.equals(p.position));
+ trail.mesh.geometry.dispose();trail.mesh.material.dispose();
 });

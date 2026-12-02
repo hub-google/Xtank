@@ -89,12 +89,20 @@ export function createTankVisual(kind){
   const sole=new RoundedBoxGeometry(width+.015,.038,perimeter/24*.88,2,.006);
   const cleat=new RoundedBoxGeometry(width*.91,.019,perimeter/24*.33,2,.003);cleat.translate(0,.025,0);
   const shoeGeometry=mergeGeometries([sole,cleat]);sole.dispose();cleat.dispose();
+  const batch=new THREE.InstancedMesh(shoeGeometry,black,24);
+  batch.name='D-track-batch';batch.castShadow=true;batch.receiveShadow=true;
+  batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);body.add(batch);
   for(let i=0;i<24;i++){
-   const link=mesh(body,shoeGeometry,black,x,.407,0);
+   const link=new THREE.Object3D();link.position.set(x,.407,0);
+   link.userData.batch=batch;link.userData.instanceIndex=i;
    link.name='D-track-shoe';link.userData.trackOrigin=i*perimeter/24;
    link.userData.trackHalf=half;link.userData.trackRadius=rad;link.userData.trackSpan=perimeter;
    treads.push(link);placeTrackLink(link,0);
+   link.updateMatrix();batch.setMatrixAt(i,link.matrix);
   }
+  batch.instanceMatrix.needsUpdate=true;batch.computeBoundingBox();batch.computeBoundingSphere();
+  // Bound the full moving loop, not just the initial shoe alignment.
+  batch.boundingBox.expandByScalar(.06);batch.boundingSphere.radius+=.06;
  }
  function barrel(x,y,z,length,material=metal,r=.09){
   // Correct gun bore: metallic barrel, collar, black recessed muzzle, bright thin rim.
@@ -341,7 +349,9 @@ export function animateTankVisual(root,t,dt,time){
   root.userData.trackTravel=(root.userData.trackTravel||0)+forward*dt*.24;
   for(const link of treads){
    placeTrackLink(link,root.userData.trackTravel);
+   link.updateMatrix();link.userData.batch.setMatrixAt(link.userData.instanceIndex,link.matrix);
   }
+  for(const batch of new Set(treads.map(l=>l.userData.batch)))batch.instanceMatrix.needsUpdate=true;
  }
  if(hover)body.position.y=.09+Math.sin(time*5+(t.x||0))*.045;
  const intensity=Math.min(1,speed/12);
@@ -363,7 +373,7 @@ export function animateTankVisual(root,t,dt,time){
 }
 export function disposeTankVisual(root){
  const geometries=new Set(),materials=new Set();
- root.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])if(m)materials.add(m);});
+ root.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])if(m)materials.add(m);});
  geometries.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());
  for(const texture of new Set([root.userData.surfaceMap,root.userData.surfaceDataMap]))texture?.dispose();
 }
