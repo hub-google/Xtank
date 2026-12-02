@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createSessionTokenProvider} from '../src/session-refresh.js';
+import {createSessionTokenProvider,createSharedTokenProvider} from '../src/session-refresh.js';
 const expired=()=>({access_token:'old',refresh_token:'refresh-a',expires_at:1,user:{id:'a'},needsAccountUpgrade:true});
 function deferred(){let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b});return {promise,resolve,reject};}
 test('simultaneous expired requests share one refresh and preserve account metadata',async()=>{
@@ -26,4 +26,18 @@ test('failed refresh can retry without persisting incomplete tokens',async()=>{
  const get=createSessionTokenProvider({read:()=>session,write:v=>session=v,refresh:async()=>++calls===1?{access_token:'partial'}:{access_token:'valid',refresh_token:'new'},now:()=>100});
  await assert.rejects(get(),/更新失敗/);assert.equal(session,initial);
  assert.equal(await get(),'valid');assert.equal(calls,2);
+});
+
+test('two tabs sharing a Web Lock use only one rotated refresh token',async()=>{
+ let shared=expired(),calls=0,tail=Promise.resolve();
+ const lock=task=>{const result=tail.then(task);tail=result.catch(()=>{});return result};
+ function tab(){let local={...shared};const read=()=>local,adopt=v=>{local=v};
+ const getLocal=createSessionTokenProvider({read,write:v=>{local=v;shared=v;},refresh:async()=>{calls++;return {access_token:'new',refresh_token:'rotated'}},now:()=>100});
+ return createSharedTokenProvider({getLocal,read,readShared:()=>shared,adopt,lock});}
+ const first=tab(),second=tab();assert.deepEqual(await Promise.all([first(),second()]),['new','new']);assert.equal(calls,1);
+});
+test('a tab never adopts the credentials of a different account',async()=>{
+ let local=expired(),calls=0;
+ const get=createSharedTokenProvider({getLocal:()=>{calls++},read:()=>local,readShared:()=>({user:{id:'b'},access_token:'other'}),adopt:v=>{local=v}});
+ await assert.rejects(get(),/重新登入/);assert.equal(local,null);assert.equal(calls,0);
 });
