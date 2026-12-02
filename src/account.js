@@ -6,6 +6,7 @@ import {equipmentIcon} from './equipment-icon.js';
 import {GUEST_ITEMS,GUEST_WEAPONS,readPracticeGear,savePracticeGear} from './guest-gear.js';
 import {parseRecoveryCallback,validateRecoveryPasswords} from './auth-recovery.js';
 import {authErrorMessage,validateRegistration,isAlreadyRegistered} from './auth-flow.js';
+import {createSessionTokenProvider} from './session-refresh.js';
 
 const URL='https://fanffwnhkxpfhttylntw.supabase.co';
 const KEY='sb_publishable_fsrieSLUXlq-_WDpPY9K_w_eO-dN_jT';
@@ -76,7 +77,6 @@ $('#xtankAccountClose').addEventListener('click',hide);
 overlay.addEventListener('click',e=>{if(e.target===overlay)hide()});
 window.addEventListener('keydown',e=>{if(e.code==='Escape'&&!overlay.hidden){hide();e.stopPropagation()}} ,true);
 function saveSession(v){if(!v){activeVehicle=null;vehicles=[];vehiclePoints=0;focusVehicleId=null;}session=v; if(v)localStorage.setItem(storeKey,JSON.stringify(v));else localStorage.removeItem(storeKey);document.dispatchEvent(new CustomEvent('xtank-auth-changed'));}
-function validSession(){return session&&session.access_token&&session.expires_at>Date.now()/1000+50}
 async function rest(path,{method='POST',body,token}={}){
  const headers={'Content-Type':'application/json','apikey':KEY};
  if(token)headers.Authorization='Bearer '+token;
@@ -85,14 +85,10 @@ async function rest(path,{method='POST',body,token}={}){
  if(!res.ok){const error=new Error(data.msg||data.error_description||data.message||data.error||'HTTP '+res.status);error.code=data.error_code||data.code||data.error||'';error.httpStatus=res.status;throw error;}
  return data;
 }
-async function getToken(){
- if(validSession())return session.access_token;
- if(!session?.refresh_token)throw Error('請先登入');
- const data=await rest('/auth/v1/token?grant_type=refresh_token',{body:{refresh_token:session.refresh_token}});
- saveSession({...data,user:data.user||session.user,needsAccountUpgrade:session.needsAccountUpgrade===true,
-  expires_at:Math.floor(Date.now()/1000)+(data.expires_in||3600)});
- return session.access_token;
-}
+const getToken=createSessionTokenProvider({
+ read:()=>session,write:saveSession,
+ refresh:refreshToken=>rest('/auth/v1/token?grant_type=refresh_token',{body:{refresh_token:refreshToken}})
+});
 async function rpc(action,payload={}){
  const token=await getToken();
  return rest('/rest/v1/rpc/xtank_player_api',{body:{p_action:action,p_payload:payload},token});
