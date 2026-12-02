@@ -197,9 +197,9 @@ function buildLevel(mapId,obstacles){
   scene.fog.color.copy(scene.background);
   // Separate room lighting rather than a shared orange wash across all maps.
   const lightThemes={
-    desk:{sky:0xd4e9ff,ground:0x705137,key:0xffe3be,hemi:1.85,sun:2.85},
-    chess:{sky:0xe5ebff,ground:0x504b56,key:0xfff0d4,hemi:1.65,sun:3.15},
-    circuit:{sky:0x9ed9ff,ground:0x245949,key:0xb9efff,hemi:2.05,sun:2.5}
+    desk:{sky:0xf1e6d1,ground:0x785537,key:0xffecd1,hemi:1.25,sun:2.8},
+    chess:{sky:0xe2d3c5,ground:0x47353d,key:0xffe9c0,hemi:1.2,sun:3.0},
+    circuit:{sky:0x9ddbd8,ground:0x163e43,key:0xd0f8ff,hemi:1.45,sun:2.45}
   };
   const lighting=lightThemes[mapId]||lightThemes.desk;
   hemi.color.setHex(lighting.sky);hemi.groundColor.setHex(lighting.ground);hemi.intensity=lighting.hemi;
@@ -240,7 +240,7 @@ function buildLevel(mapId,obstacles){
       else if(mapId==='circuit')material=mat(0x24445c,.4,.35);
       else material=o.name.includes('notebook')?bluePaper:pencilMat;
       // Recess circuit casing by 3 cm per face so metallic relief remains visible inside the authoritative footprint.
-      const recess=mapId==='circuit'?.06:0;
+      const recess=mapId==='circuit'||(mapId==='desk'&&!o.name.includes('notebook'))?.06:0;
       const isNotebook=mapId==='desk'&&o.name.includes('notebook');
       if(!isNotebook)box(o.x2-o.x1-recess,o.height,o.z2-o.z1-recess,material,(o.x1+o.x2)/2,o.height/2,(o.z1+o.z2)/2,levelGroup);
       if(isNotebook){
@@ -266,6 +266,20 @@ function buildLevel(mapId,obstacles){
         // as surface accents strictly inside that footprint.
         const w=o.x2-o.x1,d=o.z2-o.z1,h=o.height,cx=(o.x1+o.x2)/2,cz=(o.z1+o.z2)/2;
         const lacquer=mat(0xffd96e,.32),stripe=mat(0xb47727,.47),ferrule=mat(0xc6ced1,.28,.78),eraser=mat(0xc76f75,.8);
+        // Side-on first-person view must also show ferrule, eraser and wooden tip.
+        const woodTip=mat(0xcaa376,.72),graphite=mat(0x323237,.62);
+        for(const s of [-1,1]){
+         const face=cz+s*(d*.5-.015);
+         box(w*.73,h*.48,.029,lacquer,cx,h*.68,face,levelGroup).castShadow=false;
+         box(w*.73,h*.22,.029,stripe,cx,h*.14,face,levelGroup).castShadow=false;
+         box(w*.095,h*.97,.029,ferrule,o.x2-w*.16,h*.5,face,levelGroup).castShadow=false;
+         box(w*.105,h*.97,.029,eraser,o.x2-w*.055,h*.5,face,levelGroup).castShadow=false;
+         box(w*.105,h*.96,.029,woodTip,o.x1+w*.055,h*.5,face,levelGroup).castShadow=false;
+         for(let j=0;j<4;j++)box(w*.003,h*.91,.031,dark,o.x2-w*(.124+j*.019),h*.5,face,levelGroup).castShadow=false;
+        }
+        box(.031,h*.88,d*.82,woodTip,o.x1+.015,h*.5,cz,levelGroup).castShadow=false;
+        box(.033,h*.23,d*.23,graphite,o.x1+.015,h*.5,cz,levelGroup).castShadow=false;
+        box(.031,h*.94,d*.93,eraser,o.x2-.015,h*.5,cz,levelGroup).castShadow=false;
         for(const side of [-1,1])box(w*.76,.025,d*.09,stripe,cx,h+.013,cz+side*d*.31,levelGroup).castShadow=false;
         box(w*.73,.025,d*.60,lacquer,cx,h+.012,cz,levelGroup).castShadow=false;
         box(w*.095,.025,d*.95,ferrule,o.x2-w*.16,h+.014,cz,levelGroup).castShadow=false;
@@ -273,7 +287,7 @@ function buildLevel(mapId,obstacles){
         box(w*.105,.028,d*.93,eraser,o.x2-w*.055,h+.014,cz,levelGroup).castShadow=false;
       } else if(mapId==='circuit'){
         const w=o.x2-o.x1,d=o.z2-o.z1,cx=(o.x1+o.x2)/2,cz=(o.z1+o.z2)/2;
-        const lid=mat(0x142c39,.47,.4),copper=mat(0xc5a568,.31,.77),insulator=mat(0x243343,.66),etch=mat(0x769a9e,.42,.3);
+        const lid=mat(0x172126,.52,.14),copper=mat(0xc5ad77,.27,.74),insulator=mat(0x202b30,.68),etch=mat(0x91b2ab,.50,.22);
         if(o.name.includes('chip')){
           box(w*.88,.06,d*.86,lid,cx,o.height+.03,cz,levelGroup).castShadow=false;
           for(const side of [-1,1]){
@@ -288,10 +302,20 @@ function buildLevel(mapId,obstacles){
           for(const side of [-1,1]){
             for(let j=0;j<14;j++){
               const x=o.x1+w*(.08+.84*j/13);
-              box(w*.034,o.height*.65,.028,copper,x,o.height*.43,cz+side*(d*.5-.015),levelGroup).castShadow=false;
+              const face=cz+side*(d*.5-.015);
+              // Stepped metal leads with a bright narrow spine, dark gap and
+              // visible solder foot; all relief remains inside the collider.
+              box(w*.042,o.height*.74,.029,dark,x,o.height*.43,face,levelGroup).castShadow=false;
+              box(w*.023,o.height*.68,.030,copper,x,o.height*.45,face+side*.0005,levelGroup).castShadow=false;
+              box(w*.042,o.height*.105,.031,copper,x,o.height*.105,face+side*.0005,levelGroup).castShadow=false;
             }
             box(w*.91,o.height*.07,.03,etch,cx,o.height*.85,cz+side*(d*.5-.015),levelGroup).castShadow=false;
-            for(let j=0;j<8;j++)box(.028,o.height*.57,d*.065,copper,cx+side*(w*.5-.015),o.height*.4,o.z1+d*(.10+.80*j/7),levelGroup).castShadow=false;
+            for(let j=0;j<16;j++){
+              const z=o.z1+d*(.06+.88*j/15),face=cx+side*(w*.5-.015);
+              box(.029,o.height*.74,d*.045,dark,face,o.height*.43,z,levelGroup).castShadow=false;
+              box(.030,o.height*.68,d*.024,copper,face+side*.0005,o.height*.45,z,levelGroup).castShadow=false;
+              box(.031,o.height*.105,d*.044,copper,face+side*.0005,o.height*.105,z,levelGroup).castShadow=false;
+            }
           }
         }else{
           box(w*.76,.06,d*.82,insulator,cx,o.height+.03,cz,levelGroup).castShadow=false;

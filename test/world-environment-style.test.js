@@ -46,3 +46,17 @@ test('all four high walls receive substantial thematic structures',()=>{
   assert.ok(counts.every(n=>n>=40),id+' facade sparse: '+counts);
  }
 });
+
+test('map facades use authored variation without increasing material batches',()=>{
+ for(const id of ['desk','chess','circuit']){
+  const group=createArenaBackdrop(id,300,300),colors=new Set();
+  for(const mesh of group.children){
+   assert.ok(mesh.instanceColor,id+' requires per-instance colors');
+   const a=mesh.instanceColor.array;
+   for(let i=0;i<a.length;i+=3)colors.add([a[i],a[i+1],a[i+2]].map(x=>x.toFixed(4)).join(','));
+   mesh.dispose();mesh.geometry.dispose();mesh.material.dispose();
+  }
+  assert.ok(colors.size>=3,id+' exterior is too uniform');
+  assert.equal(group.children.length,4);
+ }
+});

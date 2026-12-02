@@ -3,9 +3,9 @@ import * as THREE from 'three';
 // Self-authored, non-colliding scenery OUTSIDE the playable border. These are
 // P-style background props, not claimed as original X-TANK game assets.
 const THEMES={
- desk:{wall:0x34455e,trim:0xb68b59,accent:0xffd59b,shadow:0x26374b},
- chess:{wall:0x374154,trim:0xa59a81,accent:0xffe2a4,shadow:0x222b3a},
- circuit:{wall:0x1c3947,trim:0x376b74,accent:0x40d9bb,shadow:0x132b34}
+ desk:{wall:0x8d7b62,trim:0x735036,accent:0xffdeb0,shadow:0x504336},
+ chess:{wall:0x4e292e,trim:0xb69a61,accent:0xffe6b2,shadow:0x302327},
+ circuit:{wall:0x15373b,trim:0x558282,accent:0x64efc2,shadow:0x10262a}
 };
 export function createArenaBackdrop(mapId,width,depth){
  if(!Object.hasOwn(THEMES,mapId)||![width,depth].every(v=>Number.isFinite(v)&&v>0))
@@ -21,7 +21,7 @@ export function createArenaBackdrop(mapId,width,depth){
  // Batch similar exterior props into four InstancedMeshes. Hundreds of
  // separate WebGL draw calls on software GPUs would hurt first-person aiming.
  const batches=new Map([[solid,[]],[trim,[]],[shadow,[]],[glow,[]]]);
- const put=(w,h,d,m,x,y,z)=>{batches.get(m).push({w,h,d,x,y,z});};
+ const put=(w,h,d,m,x,y,z,tint=0xffffff)=>{batches.get(m).push({w,h,d,x,y,z,tint});};
  // Four distant high walls turn a floating tabletop into an actual room.
  // Every mesh occupies only the outside of the arena's gameplay hitbox.
  const inset=5.2,wallHeight=Math.max(58,Math.min(160,Math.max(width,depth)*.56));
@@ -29,21 +29,55 @@ export function createArenaBackdrop(mapId,width,depth){
  put(width+22,wallHeight,1.2,solid,width/2,wallHeight/2-1,depth+inset);
  put(1.2,wallHeight,depth+22,solid,-inset,wallHeight/2-1,depth/2);
  put(1.2,wallHeight,depth+22,solid,width+inset,wallHeight/2-1,depth/2);
- // Visible structural rhythm across the skyline, not screen-space wallpaper.
- for(let x=4;x<width;x+=8){
-  for(const z of [-inset+1,depth+inset-1]){
-   put(.56,21,.65,trim,x,12,z);
-   put(5,.34,.8,glow,x,16.5,z);
-   put(6.3,1.65,.4,shadow,x,20,z);
+ // Lower walls have distinct architectural silhouettes, not shared railings.
+ function lowerWall(axis,face,span){
+  const sign=face<0?1:-1;
+  const part=(u,y,w,h,mat,offset=.5,thickness=.5,tint=0xffffff)=>{
+   if(axis==='z')put(w,h,thickness,mat,u,y,face+sign*offset,tint);
+   else put(thickness,h,w,mat,face+sign*offset,y,u,tint);
+  };
+  if(mapId==='desk'){
+   // Continuous timber wainscot with recessed panels and a deep desktop ledge.
+   part(span*.5,7,span,14,shadow,.55,.7);
+   part(span*.5,14.5,span,1.0,trim,1.05,1.1);
+   for(let u=5;u<span;u+=10){
+    const w=Math.min(8.4,span-u);
+    if(w<1)continue;
+    part(u,6.6,w,10.8,trim,.95,.8);
+    part(u,6.6,w*.82,8.8,solid,1.5,.35,0xc7b49a);
+    part(u,11.5,w*.84,.45,glow,1.7,.2,0xb9a087);
+   }
+  }else if(mapId==='chess'){
+   // Grand chess hall: large inset panels framed by fluted brass columns.
+   part(span*.5,3.2,span,6.4,shadow,.55,.8);
+   part(span*.5,6.8,span,1.1,trim,1.2,1.1);
+   for(let u=span/16;u<span;u+=span/8){
+    const w=span/8*.81;
+    part(u,20,w,25,shadow,.65,.5);
+    part(u,20,w*.90,23,solid,1.05,.45,0xbeb1a5);
+    for(const side of [-1,1]){
+     const x=u+side*w*.47;
+     part(x,18.5,1.6,26,trim,1.3,1.0);
+     for(let j=-2;j<=2;j++)part(x+j*.27,18.5,.15,24,shadow,1.87,.14);
+     part(x,5.5,2.4,1.6,trim,1.3,1.4);
+     part(x,32,2.5,1.4,trim,1.3,1.4);
+    }
+    part(u,32.4,w,1.0,trim,1.0,.65);
+   }
+  }else{
+   // Industrial circuit enclosure: alternating service bays and copper buses.
+   for(let u=span/20;u<span;u+=span/10){
+    const w=span/10*.86;
+    part(u,12,w,22,shadow,.5,.6);
+    part(u,12,w*.92,20,solid,1.0,.45);
+    for(let row=0;row<6;row++)part(u,5+row*1.7,w*.65,.42,trim,1.32,.3,0xa9b6ac);
+    for(let j=-2;j<=2;j++)part(u+j*w*.13,19.2,w*.063,2.8,glow,1.44,.26,j%2?0x86c3c2:0xcee5c0);
+   }
+   for(let y of [1.8,26,28.2])part(span*.5,y,span,.42,trim,1.2,.65);
   }
  }
- for(let z=4;z<depth;z+=8){
-  for(const x of [-inset+1,width+inset-1]){
-   put(.65,21,.56,trim,x,12,z);
-   put(.8,.34,5,glow,x,16.5,z);
-   put(.4,1.65,6.3,shadow,x,20,z);
-  }
- }
+ for(const z of [-inset,depth+inset])lowerWall('z',z,width);
+ for(const x of [-inset,width+inset])lowerWall('x',x,depth);
  // A four-sided exterior canopy gives each room a recognisable skyline
  // without placing even high roof instances over gameplay X/Z positions.
  // The game has a ground-plane collision model; exterior decor must remain
@@ -67,45 +101,52 @@ export function createArenaBackdrop(mapId,width,depth){
  const upper=Math.max(24,wallHeight*.60);
  function facade(axis,face,span){
   const sign=face<0?1:-1;
-  const faceBox=(u,y,w,h,m,offset=.2,thickness=.4)=>{
-   if(axis==='z')put(w,h,thickness,m,u,y,face+sign*offset);
-   else put(thickness,h,w,m,face+sign*offset,y,u);
+  const faceBox=(u,y,w,h,m,offset=.2,thickness=.4,tint=0xffffff)=>{
+   if(axis==='z')put(w,h,thickness,m,u,y,face+sign*offset,tint);
+   else put(thickness,h,w,m,face+sign*offset,y,u,tint);
   };
   for(let i=0;i<5;i++){
    const u=span*(i+.5)/5,w=span*.164;
+   const variation=(i+(axis==='x'?1:0)+(face<0?0:2))%5;
    if(mapId==='desk'){
     // Alternating deep bookcases and tall subdivided windows.
     faceBox(u,upper,w,wallHeight*.33,trim,0,.35);
     faceBox(u,upper,w*.92,wallHeight*.29,shadow,.26);
-    if(i%2===0){
-     for(let row=0;row<3;row++){
-      const shelfY=upper-wallHeight*.105+row*wallHeight*.088;
+    if(variation===0||variation===2||variation===4){
+     for(let row=0;row<4;row++){
+      const shelfY=upper-wallHeight*.125+row*wallHeight*.065;
       faceBox(u,shelfY,w*.86,.8,trim,.67,.6);
       for(let k=0;k<10;k++){
-       const height=wallHeight*(.042+.007*((k+row)%4)),bx=u+w*((k+.5)/10-.5)*.83;
-       faceBox(bx,shelfY+.4+height/2,w*.064,height,k%3===0?trim:k%3===1?solid:glow,.75,.7);
-       faceBox(bx,shelfY+height*.77,w*.05,.35,shadow,1.17,.2);
+       const height=wallHeight*(.029+.006*((k+row+variation)%4)),bx=u+w*((k+.5)/10-.5)*.83;
+       const colors=[0xc08d73,0x809d94,0xd0c2a0,0x9097b1,0x9a7769];
+       faceBox(bx,shelfY+.4+height/2,w*(.049+.008*(k%3)),height,solid,.75,.7,colors[(k+row+variation)%5]);
+       for(const t of [.21,.77])faceBox(bx,shelfY+height*t,w*.047,.35,glow,1.17,.2,0xc8b48d);
       }
      }
     }else{
-     faceBox(u,upper,w*.83,wallHeight*.24,solid,.65);
-     for(let k=-1;k<=1;k++)faceBox(u+k*w*.27,upper,.9,wallHeight*.24,trim,1.0);
-     for(let k=-2;k<=2;k++)faceBox(u,upper+k*wallHeight*.043,w*.83,.58,glow,1.05);
+     faceBox(u,upper,w*.83,wallHeight*.24,glow,.65,.28,0xb2d4e4);
+     for(let row=0;row<4;row++)for(let col=0;col<3;col++){
+      faceBox(u+(col-1)*w*.267,upper+(row-1.5)*wallHeight*.056,w*.25,wallHeight*.050,glow,.87,.15,[0xb0cbda,0xd3dfe5,0x829fae,0xc8d4d6][(row+col)%4]);
+     }
+     for(let k=-1;k<=1;k++)faceBox(u+k*w*.27,upper,.9,wallHeight*.24,trim,1.1);
+     for(let k=-2;k<=2;k++)faceBox(u,upper+k*wallHeight*.056,w*.83,.7,trim,1.15);
     }
    }else if(mapId==='chess'){
     // The hall's visual anchor is a full checkerboard relief mural.
     faceBox(u,upper,w,wallHeight*.32,trim,0);
     faceBox(u,upper,w*.90,wallHeight*.28,shadow,.30);
     const cell=Math.min(w*.105,wallHeight*.030);
-    if(i===2||i===0||i===4){
+    if(variation===2||variation===4){
      for(let col=0;col<8;col++)for(let row=0;row<8;row++)
       faceBox(u+(col-3.5)*cell,upper+(row-3.5)*cell,cell*.96,cell*.96,(col+row)%2?shadow:trim,.80,.4);
     }else{
-     // Gilded tournament rank/file decoration.
-     for(let k=-2;k<=2;k++){
-      faceBox(u,upper+k*wallHeight*.041,w*.74,.65,trim,.72);
-      faceBox(u+k*w*.16,upper,.70,wallHeight*.21,glow,.76);
+     // Tall recessed mahogany panels with a stepped brass lozenge relief.
+     faceBox(u,upper,w*.76,wallHeight*.23,solid,.60,.3,0xc8b5a3);
+     for(let k=0;k<12;k++){
+      const t=1-Math.abs(k-5.5)/6;
+      faceBox(u,upper+(k-5.5)*wallHeight*.015,w*.49*t,wallHeight*.014,trim,.82,.3);
      }
+     for(const s of [-1,1])faceBox(u+s*w*.32,upper,.72,wallHeight*.21,trim,.8);
     }
     faceBox(u,upper+wallHeight*.136,w*.88,.62,glow,.80);
     faceBox(u,upper-wallHeight*.136,w*.88,.62,glow,.80);
@@ -114,12 +155,23 @@ export function createArenaBackdrop(mapId,width,depth){
     faceBox(u,upper,w,wallHeight*.35,shadow,0);
     faceBox(u,upper,w*.88,wallHeight*.30,solid,.30);
     faceBox(u,upper+wallHeight*.055,w*.79,wallHeight*.105,shadow,.66,.5);
-    for(let k=0;k<7;k++){
-     const px=u-w*.35+k*w*.116;
-     faceBox(px,upper+wallHeight*.055,w*.082,wallHeight*.087,trim,.97);
-     faceBox(px,upper+wallHeight*.055,w*.054,wallHeight*.061,glow,1.25,.20);
+    if(variation===1||variation===3){
+     // Large oscilloscope-like display, with an original stepped waveform.
+     faceBox(u,upper+wallHeight*.025,w*.76,wallHeight*.19,shadow,.92,.4);
+     for(let k=0;k<12;k++){
+      const px=u-w*.34+k*w*.061;
+      const y=upper+wallHeight*(.025+.028*Math.sin(k*1.7));
+      faceBox(px,y,w*.057,.55,glow,1.25,.2);
+      if(k>0){const py=upper+wallHeight*(.025+.028*Math.sin((k-1)*1.7));faceBox(px-w*.027,(y+py)/2,.48,Math.abs(y-py)+.55,glow,1.25,.20);}
+     }
+    }else{
+     for(let k=0;k<7;k++){
+      const px=u-w*.35+k*w*.116;
+      faceBox(px,upper+wallHeight*.055,w*.082,wallHeight*.087,trim,.97);
+      faceBox(px,upper+wallHeight*.055,w*.054,wallHeight*(.025+.009*((k+variation)%5)),glow,1.25,.20);
+     }
+     for(let k=-3;k<=3;k++)faceBox(u,upper-wallHeight*.082+k*1.18,w*.73,.36,trim,.91);
     }
-    for(let k=-3;k<=3;k++)faceBox(u,upper-wallHeight*.082+k*1.18,w*.73,.36,trim,.91);
     for(const side of [-1,1])faceBox(u+side*w*.46,upper,.65,wallHeight*.31,glow,.7);
     faceBox(u,upper+wallHeight*.155,w*.85,.55,glow,.90);
    }
@@ -192,8 +244,10 @@ export function createArenaBackdrop(mapId,width,depth){
    temporary.rotation.set(0,0,0);
    temporary.updateMatrix();
    mesh.setMatrixAt(i,temporary.matrix);
+   mesh.setColorAt(i,new THREE.Color(v.tint));
   }
   mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+  if(mesh.instanceColor)mesh.instanceColor.setUsage(THREE.StaticDrawUsage);
   mesh.computeBoundingSphere();
   group.add(mesh);
  }
