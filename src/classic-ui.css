@@ -151,3 +151,104 @@
 }
 @media(max-width:900px){.classic-shop-screen .classic-shop{grid-template-columns:1.2fr 1fr!important}.classic-shop-screen .shop-inventory{grid-column:1/-1}.classic-roster-screen .vehicle-stage{grid-template-columns:1fr!important}.classic-roster-screen .vehicle-sidebar,.classic-roster-screen .vehicle-showcase,.classic-roster-screen .vehicle-detail{grid-column:1;grid-row:auto}.classic-roster-screen .vehicle-showcase{min-height:0!important}.classic-roster-screen .vehicle-detail{max-height:none}.classic-roster-screen .vehicle-create{grid-template-columns:1fr 1fr}}
 @media(max-width:560px){.classic-shop-screen .classic-shop{grid-template-columns:1fr!important}.classic-shop-screen .shop-inventory{grid-column:auto}.classic-shop-screen .shop-owned-list{min-height:110px}.classic-roster-screen .vehicle-list{gap:4px!important}.xtank-account-dialog .classic-roster-screen .vehicle-card{min-height:115px!important;grid-template-rows:80px 27px}.classic-roster-screen .vehicle-thumb{height:77px!important}.classic-roster-screen .vehicle-create{grid-template-columns:1fr}.classic-roster-screen .vehicle-create h3{grid-column:auto}.classic-roster-screen .vehicle-stage{gap:6px}}
+
+
+/* Unified armored instrument language: gunmetal surfaces, restrained brass
+   accents, clear text and intact original roster/shop/HUD layout. */
+.xtank-account-layer[data-screen="garage"] .xtank-account-dialog,
+.xtank-account-layer[data-screen="shop"] .xtank-account-dialog{
+ background:#131921!important;
+}
+.classic-shop-screen,.classic-roster-screen{
+ background:linear-gradient(150deg,#28323b,#151d26)!important;
+ border:1px solid #65717b!important;
+ box-shadow:inset 0 1px #ffffff12,0 8px 24px #0006!important;
+}
+.classic-window-title{
+ height:30px;line-height:28px;background:#25313c;border:1px solid #596975;
+ border-left:3px solid #d5aa58;border-radius:3px;color:#edf2f4;
+ text-shadow:none;box-shadow:none;font-size:12px;
+}
+.classic-roster-screen .vehicle-sidebar,.classic-roster-screen .vehicle-showcase,
+.classic-roster-screen .vehicle-detail,.classic-shop-screen .classic-shop>section,
+.classic-shop-screen .classic-shop>aside{
+ border:1px solid #53616e!important;border-radius:5px!important;
+ background:#1b242e!important;box-shadow:inset 0 1px #ffffff12!important;
+}
+.xtank-account-dialog .classic-roster-screen .vehicle-card{
+ grid-template-rows:118px 35px;align-items:stretch;justify-items:stretch;
+ padding:0!important;min-height:155px!important;border:1px solid #596b7c!important;
+ border-radius:5px!important;background:#131d29!important;
+}
+.classic-roster-screen .vehicle-card.is-focused{
+ border-color:#e5bc66!important;box-shadow:inset 0 -3px #e5bc66,0 0 0 1px #e5bc66!important;
+}
+.classic-roster-screen .vehicle-thumb{
+ display:block!important;position:relative;min-height:0!important;min-width:0;
+ overflow:hidden!important;background:#131d29!important;
+}
+.classic-roster-screen .vehicle-thumb img{
+ position:absolute!important;inset:0!important;display:block!important;
+ width:100%!important;height:100%!important;max-height:100%!important;
+ object-fit:contain!important;object-position:center!important;
+}
+.classic-roster-screen .vehicle-card-label{
+ background:#27333f!important;border:0;border-bottom:2px solid #52687a;color:#f0f4f7;
+}
+.classic-roster-screen .vehicle-card-label strong{color:#edf2f4}
+.classic-roster-screen .vehicle-card-label small{color:#aabac7}
+.classic-roster-screen .vehicle-card-sample{opacity:.92!important}
+.classic-roster-screen .vehicle-card-sample .vehicle-card-label{border-bottom-color:#62717e}
+.classic-roster-screen .vehicle-enter,.classic-shop-screen .shop-detail .shop-buy{
+ color:#171c22!important;background:linear-gradient(#eac77b,#bd9146)!important;
+ border:1px solid #e8c477!important;border-radius:3px!important;
+}
+.classic-roster-screen .vehicle-create{background:#202a34;border:1px solid #51616e;border-radius:4px}
+.classic-shop-logo,.classic-roster-logo{
+ background:linear-gradient(155deg,#283440,#101923)!important;
+ color:#c9d1d7!important;text-shadow:none!important;border:1px solid #687684!important;
+}
+.classic-shop-logo strong{color:#efc77a}
+.classic-shop-logo strong span{color:#e3a568}
+.classic-shop-logo small,.classic-shop-logo b{color:#aebac4}
+.classic-shop-screen .shop-inspect>h3,.classic-shop-screen .shop-inventory h3{
+ background:#293b48!important;color:#e5edf2!important;border:1px solid #61717e!important;
+}
+.classic-shop-screen .shop-tile,.classic-shop-screen .shop-owned,
+.classic-shop-screen .shop-detail .shop-product-art{
+ background:linear-gradient(135deg,#354352,#17212d)!important;
+ border:1px solid #718092!important;border-bottom:3px solid #b79b63!important;
+ border-radius:3px!important;
+}
+.classic-shop-screen .shop-tile[data-shop-category="item"]{border-bottom-color:#70aebf!important}
+.classic-shop-screen .shop-owned-list{background:#111b25}
+.classic-shop-screen .shop-balance{background:#182731;border:1px solid #667988;color:#eed08a}
+@media(min-width:801px) and (pointer:fine){
+ #hud .classic-hud-wing:before{
+ background:linear-gradient(145deg,#758492 0%,#263440 16%,#16212b 34%,#0c131d 78%,#4e6071 100%);
+ border:2px solid #7b8b98;
+ }
+ #hud .classic-hud-icon{
+ background:linear-gradient(#293845,#0e1823);border:1px solid #9caab6;
+ box-shadow:inset 0 0 0 1px #3b5365;
+ }
+ #hud .classic-hud-meter-title{font-size:11px;letter-spacing:.2px}
+ #hud .classic-hud-health .meter{border:1px solid #74828e}
+ #hud .classic-hud-name{font-size:11px}
+ #hud .classic-radar-frame,#hud .weapons.classic-weapon-console{
+ background:linear-gradient(145deg,#3d4c5c,#15222e)!important;
+ border:1px solid #8192a2!important;border-radius:4px!important;
+ }
+ #hud .classic-bank-title{background:#27394a;color:#dfebf0}
+ #hud #weaponList .slot{background:#1c2a36!important;border-color:#4f677b}
+ #hud #weaponList .slot.selected{border-color:#e6c478!important;box-shadow:inset 0 -2px #e6c478!important}
+ #hud #weaponList .slot .weapon-name{font-size:9px!important;text-overflow:ellipsis}
+ #hud .stats{
+ background:#14212dea!important;border:1px solid #8294a4!important;box-shadow:0 2px 6px #0008
+ }
+ #hud #scoreText{background:#14212de8!important;border:1px solid #788a9a!important;border-radius:3px!important;font-size:12px!important}
+}
+@media(max-width:650px){
+ .xtank-account-dialog .classic-roster-screen .vehicle-card{grid-template-rows:77px 27px;min-height:106px!important}
+ .classic-roster-screen .vehicle-thumb{height:77px!important}
+}
