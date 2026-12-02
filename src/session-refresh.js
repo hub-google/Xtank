@@ -23,3 +23,23 @@ export function createSessionTokenProvider({read,write,refresh,now=()=>Date.now(
   return flight.promise;
  };
 }
+
+// Serialize token rotation across same-origin tabs when Web Locks is available.
+// A missing/changed stored identity must never silently become another account.
+export function createSharedTokenProvider({getLocal,read,readShared,adopt,lock}){
+ return async function getToken(){
+  const identity=read()?.user?.id;
+  if(!identity)return getLocal();
+  const task=async()=>{
+   const current=read();
+   if(current?.user?.id!==identity)throw Error('登入狀態已變更，請重新操作');
+   const stored=readShared();
+   if(stored!==undefined){
+    if(stored?.user?.id!==identity){adopt(null);throw Error('登入狀態已變更，請重新登入');}
+    if(stored.access_token&&stored.refresh_token&&stored.refresh_token!==current.refresh_token)adopt(stored);
+   }
+   return getLocal();
+  };
+  return lock?lock(task):task();
+ };
+}
