@@ -1690,7 +1690,7 @@ for(const button of document.querySelectorAll('[data-mode-choice]')){
 showRoomModeFields();updateModeCards();
 
 document.addEventListener('xtank-vehicle-entered',()=>{online?.close();online=null;networkSlot=null;el('networkLobby').hidden=true;connectGlobalChat();});
-document.addEventListener('xtank-auth-changed',()=>{if(!window.xtankAccount?.getActiveVehicle?.()){online?.close();online=null;stopGlobalChat();}});
+document.addEventListener('xtank-auth-changed',()=>{if(!window.xtankAccount?.getActiveVehicle?.()){if(match&&!window.xtankAccount?.isQaGuest?.())goHome();else {online?.close();online=null;}stopGlobalChat();}});
 if(!['localhost','127.0.0.1','[::1]'].includes(location.hostname)||new URLSearchParams(location.search).get('qa_guest')!=='1'){
  // Browser users cannot launch a Node/Electron server, but they must be
  // allowed to CONNECT to a LAN or user-configured WSS host. Hiding the
