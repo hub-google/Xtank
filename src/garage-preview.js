@@ -9,9 +9,10 @@ const thumbnailCache=new Map();
 export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTargets=[]){
  if(!root)return ()=>{};
  const scene=new THREE.Scene();
- scene.background=new THREE.Color(0x14171b);
+ scene.background=new THREE.Color(0x101720);
+ scene.fog=new THREE.Fog(0x101720,7,15);
  const studioReflection=createStudioReflection();
- if(studioReflection){scene.environment=studioReflection;scene.environmentIntensity=1.35;}
+ if(studioReflection){scene.environment=studioReflection;scene.environmentIntensity=1.05;}
  const camera=new THREE.PerspectiveCamera(38,1.8,.1,100);
  // Front three-quarter angle: forward is -Z, so show the actual cannon and armour.
  const cameraDirection=new THREE.Vector3(3.1,2.3,-4.8).normalize();
@@ -22,13 +23,13 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTar
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
  renderer.outputColorSpace=THREE.SRGBColorSpace;
  renderer.toneMapping=THREE.ACESFilmicToneMapping;
- renderer.toneMappingExposure=1.14;
+ renderer.toneMappingExposure=1.02;
  renderer.shadowMap.enabled=true;
  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  root.appendChild(renderer.domElement);
- const light=new THREE.HemisphereLight(0xedf5ff,0x525058,1.65);scene.add(light);
- const sun=new THREE.DirectionalLight(0xfff6e9,2.65);
- sun.position.set(-3,7,5);sun.castShadow=true;
+ const light=new THREE.HemisphereLight(0xd4e7ff,0x343037,1.05);scene.add(light);
+ const sun=new THREE.DirectionalLight(0xfff4dc,2.8);
+ sun.position.set(-3,6,-4);sun.castShadow=true;
  sun.shadow.mapSize.set(1024,1024);
  sun.shadow.camera.left=-3;sun.shadow.camera.right=3;
  sun.shadow.camera.top=3;sun.shadow.camera.bottom=-3;
@@ -36,9 +37,9 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTar
  sun.shadow.bias=-.0003;
  sun.shadow.normalBias=.015;sun.shadow.radius=3;
  scene.add(sun);
- const rim=new THREE.DirectionalLight(0x99c8ff,1.10);
- rim.position.set(3,3,-5);scene.add(rim);
- const fill=new THREE.DirectionalLight(0xffffff,.55);
+ const rim=new THREE.DirectionalLight(0x93caff,2.25);
+ rim.position.set(-2,3,5);scene.add(rim);
+ const fill=new THREE.DirectionalLight(0xc9ddff,.85);
  fill.position.set(4,2,2);scene.add(fill);
  const floor=new THREE.Mesh(new THREE.CylinderGeometry(1.72,1.72,.13,64),
    new THREE.MeshStandardMaterial({color:0x34383f,roughness:.72,metalness:.2}));
@@ -48,9 +49,18 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTar
  stageEdge.rotation.x=Math.PI/2;stageEdge.position.y=-.029;scene.add(stageEdge);
  // Actual 3D studio floor and hangar accents, behind the tank.
  const showroom=new THREE.Group();scene.add(showroom);
+ // Camera looks from +X/-Z; rotate the original rear wall to the opposite
+ // hemisphere so the designed hangar is actually visible behind the vehicle.
+ showroom.rotation.y=2.57;
  const backdrop=new THREE.Mesh(new THREE.PlaneGeometry(10,5),
    new THREE.MeshStandardMaterial({color:0x111722,roughness:.93,metalness:.2}));
  backdrop.position.set(0,1.9,-3.15);showroom.add(backdrop);
+ const panelMaterial=new THREE.MeshStandardMaterial({color:0x27313f,roughness:.58,metalness:.38});
+ const recessMaterial=new THREE.MeshStandardMaterial({color:0x0e1823,roughness:.66,metalness:.32});
+ for(let i=-3;i<=3;i++){
+  const panel=new THREE.Mesh(new THREE.BoxGeometry(.88,2.6,.11),panelMaterial);panel.position.set(i*1.05,1.2,-3.06);showroom.add(panel);
+  const recess=new THREE.Mesh(new THREE.BoxGeometry(.73,1.65,.045),recessMaterial);recess.position.set(i*1.05,1.25,-2.98);showroom.add(recess);
+ }
  const ground=new THREE.Mesh(new THREE.PlaneGeometry(12,12),
    new THREE.MeshStandardMaterial({color:0x191e27,roughness:.65,metalness:.24}));
  ground.rotation.x=-Math.PI/2;ground.position.y=-.19;
@@ -74,6 +84,9 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTar
  for(const z of [-2.15,-1.65]){
   const rail=new THREE.Mesh(new THREE.BoxGeometry(4.4,.023,.04),warmStrip);
   rail.position.set(0,2.3+(z+2.15)*.18,z);showroom.add(rail);
+ }
+ for(let i=-3;i<=3;i++){
+  const strip=new THREE.Mesh(new THREE.BoxGeometry(.65,.035,.045),coldStrip);strip.position.set(i*1.05,2.15,-2.93);showroom.add(strip);
  }
  const litRing=new THREE.Mesh(new THREE.TorusGeometry(1.60,.015,6,64),warmStrip);
  litRing.rotation.x=Math.PI/2;litRing.position.y=-.023;scene.add(litRing);
