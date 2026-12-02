@@ -101,9 +101,14 @@ function surfaceTexture(kind){
  c.width=c.height=resolution;
  const ctx=c.getContext('2d');ctx.scale(resolution/256,resolution/256);let seed=7919;
  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
- ctx.fillStyle=kind==='wood'?'#c4a17e':kind==='paper'?'#f6f1de':kind==='chess'?'#e3e3e3':'#8caaa3';ctx.fillRect(0,0,256,256);
+ ctx.fillStyle=kind==='wood'?'#bda88e':kind==='paper'?'#f6f1de':kind==='chess'?'#e3e3e3':'#8caaa3';ctx.fillRect(0,0,256,256);
  if(kind==='wood'){
-  for(let i=0;i<230;i++){const y=rand()*256;ctx.strokeStyle=i%3?'rgba(79,43,23,.075)':'rgba(255,232,193,.12)';ctx.lineWidth=.30+rand()*1.2;ctx.beginPath();ctx.moveTo(0,y);for(let x=0;x<=256;x+=8)ctx.lineTo(x,y+Math.sin(x*.035+i)*1.25+Math.sin(x*.12+i*.4)*.55);ctx.stroke();}
+  // Varied veneer bands, rather than uniform high contrast streaks.
+  for(let i=0;i<16;i++){
+   const y=i*16;ctx.fillStyle=i%3===0?'rgba(75,53,36,.028)':'rgba(246,232,212,.027)';ctx.fillRect(0,y,256,16);
+   ctx.fillStyle='rgba(72,48,32,.045)';ctx.fillRect(0,y,256,.45);
+  }
+  for(let i=0;i<230;i++){const y=rand()*256;ctx.strokeStyle=i%3?'rgba(79,43,23,.050)':'rgba(255,232,193,.075)';ctx.lineWidth=.30+rand()*1.2;ctx.beginPath();ctx.moveTo(0,y);for(let x=0;x<=256;x+=8)ctx.lineTo(x,y+Math.sin(x*.035+i)*1.25+Math.sin(x*.12+i*.4)*.55);ctx.stroke();}
   for(let i=0;i<1300;i++){ctx.fillStyle=i%2?'rgba(65,45,29,.055)':'rgba(255,248,222,.09)';ctx.fillRect(rand()*256,rand()*256,1+rand()*4,.45);}
  }else if(kind==='chess'){
   for(let i=0;i<3000;i++){ctx.fillStyle=i%2?'rgba(40,40,40,.055)':'rgba(255,255,255,.10)';ctx.fillRect(rand()*256,rand()*256,.4+rand()*2,.4+rand()*2);}
@@ -137,8 +142,8 @@ function ceramicTexture(d){
  const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;
  t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
 }
-const wood=mat(0xb59476),paper=mat(0xe5dfcc),bluePaper=mat(0x526784);
-wood.map=surfaceTexture('wood');wood.bumpMap=wood.map;wood.bumpScale=.013;
+const wood=mat(0x9d826a,.74,.05),paper=mat(0xe5dfcc),bluePaper=mat(0x526784);
+wood.map=surfaceTexture('wood');wood.bumpMap=wood.map;wood.bumpScale=.0035;
 paper.map=surfaceTexture('paper');paper.bumpMap=paper.map;paper.bumpScale=.007;
 const steel=mat(0x495c6b,.4,.45),pencilMat=mat(0xf0bd48),dark=mat(0x192430);
 function box(w,h,d,material,x,y,z,parent=scene){
