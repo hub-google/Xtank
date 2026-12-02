@@ -37,7 +37,7 @@ export function updateProjectileTrail(trail,projectile,camera,now){
  for(;start>0;start--){
   const segment=history[start].point.distanceTo(history[start-1].point);
   if(segment>=remaining){
-   history[start-1].point.copy(history[start].point).lerp(history[start-1].point.clone(),remaining/Math.max(segment,1e-6));
+   history[start-1].point.lerp(history[start].point,1-remaining/Math.max(segment,1e-6));
    start--;break;
   }
   remaining-=segment;
