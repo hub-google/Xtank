@@ -9,7 +9,7 @@ import {createMapSurfaceDetails} from './map-surface-details.js';
 import {batchStaticBoxes} from './static-box-batch.js';
 import {ceramicDimensions,notebookDimensions} from './desk-props.js';
 import {createDeskLamp,createPencilVisual,createChipVisual,createCapacitorVisual} from './arena-props.js';
-import {createMuzzleFlash,visibleCombatEffect,effectStep,muzzleLocalPosition,createExplosionLayers} from './combat-fx.js';
+import {createMuzzleFlash,visibleCombatEffect,effectStep,muzzleLocalPosition,createExplosionLayers,effectScreenRadius,guardedEffectOpacity} from './combat-fx.js';
 import {readPracticeGear} from './guest-gear.js';
 import {chessBoardTiles} from './map-geometry.js';
 import {createChessPieceVisual} from './chess-piece-visuals.js';
@@ -593,16 +593,16 @@ function muzzleFlash(color,x,z,yaw,size=.2,model=null){
 }
 function flash(color, x, z, size=.22){
   if(sparks.length>=220)return;
-  const mesh=new THREE.Mesh(new THREE.SphereGeometry(size,8,7),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9}));
-  mesh.position.set(x,.65,z);scene.add(mesh);sparks.push({mesh,life:.25,total:.25});
+  const mesh=new THREE.Mesh(new THREE.SphereGeometry(size,16,12),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.58,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false}));
+  mesh.position.set(x,.65,z);scene.add(mesh);sparks.push({mesh,life:.20,total:.20,opacity:.58,expansion:.65,coverageGuard:true});
 }
 function pulseRing(color,x,z,radius=.75){
   if(sparks.length>=220)return;
   const mesh=new THREE.Mesh(
-   new THREE.RingGeometry(radius*.78,radius,24),
-   new THREE.MeshBasicMaterial({color,transparent:true,opacity:.7,side:THREE.DoubleSide,depthWrite:false}));
+   new THREE.RingGeometry(radius*.91,radius,48),
+   new THREE.MeshBasicMaterial({color,transparent:true,opacity:.48,side:THREE.DoubleSide,depthWrite:false}));
   mesh.rotation.x=-Math.PI/2;mesh.position.set(x,.09,z);scene.add(mesh);
-  sparks.push({mesh,life:.42,total:.42});
+  sparks.push({mesh,life:.42,total:.42,opacity:.48,expansion:.22,coverageGuard:true});
 }
 // Bounded transient debris: directional sparks rise and fall, instead of
 // spawning more stationary expanding spheres. Visual only; no damage or RNG
@@ -632,7 +632,7 @@ function blastCloud(x,z,power=1){
       new THREE.MeshBasicMaterial({color:i%2?0x49474a:0x746b64,transparent:true,opacity:.24,depthWrite:false}));
     mesh.position.set(x+Math.cos(a)*.12,.45,z+Math.sin(a)*.12);scene.add(mesh);
     const life=.9+i*.18;
-    sparks.push({mesh,life,total:life,opacity:.24,smoke:true,velocity:new THREE.Vector3(Math.cos(a)*.32,.45+i*.09,Math.sin(a)*.32)});
+    sparks.push({mesh,life,total:life,opacity:.24,smoke:true,coverageGuard:true,velocity:new THREE.Vector3(Math.cos(a)*.32,.45+i*.09,Math.sin(a)*.32)});
   }
 }
 let hitMarkerTimer,lastHitText='',lastHitUntil=0;
@@ -665,7 +665,7 @@ function handleEvents(events){
       burstDebris(0xffb15e,e.x,e.z,16,1.5);
       explosionVolume(e.x,e.z,0xff8a39,1.8);
       blastCloud(e.x,e.z,1.8);
-      for(let j=0;j<8;j++){const a=j*Math.PI/4;flash(j%2?0xffa13f:0xffe1a0,e.x+Math.cos(a)*.6,e.z+Math.sin(a)*.6,.24);}
+      for(let j=0;j<3;j++){const a=j*Math.PI*2/3;flash(j%2?0xffa13f:0xffe1a0,e.x+Math.cos(a)*.42,e.z+Math.sin(a)*.42,.14);}
     }
     if(e.type==='shield'||e.type==='radar'||e.type==='ability'||e.type==='teamRepair')
       pulseRing(e.type==='radar'?0x72e8ed:e.type==='ability'?0xf9d65d:0x6ba8ff,e.x,e.z,e.type==='radar'?2.8:1.25);
@@ -678,7 +678,8 @@ function handleEvents(events){
     }
     if(e.type==='hit'){
       pulseRing(e.hpDamage>0?0xffa260:0x66d7ff,e.x,e.z,.62);
-      burstDebris(e.hpDamage>0?0xffc078:0x8beaff,e.x,e.z,5,.7);
+      burstDebris(e.hpDamage>0?0xffc078:0x8beaff,e.x,e.z,7,.85);
+      flash(e.hpDamage>0?0xffcb83:0x88e7ff,e.x,e.z,.16);
       if(e.owner==='player'&&e.id!=='player'){
         lastHitText=`命中：血量 -${(e.hpDamage||0).toFixed(1)} ／護盾 -${(e.shieldDamage||0).toFixed(1)}`;lastHitUntil=performance.now()+1600;
         const marker=el('hitMarker');marker.hidden=false;clearTimeout(hitMarkerTimer);hitMarkerTimer=setTimeout(()=>{marker.hidden=true},180);
@@ -725,7 +726,7 @@ function handleEvents(events){
     if(e.type==='flagPickup')el('statusText').textContent=e.id==='player'?'你拿到旗幟！':'有人拿到旗幟！';
     if(e.type==='flagScore')el('statusText').textContent=e.team===0?'紅隊成功得分！':'藍隊成功得分！';
     const bornAt=performance.now();
-    for(let i=effectStart;i<sparks.length;i++){sparks[i].bornAt=bornAt;sparks[i].updatedAt=bornAt;}
+    for(let i=effectStart;i<sparks.length;i++){const s=sparks[i];s.bornAt=bornAt;s.updatedAt=bornAt;s.opacity=s.opacity??s.mesh.material.opacity;}
     if(qaEffectCapture&&['fire','beam','hit','explosion','death'].includes(e.type)){
       const key=e.type==='hit'||e.type==='death'||e.type==='fire'||e.type==='beam'?(e.owner==='player'?'player-'+e.type:'npc-'+e.type):e.type;
       for(let i=effectStart;i<sparks.length;i++)sparks[i].evidence={key,event:{...e,tick:match?.tick}};
@@ -831,6 +832,10 @@ function viewUpdate(dt){
     flagGroup.children[1].rotation.y=Math.sin(performance.now()*.003)*.1;
   }
   updateFollowCamera(match.tanks[0],dt);
+  // Apply after the current camera pose, not the previous frame's pose.
+  for(const s of sparks)if(s.coverageGuard&&s.life>0){
+   s.mesh.material.opacity=guardedEffectOpacity(s.mesh,camera,s.mesh.material.opacity);
+  }
 }
 function aimYaw(){
   const reticle=el('aimReticle');if(reticle){reticle.style.left='50%';reticle.style.top='50%';}
@@ -1553,13 +1558,16 @@ const qaEffectCapture=['localhost','127.0.0.1','[::1]'].includes(location.hostna
 const qaEffectFrames=new Map();
 function captureCombatFrame(){
  if(!qaEffectCapture||!match)return;
- const effect=sparks.find(s=>s.evidence&&!qaEffectFrames.has(s.evidence.key)&&visibleCombatEffect(s,camera));
- if(!effect)return;
+ const candidates=sparks.filter(s=>s.evidence&&!qaEffectFrames.has(s.evidence.key)&&visibleCombatEffect(s,camera));
+ if(!candidates.length)return;
+ // Prefer a genuinely readable active effect instead of the first tiny particle.
+ const score=s=>{const r=effectScreenRadius(s.mesh,camera);return Number.isFinite(r)?Math.min(r,.35)*Math.sqrt(s.mesh.material.opacity):0;};
+ const effect=candidates.reduce((best,s)=>score(s)>score(best)?s:best);
  const {key,event}=effect.evidence;
  // Captured synchronously from the real WebGL frame, before the drawing buffer
  // is discarded; no fake images, test-generated geometry or simulation writes.
  const image=renderer.domElement.toDataURL('image/png');
- if(image.startsWith('data:image/png;base64,'))qaEffectFrames.set(key,{key,event,renderTick:match.tick,frame:renderer.info.render.frame,camera:cameraMode,image});
+ if(image.startsWith('data:image/png;base64,'))qaEffectFrames.set(key,{key,event,renderTick:match.tick,frame:renderer.info.render.frame,camera:cameraMode,effectRadiusNdc:Number.isFinite(effectScreenRadius(effect.mesh,camera))?effectScreenRadius(effect.mesh,camera):null,effectOpacity:effect.mesh.material.opacity,image});
 }
 if(qaEffectCapture)Object.defineProperty(window,'xtankCombatFrames',{value:()=>[...qaEffectFrames.values()].map(v=>({...v})),writable:false});
 const qaHandle=handleEvents;

@@ -48,11 +48,33 @@ export function muzzleLocalPosition(barrel,offset=.07){
 export function createExplosionLayers(color,power=1){
  const strength=Math.max(.6,Math.min(3,power));
  const layer=(geometry,col,opacity,life,expansion)=>{
-  const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,side:THREE.DoubleSide}));
-  return {mesh,life,total:life,opacity,expansion};
+  const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,side:THREE.FrontSide}));
+  return {mesh,life,total:life,opacity,expansion,coverageGuard:true};
  };
- const core=layer(new THREE.IcosahedronGeometry(.21*strength,1),0xffe0a0,.77,.17,2.4);
- const lobe=layer(new THREE.IcosahedronGeometry(.29*strength,2),color,.40,.31,3.2);
- const front=layer(new THREE.SphereGeometry(.32*strength,20,12,0,Math.PI*2,0,Math.PI*.55),color,.19,.40,4.4);
+ const core=layer(new THREE.IcosahedronGeometry(.21*strength,2),0xffe0a0,.64,.17,1.65);
+ const lobe=layer(new THREE.IcosahedronGeometry(.29*strength,2),color,.30,.31,2.25);
+ const front=layer(new THREE.SphereGeometry(.32*strength,24,16,0,Math.PI*2,0,Math.PI*.55),color,.12,.40,2.8);
  return [core,lobe,front];
+}
+
+// Estimate projected radius as a fraction of the vertical half viewport.
+// This is a visual safety limit, not a change to blast radius or hit rules.
+export function effectScreenRadius(mesh,camera){
+ if(!mesh.geometry.boundingSphere)mesh.geometry.computeBoundingSphere();
+ mesh.updateWorldMatrix(true,false);
+ camera.updateWorldMatrix(true,false);
+ const sphere=mesh.geometry.boundingSphere.clone().applyMatrix4(mesh.matrixWorld);
+ const local=sphere.center.clone().applyMatrix4(camera.matrixWorldInverse);
+ const depth=-local.z;
+ if(depth<=sphere.radius)return Infinity;
+ return sphere.radius/(Math.max(.001,depth-sphere.radius)*Math.tan(camera.fov*Math.PI/360));
+}
+export function guardedEffectOpacity(mesh,camera,opacity){
+ if(opacity<=0)return 0;
+ const radius=effectScreenRadius(mesh,camera);
+ if(radius<=.35)return opacity;
+ // A lens-intersecting translucent object must not become a full-screen
+ // polygon. Keep a restrained flash, not an opaque overlay.
+ if(!Number.isFinite(radius))return Math.min(opacity,.025);
+ return Math.min(opacity,opacity*Math.pow(.35/radius,1.7),.18);
 }
