@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {createMuzzleFlash,visibleCombatEffect,effectStep,muzzleLocalPosition,createExplosionLayers} from '../src/combat-fx.js';
+import {createMuzzleFlash,visibleCombatEffect,effectStep,muzzleLocalPosition,createExplosionLayers,effectScreenRadius,guardedEffectOpacity} from '../src/combat-fx.js';
 import {createTankVisual,disposeTankVisual,TANK_VISUALS} from '../src/tank-visuals.js';
 test('muzzle flare points along the actual gun heading',()=>{
  for(const yaw of [0,Math.PI/2,Math.PI,-Math.PI/2]){
@@ -48,4 +48,16 @@ test('explosions have distinct short core, turbulent volume and expanding shockf
  assert.ok(layers[0].life<layers[1].life&&layers[1].life<layers[2].life);
  assert.ok(layers[0].opacity>layers[1].opacity&&layers[1].opacity>layers[2].opacity);
  for(const x of layers){assert.equal(x.mesh.material.depthWrite,false);assert.ok(x.expansion>1);x.mesh.geometry.dispose();x.mesh.material.dispose();}
+});
+
+test('large near-camera explosions retain a restrained flash without screen washout',()=>{
+ const camera=new THREE.PerspectiveCamera(60,1,.1,100);camera.updateMatrixWorld();
+ const scene=new THREE.Scene(),{mesh}=createExplosionLayers(0xff8844,2)[0];scene.add(mesh);
+ mesh.position.z=-20;assert.equal(guardedEffectOpacity(mesh,camera,.64),.64);
+ mesh.position.z=-1;mesh.scale.setScalar(2);
+ assert.ok(effectScreenRadius(mesh,camera)>.35);
+ assert.ok(guardedEffectOpacity(mesh,camera,.64)<=.18);
+ mesh.position.z=0;assert.ok(guardedEffectOpacity(mesh,camera,.64)<=.025);
+ assert.equal(guardedEffectOpacity(mesh,camera,0),0);
+ mesh.geometry.dispose();mesh.material.dispose();
 });
