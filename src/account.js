@@ -6,7 +6,7 @@ import {equipmentIcon} from './equipment-icon.js';
 import {GUEST_ITEMS,GUEST_WEAPONS,readPracticeGear,savePracticeGear} from './guest-gear.js';
 import {parseRecoveryCallback,validateRecoveryPasswords} from './auth-recovery.js';
 import {authErrorMessage,validateRegistration,isAlreadyRegistered} from './auth-flow.js';
-import {createSessionTokenProvider} from './session-refresh.js';
+import {createSessionTokenProvider,createSharedTokenProvider} from './session-refresh.js';
 
 const URL='https://fanffwnhkxpfhttylntw.supabase.co';
 const KEY='sb_publishable_fsrieSLUXlq-_WDpPY9K_w_eO-dN_jT';
@@ -77,9 +77,9 @@ $('#xtankAccountClose').addEventListener('click',hide);
 overlay.addEventListener('click',e=>{if(e.target===overlay)hide()});
 window.addEventListener('keydown',e=>{if(e.code==='Escape'&&!overlay.hidden){hide();e.stopPropagation()}} ,true);
 let accountEpoch=0,reloadSerial=0;
-function saveSession(v){
+function saveSession(v,persist=true){
  if(!v||session?.user?.id!==v.user?.id){accountEpoch++;activeVehicle=null;vehicles=[];vehiclePoints=0;focusVehicleId=null;dashboard=null;catalog=null;}
- session=v;try{if(v)localStorage.setItem(storeKey,JSON.stringify(v));else localStorage.removeItem(storeKey);}catch{}
+ session=v;try{if(persist){if(v)localStorage.setItem(storeKey,JSON.stringify(v));else localStorage.removeItem(storeKey);}}catch{}
  document.dispatchEvent(new CustomEvent('xtank-auth-changed'));
 }
 function assertAccountEpoch(epoch){if(epoch!==accountEpoch)throw Error('登入狀態已變更，請重新操作');}
@@ -91,9 +91,18 @@ async function rest(path,{method='POST',body,token}={}){
  if(!res.ok){const error=new Error(data.msg||data.error_description||data.message||data.error||'HTTP '+res.status);error.code=data.error_code||data.code||data.error||'';error.httpStatus=res.status;throw error;}
  return data;
 }
-const getToken=createSessionTokenProvider({
+const getLocalToken=createSessionTokenProvider({
  read:()=>session,write:saveSession,
  refresh:refreshToken=>rest('/auth/v1/token?grant_type=refresh_token',{body:{refresh_token:refreshToken}})
+});
+function readSharedSession(){try{return JSON.parse(localStorage.getItem(storeKey)||'null')}catch{return undefined}}
+function adoptSharedSession(value){saveSession(value,false);if(!value){tab='home';draw();msg('其他分頁已登出或切換帳號，請重新登入。');}}
+const getToken=createSharedTokenProvider({getLocal:getLocalToken,read:()=>session,readShared:readSharedSession,adopt:adoptSharedSession,lock:navigator.locks?task=>navigator.locks.request('xtank-auth-refresh-v1',task):null});
+window.addEventListener('storage',event=>{
+ if((event.key!==storeKey&&event.key!==null)||!session?.user?.id)return;
+ const shared=readSharedSession();if(shared===undefined)return;
+ if(shared?.user?.id!==session.user.id){adoptSharedSession(null);return;}
+ if(shared.access_token&&shared.refresh_token&&shared.refresh_token!==session.refresh_token)adoptSharedSession(shared);
 });
 async function rpc(action,payload={}){
  const epoch=accountEpoch,token=await getToken();assertAccountEpoch(epoch);
