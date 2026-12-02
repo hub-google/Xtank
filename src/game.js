@@ -1,4 +1,5 @@
 import {battleAudio} from './audio.js';
+import {normalizeSensitivity,normalizeVolume,readInputPreference,saveInputPreference,aimDelta} from './input-preferences.js';
 import {version as appVersion} from '../package.json';
 import {CAMERA_MODES,CAMERA_VIEWS,cameraPose,normalizeAimYaw,headingToward} from './camera-presets.js';
 import {normalizeLocalRoomTeams,normalizeLocalRoomBotKinds} from './local-room.js';
@@ -398,6 +399,17 @@ const cameraRaycaster=new THREE.Raycaster();
 let cameraMode=4; // The first-person view is the default.
 let fpsYaw=0,firstPersonModel=null,firstPersonKind=null,needsSpawnAim=false;
 const touchLook=new TouchLookTracker();let lastTouchLookAt=0;
+let aimSensitivity=readInputPreference('xtankMouseSensitivity',normalizeSensitivity,1);
+function clearBattleInput(){
+ keyboard.clear();mouseFireHeld=false;fireHeld=false;fireQueued=false;itemQueue=0;abilityQueue=false;touchLook.reset();
+ document.querySelectorAll('[data-touch].pressed').forEach(button=>button.classList.remove('pressed'));
+}
+function setBattlePaused(value){
+ if(!match||resultShown)return;
+ paused=Boolean(value);clearBattleInput();el('pauseBadge').hidden=!paused;
+ if(paused&&document.pointerLockElement)document.exitPointerLock();
+ el('pauseTitle').textContent=online?'選單 · 連線對局持續進行':`暫停中 · 按 ${displayCode(bindings.pause)} 繼續`;
+}
 scene.add(camera);
 function refreshFirstPersonModel(kind){
  if(firstPersonKind===kind)return;
@@ -872,7 +884,7 @@ function tick(dt){
     if(networkAccumulator>=.05){
       networkAccumulator=0;
       online.send({type:'INPUT',seq:++networkSeq,dx:moveX,dz:moveZ,aimYaw:aimYaw(),fire:!paused&&(fireHeld||fireQueued),
-        weapon:weaponKeys[selectedWeapon],item:itemQueue,ability:abilityQueue});
+        weapon:weaponKeys[selectedWeapon],item:paused?0:itemQueue,ability:!paused&&abilityQueue});
       itemQueue=0;abilityQueue=false;fireQueued=false;
     }
   }else{
@@ -1033,6 +1045,8 @@ document.body.classList.toggle('xtank-high-contrast',highContrast);
 applyGraphicsQuality();
 document.addEventListener('xtank-player-preferences',event=>{
  const settings=event.detail||{};
+ if(settings.master_volume!=null)setVolume(settings.master_volume);
+ if(settings.mouse_sensitivity!=null)setSensitivity(settings.mouse_sensitivity);
  if(settings.keybindings&&typeof settings.keybindings==='object'
      &&[21,Object.keys(DEFAULT_BINDINGS).length].includes(Object.keys(settings.keybindings).length)){
    bindings=normalizeBindings(settings.keybindings);
@@ -1096,14 +1110,22 @@ function animate(now){
   }
 }
 window.xtankAudio=battleAudio;
-const volumeSlider=el('masterVolume');
-let initialVolume=.7;
-try{const saved=localStorage.getItem('xtankWebVolume');if(saved!==null&&Number.isFinite(Number(saved)))initialVolume=Math.max(0,Math.min(1,Number(saved)));}catch{}
-if(volumeSlider){
- volumeSlider.value=String(Math.round(initialVolume*100));battleAudio.setMasterVolume(initialVolume);
- const updateVolume=()=>{const volume=Number(volumeSlider.value)/100;battleAudio.setMasterVolume(volume);el('volumeValue').textContent=volumeSlider.value+'%';try{localStorage.setItem('xtankWebVolume',String(volume));}catch{}};
- updateVolume();volumeSlider.addEventListener('input',updateVolume);
+const volumeSlider=el('masterVolume'),sensitivitySlider=el('aimSensitivity');
+function syncPreference(patch){window.xtankAccount?.savePreferences?.(patch)?.catch(error=>console.warn('無法同步玩家設定：',error.message));}
+function setVolume(value){
+ const volume=normalizeVolume(value);battleAudio.setMasterVolume(volume);
+ saveInputPreference('xtankWebVolume',volume);
+ if(volumeSlider){volumeSlider.value=String(Math.round(volume*100));el('volumeValue').textContent=volumeSlider.value+'%';}
 }
+function setSensitivity(value){
+ aimSensitivity=normalizeSensitivity(value);saveInputPreference('xtankMouseSensitivity',aimSensitivity);
+ if(sensitivitySlider){sensitivitySlider.value=String(aimSensitivity);el('aimSensitivityValue').textContent=aimSensitivity.toFixed(1)+'×';}
+}
+setVolume(readInputPreference('xtankWebVolume',normalizeVolume,.7));setSensitivity(aimSensitivity);
+volumeSlider?.addEventListener('input',()=>setVolume(Number(volumeSlider.value)/100));
+volumeSlider?.addEventListener('change',()=>syncPreference({master_volume:Number(volumeSlider.value)/100}));
+sensitivitySlider?.addEventListener('input',()=>setSensitivity(sensitivitySlider.value));
+sensitivitySlider?.addEventListener('change',()=>syncPreference({mouse_sensitivity:aimSensitivity}));
 const fullscreenButtons=[el('fullscreenMenu'),el('fullscreenPause')].filter(Boolean);
 for(const button of fullscreenButtons){
  button.disabled=!document.fullscreenEnabled;
@@ -1428,9 +1450,9 @@ el('battleChatForm').addEventListener('submit',event=>{
  const input=el('battleChatInput'),text=input.value.trim();
  if(text&&online?.send({type:'CHAT',text}))input.value='';
  input.blur();
- keyboard.clear();mouseFireHeld=false;fireHeld=false;fireQueued=false;
+ clearBattleInput();
 });
-el('battleChatInput').addEventListener('focus',()=>{keyboard.clear();mouseFireHeld=false;fireHeld=false;fireQueued=false;});
+el('battleChatInput').addEventListener('focus',clearBattleInput);
 el('battleChatMute').addEventListener('click',()=>online?.send({type:'MODERATE',action:'mute',seconds:300,targetId:el('battleChatTarget').value}));
 el('battleChatUnmute').addEventListener('click',()=>online?.send({type:'MODERATE',action:'mute',seconds:0,targetId:el('battleChatTarget').value}));
 el('battleChatKick').addEventListener('click',()=>{
@@ -1460,10 +1482,9 @@ window.addEventListener('keydown',e=>{
   if(match&&!resultShown&&(Object.values(bindings).includes(e.code)||fireKey(e.code)||e.code==='Escape'))e.preventDefault();
   if(e.repeat&&(e.code==='Escape'||e.code===bindings.menu||e.code===bindings.useItem||e.code===bindings.pause||e.code===bindings.ability||
     Object.keys(bindings).some(action=>(action.startsWith('item')||action==='camera')&&bindings[action]===e.code)))return;
-  keyboard.add(e.code);
-  if(e.code===bindings.pause&&match&&!resultShown){paused=!paused;el('pauseBadge').hidden=!paused;mouseFireHeld=false;fireHeld=false;fireQueued=false;if(paused&&document.pointerLockElement)document.exitPointerLock();}
-  if((e.code===bindings.menu||e.code==='Escape')&&match&&!resultShown){if(document.pointerLockElement)document.exitPointerLock();paused=!paused;el('pauseBadge').hidden=!paused;mouseFireHeld=false;fireHeld=false;fireQueued=false;keyboard.clear();itemQueue=0;abilityQueue=false;el('pauseTitle').textContent=online?'選單 · 連線對局持續進行':`暫停中 · 按 ${displayCode(bindings.pause)} 繼續`;}
+  if((e.code===bindings.pause||e.code===bindings.menu||e.code==='Escape')&&match&&!resultShown){setBattlePaused(!paused);return;}
   if(!match||paused||resultShown)return;
+  keyboard.add(e.code);
   if(e.code===bindings.camera)cycleCamera();
   for(let index=1;index<=7;index++)if(e.code===bindings['weapon'+index]){
     const candidate=index-1;
@@ -1488,7 +1509,7 @@ for(const button of document.querySelectorAll('[data-touch]')){
   if(action==='fire')fireHeld=false;
  };
  button.addEventListener('pointerdown',event=>{
-  if(!match)return;
+  if(!match||resultShown||(paused&&action!=='pause'))return;
   event.preventDefault();button.setPointerCapture?.(event.pointerId);
   button.classList.add('pressed');
   if(['forward','backward','left','right'].includes(action))keyboard.add(bindings[action]);
@@ -1504,10 +1525,7 @@ for(const button of document.querySelectorAll('[data-touch]')){
     }
    }
   }
-  if(action==='pause'&&!resultShown){
-   paused=!paused;el('pauseBadge').hidden=!paused;mouseFireHeld=false;fireHeld=false;fireQueued=false;
-   if(paused)el('pauseTitle').textContent=online?'選單 · 連線對局持續進行':'暫停中';
-  }
+  if(action==='pause')setBattlePaused(!paused);
  });
  button.addEventListener('pointerup',release);
  button.addEventListener('pointercancel',release);
@@ -1527,14 +1545,14 @@ renderer.domElement.addEventListener('pointermove',event=>{
  mouseX=event.clientX;mouseY=event.clientY;
  if(CAMERA_MODES.includes(cameraMode)&&match&&!paused){
   const delta=touchLook.move(event.pointerId,event.clientX);
-  if(delta){fpsYaw=normalizeAimYaw(fpsYaw-delta*.006);lastTouchLookAt=performance.now();}
+  if(delta){fpsYaw=normalizeAimYaw(fpsYaw-aimDelta(delta,.006,aimSensitivity));lastTouchLookAt=performance.now();}
  }
 });
 renderer.domElement.addEventListener('pointerup',event=>{if(event.pointerType==='touch')touchLook.end(event.pointerId);});
 renderer.domElement.addEventListener('pointercancel',event=>{if(event.pointerType==='touch')touchLook.end(event.pointerId);});
 renderer.domElement.addEventListener('mousemove',event=>{
  if(CAMERA_MODES.includes(cameraMode)&&match&&!paused&&performance.now()-lastTouchLookAt>300)
-   fpsYaw=normalizeAimYaw(fpsYaw-Math.max(-150,Math.min(150,event.movementX||0))*.0026);
+   fpsYaw=normalizeAimYaw(fpsYaw-aimDelta(event.movementX,.0026,aimSensitivity));
  mouseX=event.clientX;mouseY=event.clientY;
 });
 renderer.domElement.addEventListener('click',event=>{
@@ -1548,7 +1566,7 @@ renderer.domElement.addEventListener('mousedown',e=>{if(e.button===0&&match&&!pa
 window.addEventListener('mouseup',e=>{if(e.button===0){mouseFireHeld=false;fireHeld=[...keyboard].some(fireKey);}});
 renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
 function onWindowUnfocused(){
- keyboard.clear();mouseFireHeld=false;fireHeld=false;fireQueued=false;itemQueue=0;abilityQueue=false;touchLook.reset();
+ clearBattleInput();
  // Official games continue on the authority server; only solo play pauses.
  if(match&&!online&&!paused&&!resultShown){
   paused=true;el('pauseBadge').hidden=false;
@@ -1599,7 +1617,7 @@ Object.defineProperty(window,'xtankDiagnostics',{value:()=>JSON.parse(JSON.strin
  frame:renderer.info.render.frame,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures},camera:camera.position.toArray()
 })),writable:false});
 
-el('resumeButton').addEventListener('click',()=>{paused=false;el('pauseBadge').hidden=true;});
+el('resumeButton').addEventListener('click',()=>setBattlePaused(false));
 el('pauseHomeButton').addEventListener('click',goHome);
 
 let lobbyChatTimer=null,lobbyChatBusy=false,chatGeneration=0;
