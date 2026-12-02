@@ -39,7 +39,7 @@ export class OnlineConnection {
       ?{type:'SPECTATE',roomId:this.roomId,accessToken}
       :{type:'RESUME',roomId:this.roomId,playerId:this.playerId,token:this.token,accessToken})
     :this.intent;
-   this.send(action);this.onStatus(resume?'已連上，恢復房間中…':'伺服器已連接，正在加入房間…');
+   if(this.send(action))this.onStatus(resume?'已連上，恢復房間中…':'伺服器已連接，正在加入房間…');
   });
   ws.addEventListener('message',e=>{
    if(ws!==this.socket)return;
@@ -75,8 +75,17 @@ export class OnlineConnection {
   });
  }
  send(obj){
-  if(this.socket?.readyState!==WebSocket.OPEN)return false;
-  this.socket.send(JSON.stringify(obj));return true;
+  const ws=this.socket;
+  if(ws?.readyState!==WebSocket.OPEN)return false;
+  const payload=JSON.stringify(obj);
+  try{ws.send(payload);return true;}
+  catch{
+   if(ws===this.socket){
+    this.onStatus('傳送失敗，正在檢查連線…');
+    ws.close(); // Let the existing close handler recover the room when possible.
+   }
+   return false;
+  }
  }
  close(){
   this.manual=true;clearTimeout(this.reconnectTimer);clearInterval(this.pingTimer);this.pingTimer=null;
