@@ -76,10 +76,10 @@ for(const [id,destination] of [['hubGarageButton','garage'],['hubEquipmentButton
 $('#xtankAccountClose').addEventListener('click',hide);
 overlay.addEventListener('click',e=>{if(e.target===overlay)hide()});
 window.addEventListener('keydown',e=>{if(e.code==='Escape'&&!overlay.hidden){hide();e.stopPropagation()}} ,true);
-let accountEpoch=0,reloadSerial=0;
+let accountEpoch=0,reloadSerial=0,sessionStorageWritable=true;
 function saveSession(v,persist=true){
  if(!v||session?.user?.id!==v.user?.id){accountEpoch++;activeVehicle=null;vehicles=[];vehiclePoints=0;focusVehicleId=null;dashboard=null;catalog=null;}
- session=v;try{if(persist){if(v)localStorage.setItem(storeKey,JSON.stringify(v));else localStorage.removeItem(storeKey);}}catch{}
+ session=v;if(persist){try{if(v)localStorage.setItem(storeKey,JSON.stringify(v));else localStorage.removeItem(storeKey);sessionStorageWritable=true;}catch{sessionStorageWritable=false;}}
  document.dispatchEvent(new CustomEvent('xtank-auth-changed'));
 }
 function assertAccountEpoch(epoch){if(epoch!==accountEpoch)throw Error('登入狀態已變更，請重新操作');}
@@ -95,7 +95,7 @@ const getLocalToken=createSessionTokenProvider({
  read:()=>session,write:saveSession,
  refresh:refreshToken=>rest('/auth/v1/token?grant_type=refresh_token',{body:{refresh_token:refreshToken}})
 });
-function readSharedSession(){try{return JSON.parse(localStorage.getItem(storeKey)||'null')}catch{return undefined}}
+function readSharedSession(){if(!sessionStorageWritable)return undefined;try{return JSON.parse(localStorage.getItem(storeKey)||'null')}catch{return undefined}}
 function adoptSharedSession(value){saveSession(value,false);if(!value){tab='home';draw();msg('其他分頁已登出或切換帳號，請重新登入。');}}
 const getToken=createSharedTokenProvider({getLocal:getLocalToken,read:()=>session,readShared:readSharedSession,adopt:adoptSharedSession,lock:navigator.locks?task=>navigator.locks.request('xtank-auth-refresh-v1',task):null});
 window.addEventListener('storage',event=>{
