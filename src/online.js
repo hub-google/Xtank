@@ -25,7 +25,8 @@ export class OnlineConnection {
      accessToken=await this.getResumeAccessToken();
      if(!accessToken)throw Error('LOGIN_REQUIRED');
     }catch{
-     if(ws===this.socket)this.onStatus('登入已失效，請重新登入後加入房間');
+     if(ws!==this.socket)return; // Old asynchronous refresh may reject after another room opens.
+     this.onStatus('登入已失效，請重新登入後加入房間');
      this.close();
      return;
     }

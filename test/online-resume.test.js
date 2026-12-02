@@ -99,3 +99,31 @@ test('official spectator refreshes identity before restoring the view',async t=>
  assert.deepEqual(next.sent[0],{type:'SPECTATE',roomId:'A1B2C3',accessToken:'fresh-spectator-jwt'});
  c.close();
 });
+
+test('a rejected token refresh on a retired socket cannot close a newly joined room',async t=>{
+ const previous=global.WebSocket;global.WebSocket=FakeSocket;FakeSocket.instances=[];
+ t.after(()=>{global.WebSocket=previous});
+ let rejectRefresh;
+ const c=new OnlineConnection(()=>{},()=>{},()=>new Promise((_,reject)=>{rejectRefresh=reject}));
+ t.after(()=>c.close());
+ c.open('wss://game.test',{type:'JOIN',roomId:'OLD',accessToken:'expired'});
+ const initial=FakeSocket.instances[0];initial.emit('open');
+ initial.emit('message',JSON.stringify({type:'JOINED',roomId:'OLD',playerId:'p1',token:'old-session'}));
+ initial.emit('close');clearTimeout(c.reconnectTimer);
+ c._connect(true);const retry=FakeSocket.instances[1];retry.emit('open');
+ assert.equal(typeof rejectRefresh,'function');
+ c.open('wss://game.test',{type:'JOIN',roomId:'NEW',accessToken:'valid'});
+ const next=FakeSocket.instances[2];next.emit('open');
+ rejectRefresh(Error('old refresh revoked'));
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(c.socket,next);assert.equal(c.manual,false);assert.equal(next.readyState,FakeSocket.OPEN);
+ assert.equal(next.sent[0].roomId,'NEW');
+});
+test('socket send failure is reported without breaking the input loop',t=>{
+ const previous=global.WebSocket;global.WebSocket=FakeSocket;FakeSocket.instances=[];
+ t.after(()=>{global.WebSocket=previous});
+ const c=new OnlineConnection(()=>{},()=>{});t.after(()=>c.close());
+ c.open('wss://game.test',{type:'JOIN',roomId:'NEW'});const ws=FakeSocket.instances[0];ws.emit('open');
+ ws.send=()=>{throw Error('socket closed during send')};
+ assert.equal(c.send({type:'INPUT'}),false);
+});
