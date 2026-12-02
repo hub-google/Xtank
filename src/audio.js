@@ -2,6 +2,7 @@
 // Distinct synthesized signatures for the full weapon roster; these are
 // original SFX, not samples from the early-2000s X-TANK client.
 // Tuple = opening frequency, ending frequency, duration, loudness, noise duration, noise filter.
+import {engineMix} from './engine-audio.js';
 export const WEAPON_AUDIO=Object.freeze({
  hurricane:[320,75,.19,.13,.10,720],
  vulcan:[490,100,.052,.083,.030,1700],
@@ -30,26 +31,41 @@ export const WEAPON_AUDIO=Object.freeze({
  mine:[120,55,.14,.12,.08,460]
 });
 export const battleAudio={
- ctx:null,volume:.7,last:{},
+ ctx:null,volume:.7,last:{},master:null,engine:null,
  unlock(){
   const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
-  if(!this.ctx)this.ctx=new C();
+  if(!this.ctx){try{this.ctx=new C();this.master=this.ctx.createGain();this.master.gain.value=this.volume;this.master.connect(this.ctx.destination);}catch{return;}}
   if(this.ctx.state==='suspended')this.ctx.resume().catch(()=>{});
  },
- setMasterVolume(n){n=Number(n);if(Number.isFinite(n))this.volume=Math.max(0,Math.min(1,n));},
+ setMasterVolume(n){n=Number(n);if(!Number.isFinite(n))return;this.volume=Math.max(0,Math.min(1,n));if(this.master&&this.ctx)this.master.gain.setTargetAtTime(this.volume,this.ctx.currentTime,.02);},
+ drive(kind,speed,maxSpeed){
+  const c=this.ctx;if(!c||!this.master||c.state!=='running')return;
+  const mix=engineMix(kind,speed,maxSpeed);
+  if(!this.engine&&mix.gain===0)return;
+  if(!this.engine){
+   const main=c.createOscillator(),secondary=c.createOscillator(),filter=c.createBiquadFilter(),gain=c.createGain();
+   main.type=mix.wave;secondary.type='sine';filter.type='lowpass';filter.frequency.value=400;gain.gain.value=0;
+   main.connect(filter);secondary.connect(filter);filter.connect(gain);gain.connect(this.master);main.start();secondary.start();this.engine={main,secondary,filter,gain};
+  }
+  const {main,secondary,filter,gain}=this.engine,at=c.currentTime;
+  if(main.type!==mix.wave)main.type=mix.wave;
+  main.frequency.setTargetAtTime(mix.frequency,at,.08);secondary.frequency.setTargetAtTime(mix.secondary,at,.08);
+  filter.frequency.setTargetAtTime(Math.min(1400,mix.frequency*4),at,.08);gain.gain.setTargetAtTime(mix.gain,at,.05);
+ },
+ stopDrive(){if(this.engine&&this.ctx)this.engine.gain.gain.setTargetAtTime(0,this.ctx.currentTime,.025);},
  play(start,end,duration,loudness){
-  const c=this.ctx;if(!c||c.state!=='running'||!this.volume)return;
+  const c=this.ctx;if(!c||!this.master||c.state!=='running'||!this.volume)return;
   const at=c.currentTime,o=c.createOscillator(),g=c.createGain();
   o.type='triangle';o.frequency.setValueAtTime(start,at);
   o.frequency.exponentialRampToValueAtTime(end,at+duration);
   g.gain.setValueAtTime(.001,at);
-  g.gain.exponentialRampToValueAtTime(this.volume*loudness,at+.01);
+  g.gain.exponentialRampToValueAtTime(Math.max(.001,loudness),at+.01);
   g.gain.exponentialRampToValueAtTime(.001,at+duration);
-  o.connect(g);g.connect(c.destination);o.start(at);o.stop(at+duration);
+  o.connect(g);g.connect(this.master);o.start(at);o.stop(at+duration);
   o.onended=()=>{o.disconnect();g.disconnect()};
  },
  noise(duration=.3,loudness=.16,cutoff=440){
-  const c=this.ctx;if(!c||c.state!=='running'||!this.volume)return;
+  const c=this.ctx;if(!c||!this.master||c.state!=='running'||!this.volume)return;
   const samples=Math.max(64,Math.floor(c.sampleRate*duration));
   const buffer=c.createBuffer(1,samples,c.sampleRate),data=buffer.getChannelData(0);
   // Generated locally from deterministic pseudo-random samples; no external SFX assets.
@@ -60,16 +76,16 @@ export const battleAudio={
   }
   const src=c.createBufferSource(),filter=c.createBiquadFilter(),gain=c.createGain();
   src.buffer=buffer;filter.type='lowpass';filter.frequency.value=cutoff;
-  gain.gain.value=this.volume*loudness;
-  src.connect(filter);filter.connect(gain);gain.connect(c.destination);src.start();
+  gain.gain.value=loudness;
+  src.connect(filter);filter.connect(gain);gain.connect(this.master);src.start();
   src.onended=()=>{src.disconnect();filter.disconnect();gain.disconnect()};
  },
- event(e,own){
+ event(e,own,audibility=own?1:.5){
   const t=performance.now(),type=e.type;
   // Independent sound throttles prevent simultaneous different items muting each other.
-  const key=type==='itemEffect'?type+':'+e.item:type;
-  if(t-(this.last[key]||0)<(type==='fire'?85:150))return;
-  this.last[key]=t;const k=own?1:.5;
+  const key=(own?'own:':'remote:')+(type==='itemEffect'?type+':'+e.item:type);
+  if(!Number.isFinite(audibility)||audibility<.015||t-(this.last[key]??-Infinity)<(type==='fire'?85:150))return;
+  this.last[key]=t;const k=Math.min(1,audibility);
   if(type==='fire'){
    const signature=WEAPON_AUDIO[e.weapon]||WEAPON_AUDIO.hurricane;
    const [a,b,d,l,noiseDuration,noiseCutoff]=signature;
