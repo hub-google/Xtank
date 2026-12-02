@@ -33,3 +33,10 @@ test('one slow render retains a real path recorded by simulation ticks',()=>{
  assert.ok(trail.history.at(-1).point.equals(p.position));
  trail.mesh.geometry.dispose();trail.mesh.material.dispose();
 });
+
+test('far visible trails widen only within the cosmetic cap',()=>{
+ const tr=createProjectileTrail('hurricane',WEAPONS.hurricane),p=new THREE.Object3D(),cam=new THREE.PerspectiveCamera();cam.position.set(0,1,200);cam.updateMatrixWorld();
+ p.position.set(0,.84,0);updateProjectileTrail(tr,p,cam,1);p.position.x=1;updateProjectileTrail(tr,p,cam,20);
+ const pos=tr.mesh.geometry.attributes.position;const width=new THREE.Vector3().fromBufferAttribute(pos,2).distanceTo(new THREE.Vector3().fromBufferAttribute(pos,3))/2;
+ assert.ok(width>tr.style.width);assert.ok(width<=.32001);tr.mesh.geometry.dispose();tr.mesh.material.dispose();
+});
