@@ -6,7 +6,7 @@ import {equipmentIcon} from './equipment-icon.js';
 import {GUEST_ITEMS,GUEST_WEAPONS,readPracticeGear,savePracticeGear} from './guest-gear.js';
 import {parseRecoveryCallback,validateRecoveryPasswords} from './auth-recovery.js';
 import {authErrorMessage,validateRegistration,isAlreadyRegistered} from './auth-flow.js';
-import {createSessionTokenProvider} from './session-refresh.js';
+import {createSessionTokenProvider,createSharedTokenProvider} from './session-refresh.js';
 
 const URL='https://fanffwnhkxpfhttylntw.supabase.co';
 const KEY='sb_publishable_fsrieSLUXlq-_WDpPY9K_w_eO-dN_jT';
@@ -76,7 +76,13 @@ for(const [id,destination] of [['hubGarageButton','garage'],['hubEquipmentButton
 $('#xtankAccountClose').addEventListener('click',hide);
 overlay.addEventListener('click',e=>{if(e.target===overlay)hide()});
 window.addEventListener('keydown',e=>{if(e.code==='Escape'&&!overlay.hidden){hide();e.stopPropagation()}} ,true);
-function saveSession(v){if(!v){activeVehicle=null;vehicles=[];vehiclePoints=0;focusVehicleId=null;}session=v; if(v)localStorage.setItem(storeKey,JSON.stringify(v));else localStorage.removeItem(storeKey);document.dispatchEvent(new CustomEvent('xtank-auth-changed'));}
+let accountEpoch=0,reloadSerial=0,sessionStorageWritable=true;
+function saveSession(v,persist=true){
+ if(!v||session?.user?.id!==v.user?.id){accountEpoch++;activeVehicle=null;vehicles=[];vehiclePoints=0;focusVehicleId=null;dashboard=null;catalog=null;}
+ session=v;if(persist){try{if(v)localStorage.setItem(storeKey,JSON.stringify(v));else localStorage.removeItem(storeKey);sessionStorageWritable=true;}catch{sessionStorageWritable=false;}}
+ document.dispatchEvent(new CustomEvent('xtank-auth-changed'));
+}
+function assertAccountEpoch(epoch){if(epoch!==accountEpoch)throw Error('登入狀態已變更，請重新操作');}
 async function rest(path,{method='POST',body,token}={}){
  const headers={'Content-Type':'application/json','apikey':KEY};
  if(token)headers.Authorization='Bearer '+token;
@@ -85,17 +91,26 @@ async function rest(path,{method='POST',body,token}={}){
  if(!res.ok){const error=new Error(data.msg||data.error_description||data.message||data.error||'HTTP '+res.status);error.code=data.error_code||data.code||data.error||'';error.httpStatus=res.status;throw error;}
  return data;
 }
-const getToken=createSessionTokenProvider({
+const getLocalToken=createSessionTokenProvider({
  read:()=>session,write:saveSession,
  refresh:refreshToken=>rest('/auth/v1/token?grant_type=refresh_token',{body:{refresh_token:refreshToken}})
 });
+function readSharedSession(){if(!sessionStorageWritable)return undefined;try{return JSON.parse(localStorage.getItem(storeKey)||'null')}catch{return undefined}}
+function adoptSharedSession(value){saveSession(value,false);if(!value){tab='home';draw();msg('其他分頁已登出或切換帳號，請重新登入。');}}
+const getToken=createSharedTokenProvider({getLocal:getLocalToken,read:()=>session,readShared:readSharedSession,adopt:adoptSharedSession,lock:navigator.locks?task=>navigator.locks.request('xtank-auth-refresh-v1',task):null});
+window.addEventListener('storage',event=>{
+ if((event.key!==storeKey&&event.key!==null)||!session?.user?.id)return;
+ const shared=readSharedSession();if(shared===undefined)return;
+ if(shared?.user?.id!==session.user.id){adoptSharedSession(null);return;}
+ if(shared.access_token&&shared.refresh_token&&shared.refresh_token!==session.refresh_token)adoptSharedSession(shared);
+});
 async function rpc(action,payload={}){
- const token=await getToken();
- return rest('/rest/v1/rpc/xtank_player_api',{body:{p_action:action,p_payload:payload},token});
+ const epoch=accountEpoch,token=await getToken();assertAccountEpoch(epoch);
+ const data=await rest('/rest/v1/rpc/xtank_player_api',{body:{p_action:action,p_payload:payload},token});assertAccountEpoch(epoch);return data;
 }
 async function rpcNamed(name,args={}){
- const token=await getToken();
- return rest('/rest/v1/rpc/'+name,{body:args,token});
+ const epoch=accountEpoch,token=await getToken();assertAccountEpoch(epoch);
+ const data=await rest('/rest/v1/rpc/'+name,{body:args,token});assertAccountEpoch(epoch);return data;
 }
 async function signIn(email,password,signup=false){
  let data;
@@ -122,18 +137,21 @@ async function signIn(email,password,signup=false){
  msg('');
 }
 async function reload(){
- dashboard=await rpc('dashboard');
- if(!qaGuest&&!session?.user?.is_anonymous){const roster=await vehicleRpc('list');vehicles=roster.vehicles;vehiclePoints=roster.points;if(activeVehicle)activeVehicle=vehicles.find(v=>v.vehicle_id===activeVehicle.vehicle_id&&v.is_selected)||null;}
+ const epoch=accountEpoch,serial=++reloadSerial;
+ const nextDashboard=await rpc('dashboard');
+ const roster=!qaGuest&&!session?.user?.is_anonymous?await vehicleRpc('list'):null;
  // Import a guest's existing local bindings the first time this account has no cloud mapping.
- if(dashboard.settings&&Object.keys(dashboard.settings.keybindings||{}).length===0){
+ if(nextDashboard.settings&&Object.keys(nextDashboard.settings.keybindings||{}).length===0){
   try{
    const local=loadBindings(window.localStorage);
    await rpcNamed('xtank_save_keybindings',{p_bindings:local});
-   dashboard.settings.keybindings=local;
+   nextDashboard.settings.keybindings=local;
   }catch(error){console.warn('雲端快捷鍵初始同步未完成：',error.message)}
  }
+ const nextCatalog=await rpc('catalog');assertAccountEpoch(epoch);if(serial!==reloadSerial)return;
+ dashboard=nextDashboard;catalog=nextCatalog;
+ if(roster){vehicles=roster.vehicles;vehiclePoints=roster.points;if(activeVehicle)activeVehicle=vehicles.find(v=>v.vehicle_id===activeVehicle.vehicle_id&&v.is_selected)||null;}
  const nick=$('#playerName');if(nick&&nick.value==='Player')nick.value=dashboard.profile.display_name;
- catalog=await rpc('catalog');
  window.xtankAudio?.setMasterVolume?.(dashboard.settings?.master_volume??0.7);
  document.dispatchEvent(new CustomEvent('xtank-player-preferences',{detail:{
   graphics_quality:dashboard.settings?.graphics_quality,
@@ -644,7 +662,7 @@ async function run(fn){
  try{await fn()}catch(e){msg(e.userFacingMessage||'操作失敗：'+(e.message||e))}finally{busy=false}
 }
 // Only an explicit recovery email callback opens the account centre automatically.
-if(!qaGuest&&session?.user?.is_anonymous){session=null;localStorage.removeItem(storeKey);}
+if(!qaGuest&&session?.user?.is_anonymous){session=null;try{localStorage.removeItem(storeKey);}catch{}}
 if(recovery)show();
 else if(session?.access_token){
  getToken().then(()=>rpc('initialize',{})).then(reload).catch(error=>{
