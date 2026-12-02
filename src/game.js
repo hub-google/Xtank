@@ -1,4 +1,5 @@
 import {battleAudio} from './audio.js';
+import {eventAudibility} from './engine-audio.js';
 import {normalizeSensitivity,normalizeVolume,readInputPreference,saveInputPreference,aimDelta} from './input-preferences.js';
 import {version as appVersion} from '../package.json';
 import {CAMERA_MODES,CAMERA_VIEWS,cameraPose,normalizeAimYaw,headingToward} from './camera-presets.js';
@@ -79,6 +80,7 @@ catch(error){
  warning.textContent='此裝置無法啟動 3D 圖形引擎。請更新顯示驅動程式、開啟硬體加速，或改用支援 WebGL 的環境。原因：'+error.message;
  throw error;
 }
+let contextLost=false;
 const gpuContext=renderer.getContext(),gpuDebug=gpuContext.getExtension('WEBGL_debug_renderer_info');
 const gpuRenderer=gpuDebug?gpuContext.getParameter(gpuDebug.UNMASKED_RENDERER_WEBGL):'unknown';
 const softwareGPU=/swiftshader|llvmpipe|software|microsoft basic|warp/i.test(gpuRenderer);
@@ -406,7 +408,8 @@ function clearBattleInput(){
 }
 function setBattlePaused(value){
  if(!match||resultShown)return;
- paused=Boolean(value);clearBattleInput();el('pauseBadge').hidden=!paused;
+ if(contextLost&&!value)return;
+ paused=Boolean(value);clearBattleInput();battleAudio.stopDrive();el('pauseBadge').hidden=!paused;
  if(paused&&document.pointerLockElement)document.exitPointerLock();
  el('pauseTitle').textContent=online?'選單 · 連線對局持續進行':`暫停中 · 按 ${displayCode(bindings.pause)} 繼續`;
 }
@@ -527,6 +530,8 @@ function selectedLocalRoomBots(){
  return normalizeLocalRoomBotKinds([...room.querySelectorAll('select[data-local-tank]')].map(select=>select.value),{capacity:Number(el('roomCapacity').value)});
 }
 function start(){
+  if(contextLost)return;
+  el('startupWarning').hidden=true;
   const vehicle=window.xtankAccount?.getActiveVehicle?.();if(!vehicle&&!window.xtankAccount?.isQaGuest?.())return window.xtankAccount?.show?.();
   el('battleChat').hidden=true;
   paused=true;qaEvents.length=0;qaEffectFrames.clear();
@@ -554,7 +559,7 @@ function start(){
     viewUpdate(0);renderer.render(scene,camera);
     last=performance.now();accum=0;paused=false;
     updateHUD();
-  } catch(e){console.error(e);el('matchInfo').textContent='啟動失敗：'+e.message;}
+  } catch(e){console.error(e);goHome();const warning=el('startupWarning');warning.hidden=false;warning.textContent='啟動失敗：'+e.message+'。請返回房間設定後重試。';}
 }
 function openLocalRoom(){
  // The authenticated lobby owns its separate local room component.
@@ -585,6 +590,7 @@ function openLocalRoom(){
  el('localRoomPanel').scrollIntoView?.({block:'nearest',behavior:'smooth'});
 }
 function goHome(){
+  battleAudio.stopDrive();clearBattleInput();
   el('battleChat').hidden=true;
   spectating=false;
   online?.close();online=null;networkSlot=null;networkRoomId=null;officialWeaponAllowlist=null;
@@ -665,7 +671,9 @@ let hitMarkerTimer,lastHitText='',lastHitUntil=0;
 function handleEvents(events){
   for(const e of events){
     const effectStart=sparks.length;
-    battleAudio.event(e,e.id==='player'||e.owner==='player');
+    const own=e.id==='player'||e.owner==='player';
+    const player=match?.tanks.find(t=>t.id==='player'),source=match?.tanks.find(t=>t.id===(e.owner||e.id));
+    if(!document.hidden&&!contextLost)battleAudio.event(e,own,eventAudibility(e,player,source,own));
     if(e.type==='fire'){
       const colors={hurricane:0xffb45b,death_knight:0xff526e,vulcan:0xfff2cc,plasma:0x769cff,chemical:0x56ffc7,ion_missile:0x58eaff,mine:0xf0d44e,flak:0xffb24c,tomahawk:0xff7357};
       const t=match?.tanks.find(t=>t.id===e.owner);
@@ -896,7 +904,7 @@ function tick(dt){
 function showResult(){
   if(!match||resultShown)return;
   el('pauseBadge').hidden=true;
-  resultShown=true;paused=true;if(document.pointerLockElement)document.exitPointerLock();
+  resultShown=true;paused=true;clearBattleInput();battleAudio.stopDrive();if(document.pointerLockElement)document.exitPointerLock();
   const info=match.summary();
   const own=match.tanks.find(t=>t.id==='player');
   el('resultTitle').textContent=spectating?'觀戰結束':info.title;
@@ -1003,10 +1011,12 @@ function drawMap(){
     ctx.beginPath();ctx.arc(t.x*sx,t.z*sz,t.id==='player'?4:2.6,0,2*Math.PI);ctx.fill();
   }
 }
-let hudAccumulator=0,slowFrames=0,frameMs=0,qualityReduced=softwareGPU||sessionStorage.getItem('xtankLowPower')==='1';
+let savedLowPower=false;try{savedLowPower=sessionStorage.getItem('xtankLowPower')==='1';}catch{}
+let hudAccumulator=0,slowFrames=0,frameMs=0,qualityReduced=softwareGPU||savedLowPower;
 let graphicsQuality=loadGraphicsQuality(window.localStorage);
 let highContrast=loadHighContrast(window.localStorage);
 function applyGraphicsQuality(){
+ if(contextLost)return;
  const quality=GRAPHICS_PRESETS[graphicsQuality];
  const shadows=quality.shadows&&!qualityReduced;
  renderer.shadowMap.enabled=shadows;
@@ -1026,7 +1036,7 @@ if(graphicsChoice){
  graphicsChoice.value=graphicsQuality;
  graphicsChoice.addEventListener('change',()=>{
   graphicsQuality=saveGraphicsQuality(window.localStorage,graphicsChoice.value);
-  qualityReduced=false;slowFrames=0;sessionStorage.removeItem('xtankLowPower');
+  qualityReduced=false;slowFrames=0;try{sessionStorage.removeItem('xtankLowPower');}catch{}
   applyGraphicsQuality();
   // A guest's local choice is retained; authenticated players also sync to their account.
   window.xtankAccount?.savePreferences?.({graphics_quality:graphicsQuality})
@@ -1083,7 +1093,7 @@ function animate(now){
     if(elapsed>.08)slowFrames+=Math.min(elapsed,.2);else slowFrames=Math.max(0,slowFrames-elapsed);
   }
   if(!qualityReduced&&slowFrames>2){
-    qualityReduced=true;sessionStorage.setItem('xtankLowPower','1');reduceGraphics();
+    qualityReduced=true;try{sessionStorage.setItem('xtankLowPower','1');}catch{}if(!contextLost)reduceGraphics();
   }
   if(match&&(!paused||online)&&!document.hidden){
     // This is the same authoritative 20 Hz interval used by the game host.
@@ -1097,7 +1107,9 @@ function animate(now){
       if(paused&&!online){accum=0;break;}
     }
   }else accum=0;
-  if(match&&!document.hidden){
+  const driver=match?.tanks.find(t=>t.id==='player');
+  if(driver?.alive&&!paused&&!resultShown&&!document.hidden&&!contextLost&&!spectating){battleAudio.drive(driver.kind,Math.hypot(driver.vx||0,driver.vz||0),TANKS[driver.kind]?.speed);}else battleAudio.stopDrive();
+  if(match&&!document.hidden&&!contextLost){
     if(!el('hud').hidden){hudAccumulator+=dt;if(hudAccumulator>=.1){updateHUD();hudAccumulator=0;}}
     const cadence=renderCadenceMs({softwareGPU,qualityReduced,renderFrameLagMs:renderLagEstimate});
     if(!cadence||now-lastBattleRender>=cadence){
@@ -1566,7 +1578,7 @@ renderer.domElement.addEventListener('mousedown',e=>{if(e.button===0&&match&&!pa
 window.addEventListener('mouseup',e=>{if(e.button===0){mouseFireHeld=false;fireHeld=[...keyboard].some(fireKey);}});
 renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
 function onWindowUnfocused(){
- clearBattleInput();
+ clearBattleInput();battleAudio.stopDrive();
  // Official games continue on the authority server; only solo play pauses.
  if(match&&!online&&!paused&&!resultShown){
   paused=true;el('pauseBadge').hidden=false;
@@ -1579,7 +1591,17 @@ document.addEventListener('visibilitychange',()=>{
  if(document.hidden)onWindowUnfocused();
  accum=0;networkAccumulator=0;last=performance.now();
 });
-window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+renderer.domElement.addEventListener('webglcontextlost',event=>{
+ event.preventDefault();contextLost=true;clearBattleInput();battleAudio.stopDrive();
+ if(match&&!resultShown)setBattlePaused(true);
+ const warning=el('startupWarning');warning.hidden=false;warning.textContent='3D 顯示暫時中斷，正在嘗試恢復。線上對局仍會在伺服器繼續；若無法恢復請重新整理。';
+});
+renderer.domElement.addEventListener('webglcontextrestored',()=>{
+ contextLost=false;applyGraphicsQuality();accum=0;networkAccumulator=0;last=performance.now();lastBattleRender=-Infinity;
+ el('startupWarning').hidden=true;
+ if(match&&!resultShown){setBattlePaused(true);el('pauseTitle').textContent=online?'3D 顯示已恢復 · 線上對局持續進行':'3D 顯示已恢復 · 請繼續對戰';}
+});
+window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();if(!contextLost)renderer.setSize(innerWidth,innerHeight);});
 requestAnimationFrame(animate);
 
 // Read-only diagnostics: real inputs still pass through normal DOM handlers.
@@ -1609,7 +1631,7 @@ handleEvents=function(events){
  return qaHandle(events);
 };
 Object.defineProperty(window,'xtankDiagnostics',{value:()=>JSON.parse(JSON.stringify({
- now:performance.now()/1000,gpuRenderer,softwareGPU,frameMs,viewport:{width:innerWidth,height:innerHeight},view:{mode:cameraMode,name:CAMERA_VIEWS[cameraMode].name,yaw:fpsYaw},mapBounds:{width:WIDTH,depth:DEPTH},qualityReduced,graphics:{quality:graphicsQuality,pixelRatio:renderer.getPixelRatio(),shadows:renderer.shadowMap.enabled,highContrast},paused,controls:{bindings,selectedItem,selectedWeapon},online:!!online,networkSlot,networkRoomId,
+ now:performance.now()/1000,gpuRenderer,softwareGPU,frameMs,viewport:{width:innerWidth,height:innerHeight},view:{mode:cameraMode,name:CAMERA_VIEWS[cameraMode].name,yaw:fpsYaw},mapBounds:{width:WIDTH,depth:DEPTH},qualityReduced,graphics:{quality:graphicsQuality,pixelRatio:renderer.getPixelRatio(),shadows:renderer.shadowMap.enabled,highContrast},paused,contextLost,controls:{bindings,selectedItem,selectedWeapon,aimSensitivity},online:!!online,networkSlot,networkRoomId,
  match:match?{mode:match.mode,mapId:match.mapId,target:match.target,time:match.time,tick:match.tick,ended:match.ended,
  tanks:match.tanks,projectiles:match.projectiles,scores:match.scores,flag:match.flag,
  smokes:match.smokes,repairFields:match.repairFields}:null,
