@@ -205,3 +205,9 @@
 .xtank-network-advanced>summary:focus-visible{outline:2px solid #d1a35a}
 .xtank-network-advanced #serverAddressField{display:flex;flex-direction:column;margin-top:10px}
 #roomCodeField[hidden],#roomPasswordField[hidden]{display:none!important}
+
+/* Two current modes: retain equal-width cards instead of an unused third column. */
+@media(min-width:671px){.xtank-mode-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.web-audio-display{flex-wrap:wrap;gap:12px}.web-audio-display label{min-width:0;flex-wrap:wrap}.web-audio-display input[type=range]{max-width:100%;min-width:70px}
+#pauseBadge{max-width:calc(100vw - 24px);width:min(380px,calc(100vw - 24px));text-align:center;font-size:clamp(16px,2.5vw,22px);border:1px solid #8b8270;background:#17191ef5;border-radius:12px;padding:20px 24px}
+#pauseBadge p{margin:0 0 14px;line-height:1.45;color:#f2eadb}#pauseBadge .secondary{margin-top:9px}
