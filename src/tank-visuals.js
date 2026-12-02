@@ -49,6 +49,16 @@ function hull(parent,material,w,l,h,y,shape){
  const geom=new THREE.ExtrudeGeometry(s,{depth:h,bevelEnabled:true,bevelSegments:1,steps:1,bevelThickness:.055,bevelSize:.055});
  const m=mesh(parent,geom,material,0,y,0);m.rotation.x=Math.PI/2;return m;
 }
+function placeTrackLink(link,travel){
+ const half=link.userData.trackHalf,r=link.userData.trackRadius,span=link.userData.trackSpan;
+ let s=((link.userData.trackOrigin-travel)%span+span)%span;
+ let y,z,angle;
+ if(s<2*half){y=r;z=-half+s;angle=0;}
+ else if((s-=2*half)<Math.PI*r){const a=s/r;y=r*Math.cos(a);z=half+r*Math.sin(a);angle=a;}
+ else if((s-=Math.PI*r)<2*half){y=-r;z=half-s;angle=Math.PI;}
+ else{const a=(s-2*half)/r;y=-r*Math.cos(a);z=-half-r*Math.sin(a);angle=Math.PI+a;}
+ link.position.y=.23+y;link.position.z=z;link.rotation.x=angle;
+}
 export function createTankVisual(kind){
  const spec=TANK_VISUALS[kind]||TANK_VISUALS.X,{w,l,h,shape,gun}=spec;
  const root=new THREE.Group(),body=new THREE.Group(),turret=new THREE.Group();root.add(body);body.add(turret);
@@ -72,11 +82,15 @@ export function createTankVisual(kind){
    cyl(wheel,black,.026,.026,.025,0,side*.079,0,10);
    wheels.push(wheel);
   }
-  for(let i=0;i<5;i++){
-   const link=box(body,edge,width+.015,.043,.11,x,.407,(i-2)*length*.17);
-   link.userData.trackOrigin=(i-2)*length*.17;
-   link.userData.trackSpan=length*.85;
-   treads.push(link);
+  // A continuous, segmented track around two rounded end drums; the shoes
+  // move around the whole loop instead of sliding only across the top.
+  const half=length*.39,rad=.145,perimeter=4*half+2*Math.PI*rad;
+  for(let i=0;i<24;i++){
+   const link=box(body,black,width+.015,.038,perimeter/24*.88,x,.407,0);
+   const tooth=box(link,edge,width*.91,.019,perimeter/24*.33,0,.025,0);
+   link.name='D-track-shoe';link.userData.trackOrigin=i*perimeter/24;
+   link.userData.trackHalf=half;link.userData.trackRadius=rad;link.userData.trackSpan=perimeter;
+   treads.push(link);placeTrackLink(link,0);
   }
  }
  function barrel(x,y,z,length,material=metal,r=.09){
@@ -92,7 +106,13 @@ export function createTankVisual(kind){
   const lip=mesh(turret,new THREE.TorusGeometry(r*.89,r*.145,7,24),black,x,y,z-length-.052);
   lip.rotation.y=Math.PI;
   // Keep the barrel, muzzle, bore and rim physically joined during recoil.
-  b.userData.recoilParts=[muzzle,bore,lip];
+  // Machined stepped sleeves and longitudinal cooling rings follow recoil.
+  const sleeves=[];
+  for(const [fraction,mult,span] of [[.23,1.16,.12],[.57,1.09,.10],[.83,1.13,.07]]){
+   const sleeve=cyl(turret,metal,r*mult,r*mult,Math.min(.12,length*span),x,y,z-length*fraction,24);sleeve.rotation.x=Math.PI/2;sleeves.push(sleeve);
+  }
+  // Keep the lip as final entry: combat FX use it as the real muzzle mount.
+  b.userData.recoilParts=[muzzle,bore,...sleeves,lip];
   return b;
  }
  function pod(x,z,material=dark){cyl(body,material,.17,.20,.25,x,.23,z,8);cyl(body,metal,.12,.16,.09,x,.34,z,8)}
@@ -133,7 +153,7 @@ export function createTankVisual(kind){
   geo.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
   geo.setIndex(ids);
   geo.computeVertexNormals();
-  const finished=geo.toNonIndexed();geo.dispose();
+  const finished=geo.toNonIndexed();geo.dispose();finished.computeVertexNormals();
   // Dominant-plane UVs keep vertical armor faces from collapsing.
   const vertices=finished.getAttribute('position');
   const uv=new Float32Array(vertices.count*2);
@@ -311,16 +331,13 @@ export function animateTankVisual(root,t,dt,time){
  if(!body)return;
  const speed=Math.hypot(t.vx||0,t.vz||0);
  const forward=-(t.vx||0)*Math.sin(t.yaw||0)-(t.vz||0)*Math.cos(t.yaw||0);
- for(const wheel of wheels)wheel.rotation.x+=forward*dt*4;
+ for(const wheel of wheels)wheel.rotateY(forward*dt*4);
  if(treads?.length){
   // Each link advances along a small closed path on top of the track.
   // It wraps at the underside near the nose/tail; reverse driving reverses it.
   root.userData.trackTravel=(root.userData.trackTravel||0)+forward*dt*.24;
   for(const link of treads){
-   const span=link.userData.trackSpan,half=span*.5;
-   const z=((link.userData.trackOrigin-root.userData.trackTravel+half)%span+span)%span-half;
-   link.position.z=z;
-   link.position.y=.407-.16*Math.max(0,(Math.abs(z)-half*.72)/(half*.28));
+   placeTrackLink(link,root.userData.trackTravel);
   }
  }
  if(hover)body.position.y=.09+Math.sin(time*5+(t.x||0))*.045;
