@@ -59,7 +59,9 @@ export function updateProjectileTrail(trail,projectile,camera,now,samples=null){
   tangent.subVectors(history[Math.min(n-1,i+1)].point,history[Math.max(0,i-1)].point);
   view.subVectors(eye,p);side.crossVectors(tangent,view);
   if(side.lengthSq()<1e-9){side.crossVectors(tangent,new THREE.Vector3(0,1,0));if(side.lengthSq()<1e-9)side.set(1,0,0);}
-  side.normalize().multiplyScalar(style.width*(.08+phase*.92));
+  // Keep a distant genuine path readable, with a strict world-space cap.
+  const depth=p.distanceTo(eye),width=Math.min(.32,Math.max(style.width,depth*.0014));
+  side.normalize().multiplyScalar(width*(.08+phase*.92));
   const luminance=phase*phase*.88+.035;
   for(let j=0;j<2;j++){edge.copy(p).addScaledVector(side,j?1:-1);pos.setXYZ(i*2+j,edge.x,edge.y,edge.z);col.setXYZ(i*2+j,tint.r*luminance,tint.g*luminance,tint.b*luminance);}
  }
