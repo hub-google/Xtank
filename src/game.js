@@ -273,7 +273,7 @@ function buildLevel(mapId,obstacles){
         for(let i=0;i<5;i++)box(w*.34,.012,.035,steel,cx,h+.020,cz-d*.29+i*d*.045,levelGroup).castShadow=false;
       } else if(mapId==='circuit'){
         const w=o.x2-o.x1,d=o.z2-o.z1,cx=(o.x1+o.x2)/2,cz=(o.z1+o.z2)/2;
-        const lid=mat(0x172126,.52,.14),copper=mat(0xc5ad77,.27,.74),insulator=mat(0x202b30,.68),etch=mat(0x91b2ab,.50,.22);
+        const copper=mat(0xc5ad77,.27,.74),insulator=mat(0x202b30,.68),etch=mat(0x91b2ab,.50,.22);
         {
           box(w*.76,.06,d*.82,insulator,cx,o.height+.03,cz,levelGroup).castShadow=false;
           for(const side of [-1,1])box(w*.12,.065,d*.94,copper,cx+side*w*.41,o.height+.032,cz,levelGroup).castShadow=false;

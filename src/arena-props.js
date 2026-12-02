@@ -51,8 +51,8 @@ export function createPencilVisual(o){
  function section(x1,x2,mat,scale1=1,scale2=1){
   const pts=[],ids=[];
   for(const [x,s] of [[x1,scale1],[x2,scale2]])for(const [z,y] of polygon)pts.push(x,h*.5+(y-h*.5)*s,z*s);
-  for(let i=0;i<8;i++){const j=(i+1)%8;ids.push(i,j,8+j,i,8+j,8+i);}
-  for(let i=1;i<7;i++)ids.push(0,i+1,i,8,8+i,8+i+1);
+  for(let i=0;i<8;i++){const j=(i+1)%8;ids.push(i,8+j,j,i,8+i,8+j);}
+  for(let i=1;i<7;i++)ids.push(0,i,i+1,8,8+i+1,8+i);
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));geo.setIndex(ids);
   const flat=geo.toNonIndexed();geo.dispose();flat.computeVertexNormals();return add(g,flat,mat);
  }

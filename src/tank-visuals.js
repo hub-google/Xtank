@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {TANK_SIZE} from './simulation.js';
 import {textureTankGeometry} from './tank-surface.js';
 import {finishTankVisual} from './tank-finish.js';
@@ -85,9 +86,11 @@ export function createTankVisual(kind){
   // A continuous, segmented track around two rounded end drums; the shoes
   // move around the whole loop instead of sliding only across the top.
   const half=length*.39,rad=.145,perimeter=4*half+2*Math.PI*rad;
+  const sole=new RoundedBoxGeometry(width+.015,.038,perimeter/24*.88,2,.006);
+  const cleat=new RoundedBoxGeometry(width*.91,.019,perimeter/24*.33,2,.003);cleat.translate(0,.025,0);
+  const shoeGeometry=mergeGeometries([sole,cleat]);sole.dispose();cleat.dispose();
   for(let i=0;i<24;i++){
-   const link=box(body,black,width+.015,.038,perimeter/24*.88,x,.407,0);
-   const tooth=box(link,edge,width*.91,.019,perimeter/24*.33,0,.025,0);
+   const link=mesh(body,shoeGeometry,black,x,.407,0);
    link.name='D-track-shoe';link.userData.trackOrigin=i*perimeter/24;
    link.userData.trackHalf=half;link.userData.trackRadius=rad;link.userData.trackSpan=perimeter;
    treads.push(link);placeTrackLink(link,0);
