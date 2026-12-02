@@ -127,3 +127,22 @@ test('socket send failure is reported without breaking the input loop',t=>{
  ws.send=()=>{throw Error('socket closed during send')};
  assert.equal(c.send({type:'INPUT'}),false);
 });
+
+test('failed initial send does not announce a successful join or throw',async t=>{
+ const previous=global.WebSocket;global.WebSocket=FakeSocket;FakeSocket.instances=[];
+ t.after(()=>{global.WebSocket=previous});
+ const statuses=[];const c=new OnlineConnection(()=>{},msg=>statuses.push(msg));t.after(()=>c.close());
+ c.open('wss://game.test',{type:'JOIN',roomId:'NEW'});const ws=FakeSocket.instances[0];
+ ws.send=()=>{throw Error('socket closed during send')};ws.emit('open');
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.ok(statuses.some(x=>x.includes('傳送失敗')));
+ assert.ok(!statuses.some(x=>x.includes('正在加入房間')));
+});
+test('normal send and non-open send return correct booleans',t=>{
+ const previous=global.WebSocket;global.WebSocket=FakeSocket;FakeSocket.instances=[];
+ t.after(()=>{global.WebSocket=previous});
+ const c=new OnlineConnection(()=>{},()=>{});t.after(()=>c.close());
+ assert.equal(c.send({type:'INPUT'}),false);
+ c.open('ws://localhost:8787',{type:'JOIN',roomId:'NEW'});const ws=FakeSocket.instances[0];ws.emit('open');
+ assert.equal(c.send({type:'INPUT'}),true);assert.deepEqual(ws.sent.at(-1),{type:'INPUT'});
+});
