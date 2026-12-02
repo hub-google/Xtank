@@ -42,3 +42,17 @@ export function muzzleLocalPosition(barrel,offset=.07){
  if(!rim||!barrel.parent)return null;
  return rim.position.clone().add(new THREE.Vector3(0,0,-offset));
 }
+
+// A hot opaque-looking inner flash, colored turbulent outer lobe and an
+// expanding thin shockfront. Independent real-time lifetimes, bounded scale.
+export function createExplosionLayers(color,power=1){
+ const strength=Math.max(.6,Math.min(3,power));
+ const layer=(geometry,col,opacity,life,expansion)=>{
+  const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,side:THREE.DoubleSide}));
+  return {mesh,life,total:life,opacity,expansion};
+ };
+ const core=layer(new THREE.IcosahedronGeometry(.21*strength,1),0xffe0a0,.77,.17,2.4);
+ const lobe=layer(new THREE.IcosahedronGeometry(.29*strength,2),color,.40,.31,3.2);
+ const front=layer(new THREE.SphereGeometry(.32*strength,20,12,0,Math.PI*2,0,Math.PI*.55),color,.19,.40,4.4);
+ return [core,lobe,front];
+}

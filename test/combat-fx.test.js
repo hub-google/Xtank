@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {createMuzzleFlash,visibleCombatEffect,effectStep,muzzleLocalPosition} from '../src/combat-fx.js';
+import {createMuzzleFlash,visibleCombatEffect,effectStep,muzzleLocalPosition,createExplosionLayers} from '../src/combat-fx.js';
 import {createTankVisual,disposeTankVisual,TANK_VISUALS} from '../src/tank-visuals.js';
 test('muzzle flare points along the actual gun heading',()=>{
  for(const yaw of [0,Math.PI/2,Math.PI,-Math.PI/2]){
@@ -40,4 +40,12 @@ test('a detached or hidden turret effect cannot satisfy visible evidence',()=>{
  const camera=new THREE.PerspectiveCamera(60,1,.1,100),scene=new THREE.Scene(),parent=new THREE.Group(),{mesh}=createMuzzleFlash(0xff7733,0);
  camera.updateMatrixWorld();parent.position.z=-5;parent.add(mesh);scene.add(parent);
  assert.ok(visibleCombatEffect({mesh,life:.1},camera));parent.visible=false;assert.equal(visibleCombatEffect({mesh,life:.1},camera),false);
+});
+
+test('explosions have distinct short core, turbulent volume and expanding shockfront',()=>{
+ const layers=createExplosionLayers(0xff8844,2);
+ assert.equal(layers.length,3);
+ assert.ok(layers[0].life<layers[1].life&&layers[1].life<layers[2].life);
+ assert.ok(layers[0].opacity>layers[1].opacity&&layers[1].opacity>layers[2].opacity);
+ for(const x of layers){assert.equal(x.mesh.material.depthWrite,false);assert.ok(x.expansion>1);x.mesh.geometry.dispose();x.mesh.material.dispose();}
 });

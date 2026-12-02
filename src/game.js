@@ -8,7 +8,7 @@ import {createArenaBackdrop} from './world-environment.js';
 import {createMapSurfaceDetails} from './map-surface-details.js';
 import {batchStaticBoxes} from './static-box-batch.js';
 import {ceramicDimensions,notebookDimensions} from './desk-props.js';
-import {createMuzzleFlash,visibleCombatEffect,effectStep,muzzleLocalPosition} from './combat-fx.js';
+import {createMuzzleFlash,visibleCombatEffect,effectStep,muzzleLocalPosition,createExplosionLayers} from './combat-fx.js';
 import {readPracticeGear} from './guest-gear.js';
 import {chessBoardTiles} from './map-geometry.js';
 import {createChessPieceVisual} from './chess-piece-visuals.js';
@@ -20,6 +20,7 @@ import './style.css';
 import {equipmentIcon} from './equipment-icon.js';
 import {createTankVisual,animateTankVisual} from './tank-visuals.js';
 import {createProjectileVisual} from './projectile-visuals.js';
+import {createProjectileTrail,updateProjectileTrail} from './projectile-trail.js';
 import {localRoomRoster,localRoomSummary} from './local-room.js';
 import {createStudioReflection} from './tank-surface.js';
 import {placeFirstPersonModel} from './cockpit-framing.js';
@@ -510,8 +511,15 @@ function tankModel(t){
   }
   group.userData.teamRing=teamRing;scene.add(group);return group;
 }
+function releaseBulletModel(model){
+ const trail=model.userData.trail;
+ if(trail)removeAndRelease(trail.mesh);
+ removeAndRelease(model);
+}
 function bulletModel(b){
  const visual=createProjectileVisual(b.kind,WEAPONS[b.kind]);
+ const trail=createProjectileTrail(b.kind,WEAPONS[b.kind]);
+ if(trail){visual.userData.trail=trail;scene.add(trail.mesh);}
  scene.add(visual);
  return visual;
 }
@@ -530,7 +538,7 @@ function clearModels(){
   // Remove transient children before releasing their host tank meshes.
   for(const p of sparks)removeAndRelease(p.mesh);
   for(const m of models.values())removeAndRelease(m);
-  for(const m of bulletModels.values())removeAndRelease(m);
+  for(const m of bulletModels.values())releaseBulletModel(m);
   for(const m of zoneModels.values())removeAndRelease(m);
   models=new Map();bulletModels=new Map();zoneModels=new Map();sparks.length=0;
 }
@@ -666,6 +674,12 @@ function burstDebris(color,x,z,count=8,power=1){
   }
 }
 // Layered smoke puffs persist after a real blast and drift upward.
+function explosionVolume(x,z,color,power=1){
+ if(sparks.length>217)return;
+ for(const layer of createExplosionLayers(color,power)){
+  layer.mesh.position.set(x,.44,z);scene.add(layer.mesh);sparks.push(layer);
+ }
+}
 function blastCloud(x,z,power=1){
   for(let i=0;i<Math.min(5,Math.max(0,200-sparks.length));i++){
     const a=i*2.39996323;
@@ -704,6 +718,7 @@ function handleEvents(events){
     if(e.type==='death'){
       pulseRing(0xff7739,e.x,e.z,1.65);
       burstDebris(0xffb15e,e.x,e.z,16,1.5);
+      explosionVolume(e.x,e.z,0xff8a39,1.8);
       blastCloud(e.x,e.z,1.8);
       for(let j=0;j<8;j++){const a=j*Math.PI/4;flash(j%2?0xffa13f:0xffe1a0,e.x+Math.cos(a)*.6,e.z+Math.sin(a)*.6,.24);}
     }
@@ -712,8 +727,9 @@ function handleEvents(events){
     if(e.type==='explosion'){
       pulseRing(WEAPONS[e.weapon]?.color||0xff923d,e.x,e.z,WEAPONS[e.weapon]?.splash||1.25);
       burstDebris(WEAPONS[e.weapon]?.color||0xffb35e,e.x,e.z,10,1.1);
-      blastCloud(e.x,e.z,Math.min(3,1+(WEAPONS[e.weapon]?.splash||0)*.09));
-      for(let i=0;i<5;i++){const a=i*Math.PI*2/5;flash(0xff9d3f,e.x+Math.cos(a)*.35,e.z+Math.sin(a)*.35,.20);}
+      const power=Math.min(3,1+(WEAPONS[e.weapon]?.splash||0)*.09);
+      explosionVolume(e.x,e.z,WEAPONS[e.weapon]?.color||0xff9838,power);
+      blastCloud(e.x,e.z,power);
     }
     if(e.type==='hit'){
       pulseRing(e.hpDamage>0?0xffa260:0x66d7ff,e.x,e.z,.62);
@@ -782,6 +798,7 @@ function viewUpdate(dt){
     if(s.smoke){s.mesh.position.addScaledVector(s.velocity,step.dt);s.mesh.scale.setScalar(1+(1-phase)*4);}
     else if(s.velocity){s.velocity.y-=5*step.dt;s.mesh.position.addScaledVector(s.velocity,step.dt);s.mesh.position.y=Math.max(.04,s.mesh.position.y);s.mesh.scale.setScalar(Math.max(.15,phase));}
     else if(s.muzzle)s.mesh.scale.setScalar(.60+phase*.40);
+    else if(s.expansion)s.mesh.scale.setScalar(1+(1-phase)*s.expansion);
     else if(!s.beam)s.mesh.scale.setScalar(1+(1-phase)*2);
   }
   for(let i=sparks.length-1;i>=0;i--){if(sparks[i].life<=0){removeAndRelease(sparks[i].mesh);sparks.splice(i,1);}}
@@ -823,7 +840,7 @@ function viewUpdate(dt){
     if(t.kind==='S'&&t.abilityTime>0&&!ownTeam)m.visible=false;
   }
   const live=new Set(match.projectiles.map(b=>b.id));
-  for(const [id,m] of bulletModels)if(!live.has(id)){removeAndRelease(m);bulletModels.delete(id);}
+  for(const [id,m] of bulletModels)if(!live.has(id)){releaseBulletModel(m);bulletModels.delete(id);}
   for(const b of match.projectiles){
     let mesh=bulletModels.get(b.id);
     if(!mesh){mesh=bulletModel(b);bulletModels.set(b.id,mesh);}
@@ -842,6 +859,7 @@ function viewUpdate(dt){
     // Spin only the projectile artwork, without undoing its flight direction.
     if(['chemical','roller','blade'].includes(b.kind)&&mesh.userData.spinCore)
       mesh.userData.spinCore.rotation.y+=dt*6;
+    if(mesh.userData.trail)updateProjectileTrail(mesh.userData.trail,mesh,camera,effectNow);
   }
   const zones=[...(match.smokes||[]).map(z=>({...z,zone:'smoke'})),
     ...(match.repairFields||[]).map(z=>({...z,zone:'repair'}))];
