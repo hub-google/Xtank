@@ -137,6 +137,8 @@ async function reload(){
  window.xtankAudio?.setMasterVolume?.(dashboard.settings?.master_volume??0.7);
  document.dispatchEvent(new CustomEvent('xtank-player-preferences',{detail:{
   graphics_quality:dashboard.settings?.graphics_quality,
+  master_volume:dashboard.settings?.master_volume,
+  mouse_sensitivity:dashboard.settings?.mouse_sensitivity,
   keybindings:dashboard.settings?.keybindings
  }}));
  draw();
