@@ -21,7 +21,7 @@ import './style.css';
 import {equipmentIcon} from './equipment-icon.js';
 import {createTankVisual,animateTankVisual} from './tank-visuals.js';
 import {createProjectileVisual} from './projectile-visuals.js';
-import {createProjectileTrail,updateProjectileTrail} from './projectile-trail.js';
+import {createProjectileTrail,updateProjectileTrail,trailStyle,recordTrailPoint} from './projectile-trail.js';
 import {localRoomRoster,localRoomSummary} from './local-room.js';
 import {createStudioReflection} from './tank-surface.js';
 import {placeFirstPersonModel} from './cockpit-framing.js';
@@ -318,6 +318,20 @@ for(let i=0;i<16;i++){
   led.position.set(x,.5,z);scene.add(led);
 }
 const sparks=[];
+const projectileSamples=new Map();
+function sampleProjectilePaths(now){
+ if(!match)return;
+ const active=new Set();
+ const own=match.tanks[0];
+ for(const p of match.projectiles){
+  const w=WEAPONS[p.kind],style=trailStyle(p.kind,w);
+  if(!style||w.hidden&&p.owner!=='player'&&!(match.mode!=='FFA'&&p.team===own.team))continue;
+  active.add(p.id);
+  let history=projectileSamples.get(p.id);if(!history){history=[];projectileSamples.set(p.id,history);}
+  recordTrailPoint(history,style,new THREE.Vector3(p.x,p.y??.84,p.z),now);
+ }
+ for(const id of projectileSamples.keys())if(!active.has(id))projectileSamples.delete(id);
+}
 let models=new Map(), bulletModels=new Map(), zoneModels=new Map(), flagGroup=null, match=null;
 let paused=true,resultShown=false,last=performance.now(),accum=0;
 let online=null,networkSlot=null,networkSeq=0,networkAccumulator=0,networkRoomId=null;
@@ -485,7 +499,7 @@ function clearModels(){
   for(const m of models.values())removeAndRelease(m);
   for(const m of bulletModels.values())releaseBulletModel(m);
   for(const m of zoneModels.values())removeAndRelease(m);
-  models=new Map();bulletModels=new Map();zoneModels=new Map();sparks.length=0;
+  models=new Map();bulletModels=new Map();zoneModels=new Map();sparks.length=0;projectileSamples.clear();
 }
 function selectedLocalRoomTeams(){
  const room=document.querySelector('.lobby-local-room:not([hidden])');
@@ -805,7 +819,7 @@ function viewUpdate(dt){
     // Spin only the projectile artwork, without undoing its flight direction.
     if(['chemical','roller','blade'].includes(b.kind)&&mesh.userData.spinCore)
       mesh.userData.spinCore.rotation.y+=dt*6;
-    if(mesh.userData.trail)updateProjectileTrail(mesh.userData.trail,mesh,camera,effectNow);
+    if(mesh.userData.trail)updateProjectileTrail(mesh.userData.trail,mesh,camera,effectNow,online?null:projectileSamples.get(b.id));
   }
   const zones=[...(match.smokes||[]).map(z=>({...z,zone:'smoke'})),
     ...(match.repairFields||[]).map(z=>({...z,zone:'repair'}))];
@@ -863,7 +877,7 @@ function tick(dt){
     }
   }else{
     const events=match.update(dt,{dx:moveX,dz:moveZ,aimYaw:aimYaw(),fire:fireHeld||fireQueued,item:itemQueue,ability:abilityQueue});
-    itemQueue=0;abilityQueue=false;fireQueued=false;handleEvents(events);
+    itemQueue=0;abilityQueue=false;fireQueued=false;sampleProjectilePaths(performance.now());handleEvents(events);
     if(match.ended)showResult();
   }
 }

@@ -103,11 +103,15 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTar
   const v=new THREE.Vector3();
   model.traverse(node=>{
    const p=node.isMesh&&node.geometry.getAttribute('position');if(!p)return;
-   for(let i=0;i<p.count;i++){
-    v.fromBufferAttribute(p,i).applyMatrix4(node.matrixWorld);
-    const r=Math.hypot(v.x,v.z),y=v.y-orbitCenter.y;
-    orbitProfile.push([r,y]);
-    if(floating)orbitProfile.push([r,y+.14]);
+   const instance=new THREE.Matrix4();
+   for(let j=0;j<(node.isInstancedMesh?node.count:1);j++){
+    if(node.isInstancedMesh)node.getMatrixAt(j,instance);else instance.identity();
+    for(let i=0;i<p.count;i++){
+     v.fromBufferAttribute(p,i).applyMatrix4(instance).applyMatrix4(node.matrixWorld);
+     const r=Math.hypot(v.x,v.z),y=v.y-orbitCenter.y;
+     orbitProfile.push([r,y]);
+     if(floating)orbitProfile.push([r,y+.14]);
+    }
    }
   });
  }

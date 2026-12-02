@@ -24,9 +24,7 @@ export function createProjectileTrail(kind,w){
  const mesh=new THREE.Mesh(geometry,material);mesh.name='actual-projectile-trail';mesh.frustumCulled=false;mesh.visible=false;
  return {mesh,style,history:[]};
 }
-export function updateProjectileTrail(trail,projectile,camera,now){
- const {mesh,history,style}=trail,position=projectile.position;
- if(!projectile.visible){history.length=0;mesh.visible=false;mesh.geometry.setDrawRange(0,0);return;}
+export function recordTrailPoint(history,style,position,now){
  const last=history.at(-1);
  // A discontinuous snapshot is not a physical path.
  if(last&&(now-last.time>style.duration||position.distanceTo(last.point)>style.length*2.2))history.length=0;
@@ -43,6 +41,15 @@ export function updateProjectileTrail(trail,projectile,camera,now){
   remaining-=segment;
  }
  if(start>0)history.splice(0,start);
+}
+export function updateProjectileTrail(trail,projectile,camera,now,samples=null){
+ const {mesh,history,style}=trail,position=projectile.position;
+ if(!projectile.visible){history.length=0;mesh.visible=false;mesh.geometry.setDrawRange(0,0);return;}
+ if(samples?.length){
+  history.length=0;
+  for(const sample of samples)if(now-sample.time<=style.duration)recordTrailPoint(history,style,sample.point,sample.time);
+ }
+ recordTrailPoint(history,style,position,now);
  const n=history.length;mesh.visible=n>=2;mesh.geometry.setDrawRange(0,Math.max(0,(n-1)*6));if(n<2)return;
  const pos=mesh.geometry.attributes.position,col=mesh.geometry.attributes.color;
  const tint=new THREE.Color(style.color),tangent=new THREE.Vector3(),view=new THREE.Vector3(),side=new THREE.Vector3(),edge=new THREE.Vector3();
