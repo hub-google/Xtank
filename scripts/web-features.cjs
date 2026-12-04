@@ -9,7 +9,9 @@ async function main(){
  const url='http://127.0.0.1:4173/Xtank/?qa_guest=1';
  try{
   for(let i=0;;i++){try{if((await fetch(url)).ok)break}catch{}if(i===59)throw Error('Preview unavailable');await new Promise(r=>setTimeout(r,300))}
-  browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl','--disable-dev-shm-usage']});
+  // Keep SwiftShader WebGL, but compose the test viewport on the CPU. Chromium's
+  // GPU compositor can stall reading back a real battle PNG on software-only CI.
+  browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--disable-gpu-compositing','--enable-unsafe-swiftshader','--enable-webgl','--disable-dev-shm-usage']});
   const page=await browser.newPage({viewport:{width:1366,height:768}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const evidence=(name)=>captureBattleScreenshot(page,{path:'feature-results/'+name+'.png'});
@@ -89,8 +91,17 @@ async function main(){
      }finally{await page.keyboard.up('w');}
     }
     await wait(({field,max})=>{const t=window.xtankDiagnostics()?.match?.tanks?.[0];return t&&t.alive&&t[field]<t[max]}, {field,max});
+    const item=field==='shield'?'shield_cell':'repair';
+    const stock=await page.evaluate(id=>window.xtankDiagnostics().match.tanks[0].itemsRemaining[id],item);
+    if(!Number.isInteger(stock)||stock<1)throw Error('Expected available '+item+' before use');
     await page.keyboard.press(key);await page.keyboard.press('Space');
     await wait(type=>window.xtankDiagnostics().events.some(e=>e.type===type&&e.id==='player'),event);
+    // A fast screenshot can otherwise precede the HUD paint for the real use.
+    await wait(({item,stock,field,max})=>{
+     const t=window.xtankDiagnostics().match.tanks[0];
+     return t.itemsRemaining[item]===stock-1&&document.getElementById('hudItemCount').textContent==='×'+(stock-1)
+       &&document.getElementById(field==='shield'?'shieldText':'hpText').textContent===Math.ceil(t[field])+'/'+t[max];
+    },{item,stock,field,max});
     await evidence('item-'+event);
    });
   }
