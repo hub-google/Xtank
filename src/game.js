@@ -1190,6 +1190,26 @@ el('againButton').addEventListener('click',()=>{
 el('returnButton').addEventListener('click',goHome);
 
 function onlineStatus(message){el('networkStatus').textContent=message;if(match&&online&&message.includes('斷線'))el('statusText').textContent=message;}
+let publicRooms=[],roomListAddress='';
+function renderPublicRooms(){
+ const query=el('publicRoomSearch').value.trim().toLowerCase();
+ const matches=publicRooms.filter(room=>[room.name||'公開房間',room.roomId].some(value=>
+  String(value??'').toLowerCase().includes(query)));
+ el('publicRoomSearchStatus').textContent=!publicRooms.length?'沒有開放中的公開房間':
+  !matches.length?'找不到符合搜尋的公開房間':(query?'找到 '+matches.length+' 間公開房間':'');
+ el('publicRoomResults').replaceChildren(...matches.map(room=>{
+  const button=document.createElement('button');button.type='button';button.className='secondary';
+  button.textContent=(room.name||'公開房間')+' · '+(room.ruleClass==='standard'?'標準競技':'經典成長')+' · '+(room.region||'區域未設定')+' · '+room.roomId+' · '+room.mode+' · '+(MAPS[room.mapId]?.name||room.mapId)+' · '+room.players+'/'+room.capacity+' 人 · '+(room.mode==='FLAG_HOLD'?room.flagTarget+' 旗勝利':room.killTarget+' 擊殺勝利');
+  button.addEventListener('click',()=>{
+   el('roomCode').value=room.roomId;
+   el('roomPassword').value='';
+   el('publicRoomList').hidden=true;
+   establishNetwork('JOIN');
+  });
+  return button;
+ }));
+}
+el('publicRoomSearch').addEventListener('input',renderPublicRooms);
 function onlineMessage(msg){
  if(msg.type==='NETWORK_LATENCY'){
   const meter=el('networkLatency');
@@ -1282,25 +1302,14 @@ function onlineMessage(msg){
     return;
   }
   if(msg.type==='ROOMS'){
-    const list=el('publicRoomList');list.replaceChildren();list.hidden=false;
-    const title=document.createElement('p');title.textContent='公開房間（點選加入）';list.append(title);
-    const rooms=Array.isArray(msg.rooms)?msg.rooms:[];
-    if(!rooms.length){const empty=document.createElement('p');empty.textContent='沒有開放中的公開房間';list.append(empty);}
-    for(const room of rooms){
-      const button=document.createElement('button');button.type='button';button.className='secondary';
-      button.textContent=(room.name||'公開房間')+' · '+(room.ruleClass==='standard'?'標準競技':'經典成長')+' · '+(room.region||'區域未設定')+' · '+room.roomId+' · '+room.mode+' · '+(MAPS[room.mapId]?.name||room.mapId)+' · '+room.players+'/'+room.capacity+' 人 · '+(room.mode==='FLAG_HOLD'?room.flagTarget+' 旗勝利':room.killTarget+' 擊殺勝利');
-      button.addEventListener('click',()=>{
-        el('roomCode').value=room.roomId;
-        el('roomPassword').value='';
-        el('publicRoomList').hidden=true;
-        establishNetwork('JOIN');
-      });
-      list.append(button);
-    }
-    onlineStatus('已取得 '+rooms.length+' 間公開房間');return;
+    if(roomListAddress!==el('serverAddress').value.trim())return;
+    publicRooms=Array.isArray(msg.rooms)?msg.rooms:[];
+    renderPublicRooms();
+    el('publicRoomList').hidden=false;
+    onlineStatus('已取得 '+publicRooms.length+' 間公開房間');return;
   }
  if(msg.type==='ERROR'){
-  if(msg.code==='GLOBAL_CHAT_MUTED'||msg.code==='ROOM_CHAT_MUTED'){
+ if(msg.code==='GLOBAL_CHAT_MUTED'||msg.code==='ROOM_CHAT_MUTED'){
    const time=msg.until?new Date(msg.until).toLocaleString('zh-TW'):'目前';
    onlineStatus((msg.code==='GLOBAL_CHAT_MUTED'?'全域':'房間')+'禁言中，至 '+time);
    return;
@@ -1458,7 +1467,12 @@ for(const id of ['roomCapacity','roomTeamCount','mapSelect','modeSelect','roomMi
  el(id).addEventListener('change',()=>{if(el('localRoomPanel')&&!el('localRoomPanel').hidden)openLocalRoom();});
 }
 const updateRoomEntry=()=>{
- const connected=Boolean(el('serverAddress').value.trim());
+ const address=el('serverAddress').value.trim();
+ const connected=Boolean(address);
+ if(address!==roomListAddress){
+  roomListAddress='';publicRooms=[];el('publicRoomSearch').value='';
+  renderPublicRooms();el('publicRoomList').hidden=true;
+ }
  el('makeRoomButton').textContent=connected?'建立多人房間':'建立本機 AI 房間';
  for(const id of ['joinRoomButton','quickMatchButton','listRoomsButton','spectateRoomButton','roomCodeField','roomPasswordField','createRoomPasswordField'])
   el(id).hidden=!connected;
@@ -1475,7 +1489,10 @@ el('spectateRoomButton').addEventListener('click',()=>{
  establishNetwork('SPECTATE');
 });
 el('joinRoomButton').addEventListener('click',()=>establishNetwork('JOIN'));
- el('listRoomsButton').addEventListener('click',()=>establishNetwork('LIST_ROOMS'));
+ el('listRoomsButton').addEventListener('click',()=>{
+  roomListAddress=el('serverAddress').value.trim();
+  establishNetwork('LIST_ROOMS');
+ });
  el('quickMatchButton').addEventListener('click',()=>establishNetwork('QUICK_MATCH'));
  el('readyNetworkButton').addEventListener('click',()=>online?.send({type:'READY',ready:!networkReady}));
 el('roomMuteButton').addEventListener('click',()=>online?.send({type:'MODERATE',action:'mute',seconds:300,targetId:el('roomModerationTarget').value}));
