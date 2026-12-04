@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {chessBoardTiles} from './map-geometry.js';
 
 // Decorative floor microgeometry with no collision or gameplay effects.
 // All details are original procedural art and are not represented as original
@@ -64,29 +65,37 @@ export function createMapSurfaceDetails(mapId,width,depth,obstacles=[]){
   batch(root,heads,0x5a646b,{metalness:.75,roughness:.31});
   batch(root,accents,0x152433,{metalness:.19,roughness:.7});
  }else if(mapId==='chess'){
-  // Brass rank / file registration marks are inside the existing board tiles.
+  // Model furniture inlays relative to the real 8×8 board, not the larger
+  // movement area. Keep bevels flush and batched with existing markings.
+  const tiles=chessBoardTiles(width,depth),size=tiles[0].size;
+  const left=tiles[0].x-size/2,top=tiles[0].z-size/2;
+  const right=left+size*8,bottom=top+size*8;
+  const inset=size*.035,trim=size*.02;
   const registrations=[],corners=[],ticks=[];
   for(let i=0;i<8;i++){
-   const x=(i+.5)*width/8,z=(i+.5)*depth/8;
-   registrations.push([x,.067,1.8,width/48,.014,.16,0]);
-   registrations.push([x,.067,depth-1.8,width/48,.014,.16,0]);
-   registrations.push([1.8,.067,z,.16,.014,depth/48,0]);
-   registrations.push([width-1.8,.067,z,.16,.014,depth/48,0]);
+   const x=left+(i+.5)*size,z=top+(i+.5)*size;
+   for(const edge of [top+inset,bottom-inset]){
+    registrations.push([x,.062,edge,size*.24,.012,trim,0]);
+    registrations.push([x,.063,edge,size*.05,.014,trim*2.1,0]);
+   }
+   for(const edge of [left+inset,right-inset]){
+    registrations.push([edge,.062,z,trim,.012,size*.24,0]);
+    registrations.push([edge,.063,z,trim*2.1,.014,size*.05,0]);
+   }
   }
-  for(const [x,z] of [[3,3],[width-3,3],[3,depth-3],[width-3,depth-3]]){
-   corners.push([x,.068,z,1.6,.016,.20,0]);
-   corners.push([x,.068,z,.20,.016,1.6,0]);
+  for(const [x,z,sx,sz] of [[left,top,1,1],[right,top,-1,1],
+                            [left,bottom,1,-1],[right,bottom,-1,-1]]){
+   corners.push([x+sx*size*.135,.063,z+sz*inset,size*.20,.015,trim,0],
+                [x+sx*inset,.063,z+sz*size*.135,trim,.015,size*.20,0]);
   }
-  for(let i=0;i<360;i++){
-   const x=3+random()*(width-6),z=3+random()*(depth-6);
-   if(!safe(x,z,1))continue;
-   ticks.push([x,.068,z,.16,.008,.028,random()*Math.PI]);
-  }
-  // Brass corner inlays use existing batches; no additional draw calls.
-  for(const [x,z,sx,sz] of [[4,4,1,1],[width-4,4,-1,1],[4,depth-4,1,-1],[width-4,depth-4,-1,-1]]){
-   for(let i=0;i<3;i++){
-    const offset=1.1+i*.55;
-    corners.push([x+sx*offset,.068,z+sz*offset,.36,.016,.36,Math.PI/4]);
+  // A fine inlaid square border makes each tile legible at tank height.
+  // Deliberate breaks at corners avoid visual z-fighting at intersections.
+  const borderSize=size-2*inset-trim;
+  for(const tile of tiles){
+   const offset=size/2-inset;
+   for(const side of [-1,1]){
+    ticks.push([tile.x,.057,tile.z+side*offset,borderSize,.007,trim*.38,0],
+               [tile.x+side*offset,.057,tile.z,trim*.38,.007,borderSize,0]);
    }
   }
   batch(root,registrations,0xd5a854,{metalness:.56,roughness:.34});

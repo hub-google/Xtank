@@ -61,3 +61,7 @@
 .arsenal-card dl{display:grid;grid-template-columns:1fr auto;gap:3px 9px;margin:0;padding:8px 11px 12px;border-top:1px solid #345971;font-size:12px}
 .arsenal-card dt{color:#a7c6d6}.arsenal-card dd{margin:0;color:#fff0ca;text-align:right}
 @media(max-width:640px){.arsenal-book-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.arsenal-card>summary .equipment-icon{width:34px;height:34px;flex-basis:34px}}
+
+.xtank-garage-angles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0 0}
+.xtank-garage-angles button{min-height:36px;padding:4px;font-size:12px}
+.xtank-garage-angles button[aria-pressed=true]{outline:2px solid #e4b765;outline-offset:-2px}

@@ -23,7 +23,7 @@ async function main(){
  try{
   const url='http://127.0.0.1:4173/Xtank/?qa_guest=1';
   for(let i=0;i<60;i++){try{if((await fetch(url)).ok)break;}catch{}if(i===59)throw Error('Vite preview not ready');await delay(300)}
-  browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl','--disable-dev-shm-usage']});
+  browser=await chromium.launch({headless:true,executablePath:process.env.XTANK_CHROMIUM_EXECUTABLE||undefined,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl','--disable-dev-shm-usage']});
   const page=await browser.newPage({viewport:{width:1366,height:768}});
   page.on('pageerror',e=>manifest.errors.push(e.message));
   await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
@@ -32,21 +32,18 @@ async function main(){
   await page.locator('#xtankGaragePreview select').waitFor();
   const selector=page.locator('#xtankGaragePreview select');
   const canvas=page.locator('#xtankGaragePreview canvas');
-  const directions=['angle-a','angle-b','angle-c','angle-d'];
+  const directions=['front','side','rear','quarter'];
   for(const tank of tanks){
    await selector.selectOption(tank);
    await delay(150);
    const box=await canvas.boundingBox();
    if(!box||box.width<120||box.height<100)throw Error('Garage model missing canvas: '+tank);
-   for(let index=0;index<directions.length;index++){
-    if(index>0){
-     const x=box.x+box.width*.35,y=box.y+box.height*.48;
-     await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+Math.min(131,box.width*.4),y,{steps:8});await page.mouse.up();
-    }
-    await delay(110);
-    const name='tank-'+tank+'-'+directions[index]+'.png';
+   for(const view of directions){
+    await page.locator('#xtankGaragePreview button[data-preview-angle="'+view+'"]').click();
+    await page.waitForFunction(angle=>document.querySelector('#xtankGaragePreview').dataset.previewAngle===angle,view);
+    const name='tank-'+tank+'-'+view+'.png';
     await capture(page.locator('#xtankGaragePreview'),{path:output+'/'+name,timeout:15000});
-    manifest.vehicles.push({tank,view:directions[index],file:name});
+    manifest.vehicles.push({tank,view,file:name});
    }
   }
   await page.locator('#xtankAccountClose').click();

@@ -387,9 +387,9 @@ function guestPanel(){
  if(tab==='garage'){
   content.innerHTML=nav+'<section class="xtank-account-panel"><h2>八款坦克 · 練習機庫</h2><p>選擇後會套用下一場單機對戰。可拖曳旋轉預覽；正式升級需登入。</p><div id="xtankGaragePreview" class="xtank-garage-preview" role="group" aria-label="坦克 3D 模型預覽"></div><div class="xtank-card-grid">'+
    Object.entries(TANKS).map(([id,v])=>'<article><h3>'+id+'-TANK</h3><p>生命 '+v.hp+'／護盾 '+v.shield+'／速度 '+v.speed+'</p><p>技能 '+v.ability+'</p><button type="button" data-guest-tank="'+id+'">選用 '+id+'-TANK</button></article>').join('')+'</div></section>';
-  try{disposeGaragePreview=mountGaragePreview($('#xtankGaragePreview'),$('#tankSelect').value,kind=>{$('#tankSelect').value=kind;msg('已選擇 '+kind+'-TANK')})}
+  try{disposeGaragePreview=mountGaragePreview($('#xtankGaragePreview'),$('#tankSelect').value,kind=>{const select=$('#tankSelect');select.value=kind;select.dispatchEvent(new Event('change',{bubbles:true}));msg('已選擇 '+kind+'-TANK')})}
   catch(error){$('#xtankGaragePreview').textContent='此裝置無法啟動預覽：'+error.message}
-  content.querySelectorAll('[data-guest-tank]').forEach(b=>b.addEventListener('click',()=>{$('#tankSelect').value=b.dataset.guestTank;draw();msg('已選用 '+b.dataset.guestTank+'-TANK')}));
+  content.querySelectorAll('[data-guest-tank]').forEach(b=>b.addEventListener('click',()=>{const select=$('#tankSelect');select.value=b.dataset.guestTank;select.dispatchEvent(new Event('change',{bubbles:true}));draw();msg('已選用 '+b.dataset.guestTank+'-TANK')}));
  }else if(tab==='inventory'){
   content.innerHTML=nav+'<section class="xtank-account-panel"><h2>武器／道具練習配裝</h2><p>本機儲存，直接套用下一場練習；不代表正式帳號庫存。</p><form id="xtankGuestGearForm"><label>主要出戰武器<select name="weapon">'+
   GUEST_WEAPONS.map(([id,name])=>'<option value="'+id+'" '+(gear.weapon===id?'selected':'')+'>'+name+'</option>').join('')+
@@ -398,7 +398,7 @@ function guestPanel(){
    GUEST_ITEMS.map(([id,name])=>'<option value="'+id+'" '+(gear.slots[i]===id?'selected':'')+'>'+name+'</option>').join('')+
    '</select></label>').join('')+
   '</div><button type="submit">儲存練習配裝</button></form><p>正式裝備上限也是 7 格；這裡只影響本機練習。</p></section>';
-  $('#xtankGuestGearForm').addEventListener('submit',event=>{event.preventDefault();const f=event.currentTarget;const slots=Array.from({length:7},(_,i)=>f.elements['slot_'+(i+1)].value).filter(Boolean);if(new Set(slots).size!==slots.length){msg('每種道具只能裝備一格');return;}const saved=savePracticeGear(window.localStorage,{weapon:f.elements.weapon.value,slots});msg('已儲存 '+GUEST_WEAPONS.find(([id])=>id===saved.weapon)[1]+'；下場對戰生效')});
+  $('#xtankGuestGearForm').addEventListener('submit',event=>{event.preventDefault();const f=event.currentTarget;const slots=Array.from({length:7},(_,i)=>f.elements['slot_'+(i+1)].value);const equipped=slots.filter(Boolean);if(new Set(equipped).size!==equipped.length){msg('每種道具只能裝備一格');return;}const saved=savePracticeGear(window.localStorage,{weapon:f.elements.weapon.value,slots});msg('已儲存 '+GUEST_WEAPONS.find(([id])=>id===saved.weapon)[1]+'；下場對戰生效')});
  }else{
   content.innerHTML=nav+'<section id="xtankGuestShop" class="xtank-account-panel"><h2>軍火商城</h2><p>可先查看單機可試用的武器與道具。正式價格、購買金幣扣款與背包入庫需要登入，由伺服器完成，不提供假購買。</p><div class="xtank-card-grid">'+
   [...GUEST_WEAPONS.map(([id,name])=>[id,name,'武器']),...GUEST_ITEMS.map(([id,name])=>[id,name,'道具'])].map(([id,name,category])=>'<article><h3>'+name+'</h3><p>'+category+' · '+id+'</p><p>正式售價：登入後查看</p></article>').join('')+

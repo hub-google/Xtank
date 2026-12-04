@@ -14,7 +14,7 @@ const {chromium}=require('playwright');
    if(i===59)throw Error('Preview not ready: '+logs);
    await new Promise(resolve=>setTimeout(resolve,300));
   }
-  browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl','--disable-dev-shm-usage']});
+  browser=await chromium.launch({headless:true,executablePath:process.env.XTANK_CHROMIUM_EXECUTABLE||undefined,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl','--disable-dev-shm-usage']});
   const page=await browser.newPage({viewport:{width:1280,height:800}});
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   const login=await browser.newPage({viewport:{width:1280,height:800}});await login.goto(url.split('?')[0],{waitUntil:'domcontentloaded'});await login.locator('#xtankAuthForm').waitFor({state:'visible'});if(await login.locator('#startButton').isVisible())throw Error('Public homepage exposed game');await login.keyboard.press('Escape');if(!(await login.locator('#xtankAuthForm').isVisible()))throw Error('Escape bypassed login');await login.screenshot({path:'test-results/login-home.png'});await login.close();
@@ -94,6 +94,10 @@ const {chromium}=require('playwright');
   if(await mobile.locator('#touchControls').isHidden())throw Error('Mobile controls hidden on touchscreen');
   const shownSlots=await mobile.locator('#weaponList .slot:visible').count();
   if(shownSlots!==1)throw Error('Portrait HUD obstructs battlefield with '+shownSlots+' weapon cards');
+  await mobile.locator('#touchCameraButton').tap();
+  await mobile.waitForFunction(()=>window.xtankDiagnostics().view.mode===2);
+  await mobile.locator('#touchCameraButton').tap();
+  await mobile.waitForFunction(()=>window.xtankDiagnostics().view.mode===4);
   const beforeAim=await mobile.evaluate(()=>window.xtankDiagnostics().view.yaw);
   const canvas=await mobile.locator('#viewport canvas').boundingBox();
   if(!canvas)throw Error('Missing mobile WebGL canvas');
@@ -133,6 +137,42 @@ const {chromium}=require('playwright');
   if(mobileErrors.length)throw Error('Mobile JS exceptions: '+mobileErrors.join(' | '));
   await mobile.screenshot({path:'test-results/mobile-touch-aim.png'});
   await mobileContext.close();
+  const landscapeContext=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+  const landscape=await landscapeContext.newPage();
+  await landscape.addInitScript(()=>localStorage.setItem('xtank_practice_gear_v1',JSON.stringify({
+   slots:[null,null,null,null,null,null,'radar_ping']
+  })));
+  await landscape.goto(url,{waitUntil:'domcontentloaded'});
+  await landscape.locator('#graphicsQuality').selectOption('low');
+  await landscape.locator('#startButton').tap();
+  await landscape.waitForFunction(()=>window.xtankDiagnostics?.().match?.tick>.4,null,{timeout:45000});
+  await landscape.locator('#touchItemButton').tap();
+  await landscape.waitForFunction(()=>{
+   const s=window.xtankDiagnostics();
+   return s.controls.selectedItem===7&&s.match.tanks[0].itemSlots[6]==='radar_ping'&&
+    document.querySelector('#touchItemButton').textContent.startsWith('7 ');
+  });
+  await landscape.locator('#touchUseItem').tap();
+  await landscape.waitForFunction(()=>window.xtankDiagnostics().events.some(e=>e.type==='radar'&&e.id==='player'));
+  const surface=await landscape.locator('#viewport canvas').boundingBox();
+  const touch=await landscape.locator('.touch-actions').boundingBox();
+  if(!surface||!touch||touch.y<surface.y+surface.height*.5)throw Error('Landscape touch actions obstruct the central aim area');
+  if(await landscape.locator('#weaponList').isVisible()||await landscape.locator('#itemList').isVisible())
+   throw Error('Landscape equipment strips obstruct the aim area');
+  await landscape.screenshot({path:'test-results/mobile-landscape-slot7.png'});
+  await landscapeContext.close();
+  const fallback=await browser.newPage();
+  await fallback.addInitScript(()=>{
+   const getContext=HTMLCanvasElement.prototype.getContext;
+   HTMLCanvasElement.prototype.getContext=function(type,...args){
+    return ['webgl','webgl2','experimental-webgl'].includes(type)?null:getContext.call(this,type,...args);
+   };
+  });
+  await fallback.goto(url.split('?')[0],{waitUntil:'domcontentloaded'});
+  await fallback.getByRole('button',{name:'以遊客身分練習'}).click();
+  if(!(await fallback.locator('#startupWarning').isVisible())||!(await fallback.locator('#startButton').isDisabled()))
+   throw Error('WebGL fallback must explain why battle is disabled');
+  await fallback.close();
   console.log('PASS: desktop WebGL game and mobile first-person touch turning/fire.');
  }catch(error){
   console.error(error);

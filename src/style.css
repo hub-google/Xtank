@@ -211,3 +211,12 @@
 .web-audio-display{flex-wrap:wrap;gap:12px}.web-audio-display label{min-width:0;flex-wrap:wrap}.web-audio-display input[type=range]{max-width:100%;min-width:70px}
 #pauseBadge{max-width:calc(100vw - 24px);width:min(380px,calc(100vw - 24px));text-align:center;font-size:clamp(16px,2.5vw,22px);border:1px solid #8b8270;background:#17191ef5;border-radius:12px;padding:20px 24px}
 #pauseBadge p{margin:0 0 14px;line-height:1.45;color:#f2eadb}#pauseBadge .secondary{margin-top:9px}
+
+#touchControls button:disabled{opacity:.52;pointer-events:none}
+@media(pointer:coarse) and (max-height:450px) and (orientation:landscape){
+ .touch-pad{grid-template-rows:repeat(3,42px);grid-template-columns:repeat(3,42px);gap:2px}
+ #touchControls .touch-pad button{min-width:42px;min-height:42px}
+ .touch-actions{grid-template-columns:repeat(4,minmax(48px,1fr))}
+ /* The compact side wings and touch bar already show current equipment. */
+ #hud #weaponList,#hud #itemList{display:none!important}
+}

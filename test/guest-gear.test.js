@@ -16,3 +16,10 @@ test('malformed data cannot activate imaginary weapons or items',()=>{
  assert.equal(g.weapon,'hurricane');assert.equal(g.items.repair,false);
  assert.equal(Object.keys(g.items).length,GUEST_ITEMS.length);
 });
+
+test('empty shortcut positions survive save/reload without moving slot seven to slot one',()=>{
+ const saved=new Map();const store={getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v)};
+ const gear=savePracticeGear(store,{slots:['',null,'repair','repair','','','shield_cell']});
+ assert.deepEqual(gear.slots,[null,null,'repair',null,null,null,'shield_cell']);
+ assert.deepEqual(readPracticeGear(store).slots,gear.slots);
+});

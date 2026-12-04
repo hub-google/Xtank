@@ -92,6 +92,10 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTar
  litRing.rotation.x=Math.PI/2;litRing.position.y=-.023;scene.add(litRing);
  const model=new THREE.Group();scene.add(model);
  let displayedTank=null;
+ let fixedAngle=null;
+ const frontYaw=Math.atan2(cameraDirection.x,cameraDirection.z)-Math.PI;
+ const presetAngles=[['front','正面',0],['side','側面',Math.PI/2],
+                    ['rear','背面',Math.PI],['quarter','斜前 45°',Math.PI/4]];
  const idleTankState={vx:0,vz:0,cooldown:0,x:0};
  function previewHeight(width){return Math.max(220,Math.min(440,Math.round(width*.56)));}
  function collectOrbitProfile(){
@@ -128,7 +132,7 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTar
  }
  function choose(tank){
   const kind=Object.hasOwn(TANKS,tank)?tank:'X';
-  clear();model.rotation.y=0;displayedTank=createTankVisual(kind);model.add(displayedTank);collectOrbitProfile();
+  clear();model.rotation.y=fixedAngle??0;displayedTank=createTankVisual(kind);model.add(displayedTank);collectOrbitProfile();
   const width=Math.max(180,Math.round(root.clientWidth||480));frameModel(width,previewHeight(width));
  }
  // The generated meshes share materials; dispose them only when the entire model is cleared.
@@ -139,8 +143,26 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTar
  }
  root.prepend(select);select.value=Object.hasOwn(TANKS,initialTank)?initialTank:'X';
  select.addEventListener('change',()=>{choose(select.value);onChoose(select.value)});
+ const toolbar=document.createElement('div');
+ toolbar.className='xtank-garage-angles';toolbar.setAttribute('role','group');
+ toolbar.setAttribute('aria-label','模型觀看角度');
+ function clearAngle(){
+  fixedAngle=null;delete root.dataset.previewAngle;
+  toolbar.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed','false'));
+ }
+ for(const [name,label,offset] of presetAngles){
+  const button=document.createElement('button');
+  button.type='button';button.dataset.previewAngle=name;button.textContent=label;
+  button.setAttribute('aria-pressed','false');
+  button.addEventListener('click',()=>{
+   clearAngle();fixedAngle=frontYaw+offset;model.rotation.y=fixedAngle;
+   root.dataset.previewAngle=name;button.setAttribute('aria-pressed','true');
+  });
+  toolbar.append(button);
+ }
+ root.append(toolbar);
  let pointerX=null,frameId=0,disposed=false,lastFrameSeconds=performance.now()/1000;
- const onDown=e=>{pointerX=e.clientX;renderer.domElement.setPointerCapture(e.pointerId)};
+ const onDown=e=>{clearAngle();pointerX=e.clientX;renderer.domElement.setPointerCapture(e.pointerId)};
  const onMove=e=>{if(pointerX===null)return;model.rotation.y+=(e.clientX-pointerX)*.012;pointerX=e.clientX};
  const onUp=()=>{pointerX=null};
  renderer.domElement.addEventListener('pointerdown',onDown);
@@ -155,9 +177,10 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTar
    renderer.setSize(width,height,false);frameModel(width,height);
   }
   const now=performance.now()/1000;
+  const dt=Math.min(.05,Math.max(0,now-lastFrameSeconds));
   if(root.isConnected&&root.offsetParent!==null){
-   if(pointerX===null)model.rotation.y+=.006;
-   if(displayedTank)animateTankVisual(displayedTank,idleTankState,Math.min(.05,Math.max(0,now-lastFrameSeconds)),now);
+   if(pointerX===null&&fixedAngle===null&&!matchMedia('(prefers-reduced-motion: reduce)').matches)model.rotation.y+=.36*dt;
+   if(displayedTank)animateTankVisual(displayedTank,idleTankState,dt,now);
    renderer.render(scene,camera);
   }
   lastFrameSeconds=now;
@@ -199,6 +222,6 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTar
   renderer.domElement.removeEventListener('pointerup',onUp);
   renderer.domElement.removeEventListener('pointercancel',onUp);
   studioReflection?.dispose();
-  renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();select.remove();
+  renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();select.remove();toolbar.remove();delete root.dataset.previewAngle;
  };
 }
