@@ -5,7 +5,6 @@ const shapes={
  mine:'<ellipse cx="32" cy="42" rx="25" ry="14" fill="#535d66"/><ellipse cx="32" cy="34" rx="25" ry="14" fill="#b4bdc6"/><ellipse cx="32" cy="30" rx="12" ry="7" fill="#222a32"/><circle cx="32" cy="30" r="5" fill="currentColor"/>',
  beam:'<path d="M6 44 L34 16 L49 31 L21 59Z" fill="#65727e"/><path d="M28 18 L40 6 L57 23 L45 35Z" fill="#b4bdc6"/><path d="M45 10 L55 0 L64 9 L54 19Z" fill="currentColor"/><path d="M12 49 L38 23" stroke="currentColor" stroke-width="3"/>',
  flak:'<circle cx="32" cy="32" r="25" fill="#b4bdc6"/><circle cx="32" cy="32" r="21" fill="#535d66"/>'+Array.from({length:6},(_,i)=>'<circle cx="'+(32+13*Math.cos(i*Math.PI/3))+'" cy="'+(32+13*Math.sin(i*Math.PI/3))+'" r="5" fill="#181d22"/>').join('')+'<circle cx="32" cy="32" r="5" fill="currentColor"/>',
- cannon:'<path d="M6 40 L33 15 L56 38 L32 62Z" fill="#535d66"/><path d="M15 34 L35 14 L46 25 L26 45Z M34 18 L49 3 L61 15 L46 30Z" fill="#b4bdc6"/><path d="M50 6 L58 14" stroke="currentColor" stroke-width="4"/>',
  orb:'<circle cx="32" cy="32" r="26" fill="#535d66"/><circle cx="32" cy="32" r="19" fill="currentColor"/><circle cx="26" cy="25" r="7" fill="#fff" opacity=".65"/>',
  repair:'<rect x="7" y="12" width="50" height="42" rx="5" fill="#b4bdc6"/><path d="M25 20 H39 V28 H48 V40 H39 V48 H25 V40 H16 V28 H25Z" fill="currentColor"/>',
  shield:'<path d="M32 4 L57 14 V33 Q52 52 32 61 Q12 52 7 33 V14Z" fill="#535d66"/><path d="M32 11 L49 18 V33 Q45 47 32 53 Q19 47 15 33 V18Z" fill="currentColor"/>',
@@ -23,22 +22,40 @@ const shapes={
  laser:'<path d="M5 39 L51 9 L58 18 L18 53Z" fill="#546875"/><path d="M11 38 L52 8" stroke="currentColor" stroke-width="7" stroke-linecap="round"/><path d="M33 16 L59 3 M33 29 L62 26" stroke="currentColor" stroke-width="2.5"/>',
  invis_mine:'<path d="M32 7 L58 25 V42 L32 58 L6 42 V25Z" stroke="currentColor" stroke-width="3.5" stroke-dasharray="5 4" fill="none"/><circle cx="32" cy="32" r="10" fill="#728694" opacity=".45"/><path d="M15 34 Q32 18 49 34 Q32 48 15 34Z" stroke="currentColor" fill="none"/>',
 
+ // Broad, deliberately distinct pictograms for the fictional arsenal. The
+ // silhouette survives high contrast and the 16px in-match slot.
+ knight:'<path d="M7 14 L23 21 L32 6 L41 21 L57 14 L53 43 L42 59 H22 L11 43Z" fill="#8493a3"/><path d="M16 30 L27 34 L25 42 L16 38 M48 30 L37 34 L39 42 L48 38" fill="#151d28"/><path d="M28 48 H36 V55 H28Z" fill="currentColor"/>',
+ ion_dart:'<path d="M42 3 L12 36 H27 L19 61 L53 26 H36Z" fill="currentColor"/><path d="M8 18 H22 M44 47 H58" stroke="#c8d6e3" stroke-width="6" stroke-linecap="round"/>',
+ axe_mark:'<path d="M16 9 H48 L58 24 L42 43 L32 31 L22 43 L6 24Z" fill="#a7b3c0"/><path d="M26 36 L32 41 L38 36 V60 H26Z" fill="currentColor"/><path d="M17 23 H47" stroke="#333c4b" stroke-width="4"/>',
+ comet:'<path d="M57 22 Q60 36 50 47 Q39 61 24 57 Q13 54 19 43 L7 46 L16 33 L4 28 L25 24 L14 13 L34 14 L28 5 Q49 8 57 22Z" fill="currentColor"/><path d="M46 44 Q39 53 28 48 Q25 43 32 36 Q42 35 46 44Z" fill="#e4e9ef"/>',
+ phantom:'<path d="M32 4 Q56 10 54 35 L57 57 L44 50 L32 59 L20 50 L7 57 L10 35 Q8 10 32 4Z" fill="#a7b3c8"/><path d="M17 30 Q24 19 31 32 L23 39Z M47 30 Q40 19 33 32 L41 39Z" fill="#182133"/><path d="M28 45 L32 39 L36 45Z" fill="currentColor"/>',
+ humming:'<path d="M22 18 Q5 18 4 32 Q4 43 22 39 L19 31Z M42 18 Q59 18 60 32 Q60 43 42 39 L45 31Z" fill="#c9d6e1"/><path d="M32 4 L42 20 V44 L32 60 L22 44 V20Z" fill="currentColor"/><path d="M26 27 H38 M26 38 H38" stroke="#3b4650" stroke-width="4"/>',
+ triple:'<path d="M8 14 H26 V29 H8Z M8 39 H26 V54 H8Z M24 25 H48 V43 H24Z M47 16 H57 V52 H47Z" fill="#a7b2bf"/><path d="M10 27 H29 M10 52 H29" stroke="currentColor" stroke-width="5"/><circle cx="49" cy="34" r="5" fill="#1c2530"/>',
+ flak_dual:'<circle cx="19" cy="32" r="15" fill="#8899a9"/><circle cx="45" cy="32" r="15" fill="#b4bdc6"/><path d="M19 22 L26 32 L19 42 L12 32Z M45 22 L52 32 L45 42 L38 32Z" fill="currentColor"/><path d="M27 13 H37 M27 51 H37" stroke="#596a78" stroke-width="5" stroke-linecap="round"/>',
+ flak_triad:'<path d="M32 5 L62 55 H2Z" fill="#8393a1"/><path d="M32 17 L53 50 H11Z" fill="#293440"/><path d="M32 21 L38 31 H26Z M23 35 L29 45 H17Z M41 35 L47 45 H35Z" fill="currentColor"/>',
+ blade_fan:'<path d="M56 6 Q34 25 16 57 L6 60 Q16 26 36 13Z M44 22 L60 17 Q44 37 30 60 L21 60 Q33 32 44 22Z" fill="#dae4ee"/><path d="M13 56 L41 28 M27 56 L51 31" stroke="#526474" stroke-width="4"/>',
+ reagent:'<path d="M23 5 H41 V11 H37 V27 L52 47 Q56 56 46 60 H18 Q8 56 12 47 L27 27 V11 H23Z" fill="#a7b3bc"/><path d="M17 48 L24 38 H40 L47 48 Q48 54 42 54 H22 Q16 54 17 48Z" fill="currentColor"/><circle cx="31" cy="45" r="3" fill="#253043"/>',
+ roller_drum:'<path d="M9 22 H47 Q58 22 58 32 Q58 44 47 47 H9Z" fill="#9aaab6"/><ellipse cx="12" cy="34" rx="9" ry="16" fill="#536677"/><path d="M25 24 L19 45 M37 24 L31 45 M49 24 L43 45" stroke="currentColor" stroke-width="5"/><path d="M12 14 H37 M12 54 H37" stroke="#c7d3de" stroke-width="4" stroke-linecap="round"/>',
+ falling_flame:'<path d="M17 56 Q5 41 20 25 Q20 35 25 37 Q37 24 34 6 Q51 19 46 37 L54 29 Q61 49 45 59Z" fill="currentColor"/><path d="M28 59 Q18 49 31 39 Q32 47 37 39 Q48 49 39 59Z" fill="#dee5ee"/>',
+ angular_burst:'<path d="M31 2 L39 23 L60 13 L51 33 L62 49 L42 47 L31 62 L22 46 L2 50 L13 33 L5 14 L23 23Z" fill="#99a7b8"/><path d="M31 19 L42 32 L31 45 L20 32Z" fill="currentColor"/>',
+ wave:'<path d="M4 47 Q9 22 24 19 Q36 13 43 30 Q49 45 60 24 V37 Q50 58 36 40 Q30 30 24 33 Q16 35 12 48Z" fill="currentColor"/><path d="M5 56 H25 M42 13 H60" stroke="#aabac8" stroke-width="7" stroke-linecap="round"/>',
+ skull:'<path d="M32 5 Q52 5 57 21 Q62 35 49 43 L46 57 H18 L15 43 Q2 35 7 21 Q12 5 32 5Z" fill="#b6c3d0"/><path d="M14 26 Q22 19 28 25 L26 35 H16Z M50 26 Q42 19 36 25 L38 35 H48Z" fill="#273544"/><path d="M24 46 H40 M31 43 V53" stroke="currentColor" stroke-width="4"/>',
+
 };
+const weaponShapes=Object.freeze({
+ hurricane:'rocket',vulcan:'triple',chemical:'reagent',death_knight:'knight',
+ plasma:'orb',ion_missile:'ion_dart',flak:'flak',flak_2:'flak_dual',flak_3:'flak_triad',
+ tomahawk:'axe_mark',emp:'wave',fireball:'comet',assassin:'phantom',ion_cannon:'beam',
+ blade:'blade_fan',laser:'laser',skull_thunder:'skull',roller:'roller_drum',napalm:'falling_flame',
+ humming_missile:'humming',harpoon_missile:'harpoon',nuke:'nuclear',cloaking_mine:'invis_mine',
+ nitromethane:'angular_burst',mine:'mine'
+});
 export function equipmentIcon(id){
  const w=WEAPONS[id];
  let shape='orb',color='#9dd7e4';
  if(w){
   color=Number.isInteger(w.color)?'#'+w.color.toString(16).padStart(6,'0'):'#e7c66a';
-  if(id==='harpoon_missile')shape='harpoon';
-  else if(id==='nuke')shape='nuclear';
-  else if(id==='cloaking_mine')shape='invis_mine';
-  else if(w.mine)shape='mine';
-  else if(w.beam)shape='laser';
-  else if(w.proximity)shape='flak';
-  else if(/vulcan|blade/.test(id))shape='flak';
-  else if(/plasma|emp|ion_cannon/.test(id))shape='orb';
-  else if(/missile|hurricane|death_knight|tomahawk|fireball|assassin/.test(id))shape='rocket';
-  else shape='cannon';
+  shape=weaponShapes[id]||shape;
  }else{
   const itemShapes={
    repair:'repair',team_repair:'team_repair',shield_cell:'shield',

@@ -329,9 +329,12 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
        }
     }
     if(m.type==='QUICK_MATCH'&&!p){
+      const requestedTeamCount=m.teamCount==null?null:configOf(m).teamCount;
       const candidates=[...rooms.values()].filter(room=>room.phase==='lobby'&&!room.password&&members(room).length<room.capacity&&room.mode===m.mode&& (m.capacity==null||m.capacity===room.capacity)&&(m.minutes==null||m.minutes===room.minutes)&&(m.flagTarget==null||m.flagTarget===room.flagTarget)
         &&(m.mapId==null||room.mapId===m.mapId)
-        &&(!m.ruleClass||room.ruleClass===m.ruleClass));
+        &&(!m.ruleClass||room.ruleClass===m.ruleClass)
+        &&(room.mode!=='TDM'||((m.killTarget==null||room.killTarget===m.killTarget)
+          &&(requestedTeamCount===null||room.teamCount===requestedTeamCount))));
       candidates.sort((a,b)=>members(b).length-members(a).length);
       if(candidates.length){m.type='JOIN';m.roomId=candidates[0].id;}
       else m.type='CREATE';
