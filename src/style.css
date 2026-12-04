@@ -238,6 +238,12 @@
  #hud #weaponList,#hud #itemList{display:none!important}
 }
 
+/* Short landscape phones need the score in the top lane, not over aim.
+   Reserve the status and radar edges while keeping every team row visible. */
+@media(pointer:coarse) and (max-width:700px) and (max-height:450px) and (orientation:landscape){
+ #hud #scoreText{top:8px;max-width:min(270px,calc(100vw - 320px))}
+}
+
 /* The same options can be opened without abandoning the active match. */
 #pauseBadge{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain}
 #pauseSettings{margin-top:9px;text-align:left;font-size:14px}
