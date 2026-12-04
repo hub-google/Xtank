@@ -162,7 +162,15 @@
             <button id="spectateRoomButton" class="secondary" type="button">觀戰公開房（輸入房碼）</button>
           </div>
           <p class="net-status" id="networkStatus" role="status" aria-live="polite">本機 AI 可直接開房，不需要伺服器。完成房間設定後即可進入對戰。</p>
-          <div id="publicRoomList" role="region" aria-label="公開房間列表" hidden></div>
+          <div id="publicRoomList" role="region" aria-label="公開房間列表" hidden>
+            <p>公開房間（點選加入）</p>
+            <div class="public-room-search">
+              <label for="publicRoomSearch">搜尋公開房間</label>
+              <input id="publicRoomSearch" type="search" placeholder="輸入房名或房碼" maxlength="64" autocomplete="off">
+            </div>
+            <p id="publicRoomSearchStatus" role="status"></p>
+            <div id="publicRoomResults"></div>
+          </div>
           <div id="networkLobby" hidden>
             <p id="roomDetails"></p><p id="roomPeople"></p><p id="networkLatency" aria-live="off">連線延遲：讀取中</p>
             <form id="xtankRoomSettings" hidden>
