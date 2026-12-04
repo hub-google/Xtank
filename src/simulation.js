@@ -616,11 +616,12 @@ export class Game {
   summary(){
     const p=this.tanks[0];
     if(this.mode==='FFA'){
-      const leaderboard=[...this.tanks].sort((a,b)=>b.score-a.score||a.deaths-b.deaths||b.damage-a.damage);
-      const highest=leaderboard[0].score;
-      const topTied=leaderboard.filter(t=>t.score===highest).length>1;
-      const rank=this.tanks.filter(t=>t.score>p.score).length+1;
-      return {title:p.score===highest?(topTied?'平手':'你贏了！'):'對戰結束',rank,kills:p.kills,deaths:p.deaths,score:p.score,teamScore:null};
+      // PRD: rank by kills, then fewer deaths, then greater damage.
+      // Only exactly identical results share a place.
+      const compare=(a,b)=>b.score-a.score||a.deaths-b.deaths||b.damage-a.damage;
+      const rank=1+this.tanks.filter(t=>compare(t,p)<0).length;
+      const topTied=rank===1&&this.tanks.some(t=>t!==p&&compare(t,p)===0);
+      return {title:rank===1?(topTied?'平手':'你贏了！'):'對戰結束',rank,kills:p.kills,deaths:p.deaths,score:p.score,teamScore:null};
     }
     const myTeam=this.tanks[0]?.team??RED;
     const best=Math.max(...this.scores);const winner=this.scores[myTeam]===best&&this.scores.filter(v=>v===best).length>1?'平手':this.scores[myTeam]===best?'你的小隊獲勝！':'敵隊獲勝';
