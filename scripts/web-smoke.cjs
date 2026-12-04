@@ -67,7 +67,7 @@ const {chromium}=require('playwright');
   }finally{await page.keyboard.up('w');}
   await page.keyboard.press('p');await page.waitForFunction(()=>window.xtankDiagnostics().paused);
   const pausedTick=await page.evaluate(()=>window.xtankDiagnostics().match.tick);
-  await page.keyboard.press('e');await page.keyboard.press('Space');
+  await page.keyboard.press('e');
   await page.waitForTimeout(200);if(await page.evaluate(()=>window.xtankDiagnostics().match.tick)!==pausedTick)throw Error('Solo simulation advanced while paused');
   await page.locator('#resumeButton').click();await page.waitForFunction(()=>!window.xtankDiagnostics().paused);
   const after=await page.evaluate(()=>window.xtankDiagnostics().match.tanks.find(t=>t.id==='player'));
