@@ -6,7 +6,7 @@ import {chessBoardTiles} from './map-geometry.js';
 // 2002 X-TANK level assets. Fixed seeds keep frames visually reproducible.
 const C=(v,a,b)=>Math.max(a,Math.min(b,v));
 function rng(seed){let x=seed>>>0;return ()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296;};}
-function batch(group,specs,color,{metalness=.25,roughness=.45,emissive=0}={}){
+function batch(group,specs,color,{metalness=.25,roughness=.45,emissive=0,name='noncolliding-floor-markings'}={}){
  if(!specs.length)return;
  const material=new THREE.MeshStandardMaterial({
   color,metalness,roughness,
@@ -14,7 +14,7 @@ function batch(group,specs,color,{metalness=.25,roughness=.45,emissive=0}={}){
  });
  const geometry=new THREE.BoxGeometry(1,1,1);
  const mesh=new THREE.InstancedMesh(geometry,material,specs.length);
- mesh.name='noncolliding-floor-markings';
+ mesh.name=name;
  mesh.castShadow=false;mesh.receiveShadow=false;
  const transform=new THREE.Object3D();
  specs.forEach(([x,y,z,w,h,d,ry],i)=>{
@@ -46,7 +46,24 @@ export function createMapSurfaceDetails(mapId,width,depth,obstacles=[]){
   return true;
  };
  if(mapId==='desk'){
-  const hairlines=[],heads=[],accents=[];
+  const hairlines=[],heads=[],accents=[],sheets=[],paperRules=[],stickyNotes=[];
+  // Full-scale loose sheets and sticky notes make the wood read as a desk.
+  // The visible stacks follow the existing notebook positions.
+  for(const notebook of obstacles.filter(o=>o.type==='box'&&o.name?.includes('notebook'))){
+   const midZ=(notebook.z1+notebook.z2)/2;
+   const size=Math.min(15,(notebook.x2-notebook.x1)*.40);
+   for(const direction of [-1,1]){
+    const x=(direction<0?notebook.x1:notebook.x2)+direction*size*.88;
+    const z=midZ+direction*size*.45;
+    if(!safe(x,z,size*.63))continue;
+    const angle=direction*.14, sin=Math.sin(angle), cos=Math.cos(angle);
+    const onPage=(u,v,y,w,h,d)=>[x+u*cos+v*sin,y,z-u*sin+v*cos,w,h,d,angle];
+    sheets.push(onPage(0,0,.042,size*.68,.02,size*.86));
+    for(let i=-4;i<=4;i++)paperRules.push(onPage(.035*size,i*size*.07,.058,size*.55,.007,.065));
+    paperRules.push(onPage(-.21*size,0,.061,.052,.008,size*.69));
+    stickyNotes.push(onPage(.19*size,-.22*size,.066,size*.21,.014,size*.22));
+   }
+  }
   for(let i=0;i<850;i++){
    const x=4+random()*(width-8),z=4+random()*(depth-8);
    if(!safe(x,z,.75))continue;
@@ -64,6 +81,9 @@ export function createMapSurfaceDetails(mapId,width,depth,obstacles=[]){
   batch(root,hairlines,0x835e45,{metalness:.13,roughness:.87});
   batch(root,heads,0x5a646b,{metalness:.75,roughness:.31});
   batch(root,accents,0x152433,{metalness:.19,roughness:.7});
+  batch(root,sheets,0xd5d0b7,{metalness:0,roughness:.98,name:'desk-notebook-sheets'});
+  batch(root,paperRules,0x5d8091,{metalness:0,roughness:.88,name:'desk-paper-rules'});
+  batch(root,stickyNotes,0xe6b859,{metalness:0,roughness:.87,name:'desk-sticky-notes'});
  }else if(mapId==='chess'){
   // Model furniture inlays relative to the real 8×8 board, not the larger
   // movement area. Keep bevels flush and batched with existing markings.
@@ -103,7 +123,7 @@ export function createMapSurfaceDetails(mapId,width,depth,obstacles=[]){
   batch(root,ticks,0x7f6754,{metalness:.28,roughness:.57});
  }else{
   // Circuit solder vias and micro-routes with a bright copper treatment.
-  const traces=[],vias=[],luminous=[],chipPins=[];
+  const traces=[],vias=[],luminous=[],chipPins=[],signalBuses=[],silkscreen=[];
   for(let i=0;i<560;i++){
    const x=3+random()*(width-6),z=3+random()*(depth-6);
    if(!safe(x,z,.65))continue;
@@ -146,6 +166,45 @@ export function createMapSurfaceDetails(mapId,width,depth,obstacles=[]){
     }
    }
   }
+  // Wider routed signal groups are visually continuous, following actual
+  // component footprints. Bevel-free floor traces are never gameplay cover.
+  const main=obstacles.find(o=>o.type==='box'&&o.name==='main-chip');
+  if(main){
+   const mainX=(main.x1+main.x2)/2;
+   for(const chip of obstacles.filter(o=>o.type==='box'&&o.name?.startsWith('chip-'))){
+    const west=(chip.x1+chip.x2)/2<mainX;
+    const chipZ=(chip.z1+chip.z2)/2;
+    const xA=west?main.x1-.8:main.x2+.8,xB=west?chip.x2+.8:chip.x1-.8;
+    for(let i=-2;i<=2;i++){
+     const z1=C(chipZ,main.z1+4,main.z2-4)+i*.75,z2=chipZ+i*.75;
+     const turn=(xA+xB)/2+i*.85;
+     const corners=[[xA,z1],[turn,z1],[turn,z2],[xB,z2]];
+     const group=[];
+     for(let j=1;j<corners.length;j++){
+      const [[a,b],[c,d]]=corners.slice(j-1,j+1);
+      const length=Math.hypot(c-a,d-b);
+      if(length<.5||!Array.from({length:Math.ceil(length)+1},(_,k)=>{
+       const f=k/Math.ceil(length);return safe(a+(c-a)*f,b+(d-b)*f,.32);
+      }).every(Boolean))break;
+      group.push([(a+c)/2,.055,(b+d)/2,length+.34,.013,.34,-Math.atan2(d-b,c-a)]);
+     }
+     if(group.length===3){
+      signalBuses.push(...group);
+      vias.push([xA,.063,z1,.50,.017,.50,0],[xB,.063,z2,.50,.017,.50,0]);
+     }
+    }
+   }
+  }
+  for(const chip of obstacles.filter(o=>o.type==='box'&&o.name?.includes('chip'))){
+   for(const [x,z,sx,sz] of [[chip.x1-1.8,chip.z1-1.8,1,1],[chip.x2+1.8,chip.z1-1.8,-1,1],
+                          [chip.x1-1.8,chip.z2+1.8,1,-1],[chip.x2+1.8,chip.z2+1.8,-1,-1]]){
+    if(!safe(x,z,.5))continue;
+    silkscreen.push([x+sx*1.65,.049,z,3.3,.008,.24,0],
+                    [x,.049,z+sz*1.65,.24,.008,3.3,0]);
+   }
+  }
+  batch(root,signalBuses,0xd39d56,{metalness:.60,roughness:.32,name:'circuit-routed-signal-buses'});
+  batch(root,silkscreen,0x9abdb1,{metalness:0,roughness:.78,name:'circuit-component-silkscreen'});
   batch(root,traces,0x4d9d89,{metalness:.62,roughness:.35});
   batch(root,vias,0xc6a45b,{metalness:.75,roughness:.23});
   batch(root,chipPins,0xd5c69c,{metalness:.78,roughness:.24});

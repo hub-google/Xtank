@@ -35,3 +35,14 @@ test('chess inlays follow the square board on an arena wider than deep',async()=
   assert.ok(point.y>=0&&point.y<.08,'floor inlay cannot become a raised obstacle');
  }
 });
+
+test('desk notebook props and circuit signal buses are legible floor art without collision',()=>{
+ const desk=createMapSurfaceDetails('desk',WIDTH,DEPTH,MAPS.desk.obstacles);
+ const circuit=createMapSurfaceDetails('circuit',WIDTH,DEPTH,MAPS.circuit.obstacles);
+ assert.ok(desk.getObjectByName('desk-notebook-sheets')?.count>=2);
+ assert.ok(desk.getObjectByName('desk-paper-rules')?.count>=20);
+ assert.ok(circuit.getObjectByName('circuit-routed-signal-buses')?.count>=15);
+ assert.ok(circuit.getObjectByName('circuit-component-silkscreen')?.count>=16);
+ assert.equal(desk.userData.collidable,false);
+ assert.equal(circuit.userData.collidable,false);
+});
