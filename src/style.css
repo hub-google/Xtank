@@ -236,3 +236,16 @@
  /* The compact side wings and touch bar already show current equipment. */
  #hud #weaponList,#hud #itemList{display:none!important}
 }
+
+/* The same options can be opened without abandoning the active match. */
+#pauseBadge{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain}
+#pauseSettings{margin-top:9px;text-align:left;font-size:14px}
+#pauseSettings>summary{cursor:pointer;border:1px solid #73747a;border-radius:6px;padding:10px 12px;color:#f2eadb}
+#pauseSettingsContent #fullscreenMenu{display:none}
+#pauseSettingsContent .display-settings{flex-wrap:wrap}
+#pauseSettingsContent .web-audio-display label{flex:1 1 100%;white-space:normal}
+#pauseSettingsContent .web-audio-display input{flex:1;min-width:70px}
+#pauseSettingsContent .control-settings{padding:8px}
+#pauseSettingsContent .control-binding{min-width:0}
+#pauseSettingsContent .control-binding button{overflow-wrap:anywhere}
+@media(max-width:400px){#pauseSettingsContent .controls-grid{grid-template-columns:1fr}}
