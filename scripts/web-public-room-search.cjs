@@ -70,6 +70,26 @@ const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   assert.equal(await search.inputValue(),'nonexistent');
   await search.fill('');
   assert.equal(await results.getByRole('button').count(),2);
+  // Delay a genuine LAN reply, not a synthetic list, while the address changes.
+  const late=await session('Address switch');
+  let releaseReply;
+  const held=new Promise(resolve=>{
+   releaseReply=resolve;
+  });
+  await late.routeWebSocket(url=>url.port===String(host.port),ws=>{
+   const wire=ws.connectToServer();
+   wire.onMessage(message=>{
+    if(JSON.parse(message.toString()).type==='ROOMS')releaseReply(()=>ws.send(message));
+    else ws.send(message);
+   });
+  });
+  await late.locator('#listRoomsButton').click();
+  const sendReply=await Promise.race([held,wait(10000).then(()=>{throw Error('Did not receive genuine prior-server rooms');})]);
+  await late.locator('#serverAddress').fill('ws://127.0.0.1:1');
+  sendReply();
+  await wait(120);
+  assert.ok(await late.locator('#publicRoomList').isHidden(),'late prior-server reply must not repopulate rooms');
+  console.log('PASS genuine delayed prior-server room list remains hidden after switch');
   const mobile=await session('Mobile browser',true);
   await list(mobile);
   const mobileSearch=mobile.getByRole('searchbox',{name:'搜尋公開房間'});
