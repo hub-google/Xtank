@@ -14,6 +14,7 @@ import {createDeskLamp,createPencilVisual,createChipVisual,createCapacitorVisual
 import {createMuzzleFlash,visibleCombatEffect,effectStep,muzzleLocalPosition,createExplosionLayers,effectScreenRadius,guardedEffectOpacity} from './combat-fx.js';
 import {readPracticeGear} from './guest-gear.js';
 import {chessBoardTiles} from './map-geometry.js';
+import {radarContact,drawRadarSymbol,drawRadarLegend} from './radar-symbols.js';
 import {createChessPieceVisual} from './chess-piece-visuals.js';
 import {frameBudget,renderCadenceMs} from './frame-budget.js';
 import {GRAPHICS_PRESETS,loadGraphicsQuality,saveGraphicsQuality,loadHighContrast,saveHighContrast} from './graphics-settings.js';
@@ -1005,24 +1006,23 @@ function updateHUD(){
 function drawMap(){
   const canvas=el('minimap'),ctx=canvas.getContext('2d');const w=canvas.width,h=canvas.height;
   ctx.clearRect(0,0,w,h);ctx.fillStyle='#10293b';ctx.fillRect(0,0,w,h);
-  const sx=w/WIDTH,sz=h/DEPTH;
+  const sx=w/WIDTH,sz=(h-16)/DEPTH;
   ctx.fillStyle='#526078';
   for(const o of match.obstacles){
     if(o.type==='box')ctx.fillRect(o.x1*sx,o.z1*sz,(o.x2-o.x1)*sx,(o.z2-o.z1)*sz);
     else{ctx.beginPath();ctx.arc(o.x*sx,o.z*sz,o.r*sx,0,2*Math.PI);ctx.fill();}
   }
   if(match.mode==='FLAG_HOLD'&&!match.flag.respawn){
-    ctx.fillStyle='#ffdc42';ctx.beginPath();ctx.arc(match.flag.x*sx,match.flag.z*sz,4,0,2*Math.PI);ctx.fill();
+    drawRadarSymbol(ctx,'flag',match.flag.x*sx,match.flag.z*sz,'#ffdc42');
   }
   const own=match.tanks[0];
   for(const t of match.tanks){
-    if(!t.alive)continue;
-    const enemy=t.id!=='player'&&(match.mode==='FFA'||t.team!==own.team);
-    if(enemy&&Math.hypot(t.x-own.x,t.z-own.z)>60&&own.radarTime<=0&&!(own.kind==='A'&&own.abilityTime>0))continue;
-    if(enemy&&t.kind==='S'&&t.abilityTime>0)continue;
-    ctx.fillStyle=t.id==='player'?'#ffe46a':match.mode==='FFA'?'#ff7b70':'#'+TEAM_COLORS[t.team%TEAM_COLORS.length].toString(16).padStart(6,'0');
-    ctx.beginPath();ctx.arc(t.x*sx,t.z*sz,t.id==='player'?4:2.6,0,2*Math.PI);ctx.fill();
+    const symbol=radarContact(own,t,match.mode);
+    if(!symbol)continue;
+    const color=symbol==='self'?'#ffe46a':match.mode==='FFA'?'#ff7b70':'#'+TEAM_COLORS[t.team%TEAM_COLORS.length].toString(16).padStart(6,'0');
+    drawRadarSymbol(ctx,symbol,t.x*sx,t.z*sz,color);
   }
+  drawRadarLegend(ctx,w,h-16);
 }
 let savedLowPower=false;try{savedLowPower=sessionStorage.getItem('xtankLowPower')==='1';}catch{}
 let hudAccumulator=0,slowFrames=0,frameMs=0,qualityReduced=softwareGPU||savedLowPower;
