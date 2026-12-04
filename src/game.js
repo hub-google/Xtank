@@ -13,6 +13,7 @@ import {ceramicDimensions,notebookDimensions} from './desk-props.js';
 import {createDeskLamp,createPencilVisual,createChipVisual,createCapacitorVisual} from './arena-props.js';
 import {createMuzzleFlash,visibleCombatEffect,effectStep,muzzleLocalPosition,createExplosionLayers,effectScreenRadius,guardedEffectOpacity} from './combat-fx.js';
 import {readPracticeGear} from './guest-gear.js';
+import {hudItemState} from './hud-item-state.js';
 import {chessBoardTiles} from './map-geometry.js';
 import {createChessPieceVisual} from './chess-piece-visuals.js';
 import {frameBudget,renderCadenceMs} from './frame-budget.js';
@@ -965,14 +966,12 @@ function updateHUD(){
   const itemList=el('itemList'),slots=(p.itemSlots||DEFAULT_ITEM_SLOTS).slice(0,7);
   if(itemList){
     const markup=Array.from({length:7},(_,i)=>{
-      const id=slots[i],item=ITEMS[id],stock=p.itemsRemaining?.[id];
-      const remaining=stock===undefined?(id==='repair'?p.repair:id==='shield_cell'?p.shieldCells:null):stock;
-      const seconds=Math.ceil(p.itemCooldowns?.[id]||0);
-      const state=!item?'未裝備':remaining===0?'耗盡':seconds>0?seconds+'秒':'就緒';
-      return '<div class="item-slot '+(!item||remaining===0?'empty':seconds>0?'cooldown':'')+
+      const id=slots[i],item=ITEMS[id];
+      const state=hudItemState(p,item?id:null);
+      return '<div class="item-slot '+(state.empty?'empty':state.seconds>0?'cooldown':'')+
        (selectedItem===i+1?' selected':'')+'" data-item-slot="'+(i+1)+'">'+(item?equipmentIcon(id):'◇')+
-       ' '+displayCode(bindings['item'+(i+1)])+' '+(item?.name||'空槽')+'<small>'+state+
-       (remaining===null||remaining===undefined?'':' · '+remaining)+'</small></div>';
+       ' '+displayCode(bindings['item'+(i+1)])+' '+(item?.name||'空槽')+'<small>'+state.label+
+       (state.remaining===null?'':' · '+state.remaining)+'</small></div>';
     }).join('');
     if(itemList.dataset.lastMarkup!==markup){itemList.innerHTML=markup;itemList.dataset.lastMarkup=markup;}
   }
@@ -991,15 +990,18 @@ function updateHUD(){
     icon.dataset.asset=currentItemId||'empty';
   }
   el('hudItemName').textContent=activeItem?.name||'空槽';
-  const activeStock=p.itemsRemaining?.[currentItemId];
-  const itemStock=activeStock===undefined?(currentItemId==='repair'?p.repair:currentItemId==='shield_cell'?p.shieldCells:null):activeStock;
-  el('hudItemCount').textContent=!activeItem?'—':itemStock===null?'F'+selectedItem:'×'+itemStock;
+  const itemState=hudItemState(p,activeItem?currentItemId:null);
+  el('hudItemCount').textContent=!activeItem?'—':itemState.remaining===null?'F'+selectedItem:'×'+itemState.remaining;
   const touchItem=el('touchItemButton'),touchUse=el('touchUseItem');
   const touchLabel=activeItem?selectedItem+' '+activeItem.name:'選道具';
-  if(touchItem.textContent!==touchLabel)touchItem.textContent=touchLabel;
+  const touchStatus=itemState.label+(itemState.remaining===null?'':' · ×'+itemState.remaining);
+  const touchName=el('touchItemName'),touchState=el('touchItemState');
+  if(touchName.textContent!==touchLabel)touchName.textContent=touchLabel;
+  if(touchState.textContent!==touchStatus)touchState.textContent=touchStatus;
   touchItem.disabled=!slots.some(id=>Object.hasOwn(ITEMS,id));
-  touchItem.setAttribute('aria-label',activeItem?'切換道具，目前第 '+selectedItem+' 格 '+activeItem.name:'切換道具，目前未選用');
-  touchUse.disabled=!activeItem||itemStock===0||Boolean(p.itemCooldowns?.[currentItemId]>0);
+  const touchAria=activeItem?'切換道具，目前第 '+selectedItem+' 格 '+activeItem.name:'切換道具，目前未選用';
+  if(touchItem.getAttribute('aria-label')!==touchAria)touchItem.setAttribute('aria-label',touchAria);
+  touchUse.disabled=itemState.disabled;
   drawMap();
 }
 function drawMap(){
