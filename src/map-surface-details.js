@@ -64,6 +64,44 @@ export function createMapSurfaceDetails(mapId,width,depth,obstacles=[]){
     stickyNotes.push(onPage(.19*size,-.22*size,.066,size*.21,.014,size*.22));
    }
   }
+  // Two composed stationery groups bring desk-scale shapes into the first
+  // playable approaches. All layers are flush decorations, not new cover.
+  const unit=Math.min(width,depth)/300;
+  for(const {x,z,angle,hand} of [
+   {x:width*.17,z:depth*.38,angle:-.19,hand:1},
+   {x:width*.83,z:depth*.62,angle:Math.PI+.25,hand:-1}
+  ]){
+   // One conservative radius contains every rotated layer in the group.
+   if(!safe(x,z,19*unit))continue;
+   const c=Math.cos(angle),s=Math.sin(angle);
+   const layer=(target,u,v,y,w,d,h=.012)=>target.push([
+    x+(u*c+v*s)*unit,y,z+(-u*s+v*c)*unit,w*unit,h,d*unit,angle
+   ]);
+   // A broad stationery pad and its offset carbon copy, with baked thin
+   // contact edges using the same material batches as the existing floor.
+   layer(hairlines,-.16,.23,.024,23.5,17.5);
+   layer(sheets,1.5,-1.05,.041,21.6,15.6);
+   layer(sheets,-.7,.8,.058,21.8,15.7);
+   layer(paperRules,-8.55,.8,.070,1.5,15.66);
+   layer(paperRules,-5.25,-3.9,.070,3.1,.90);
+   layer(paperRules,-5.95,-2.55,.070,1.7,.31);
+   for(let i=0;i<5;i++){
+    const v=-1.3+i*1.72;
+    layer(paperRules,.15,v,.069,13.0,.12);
+    layer(paperRules,-6.95,v-.11,.070,.53,.53);
+    layer(paperRules,-3.75+(i%2)*.8,v-.43,.070,3.0+(i%2)*1.1,.29);
+   }
+   const tab=hand>0?6.2:-6.2;
+   layer(hairlines,3.4,tab*.81,.072,6.4,5.95,.010);
+   layer(stickyNotes,3.25,tab*.80,.082,6.15,5.7,.010);
+   for(let i=0;i<3;i++)layer(paperRules,3.12,tab*.80-1.30+i*1.15,.092,3.5-i*.55,.23,.007);
+   // Offset receipt and dark clip on the other side of the pad.
+   layer(hairlines,12.6,-4.75,.024,3.8,10.0);
+   layer(sheets,12.4,-4.95,.043,3.5,9.7);
+   for(let i=0;i<5;i++)layer(paperRules,12.45,-8.0+i*1.36,.055,2.1+(i%2)*.35,.16,.007);
+   layer(heads,-8.55,-4.9,.087,.92,2.05,.022);
+   layer(accents,-8.54,-4.9,.102,.32,1.37,.012);
+  }
   for(let i=0;i<850;i++){
    const x=4+random()*(width-8),z=4+random()*(depth-8);
    if(!safe(x,z,.75))continue;
