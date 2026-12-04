@@ -52,6 +52,16 @@ async function run(){
   await key.focus();
   await page.keyboard.press('Enter');
   assert.equal(await page.evaluate(()=>document.activeElement.dataset.bindingAction),'camera');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(()=>window.xtankDiagnostics().paused),true,'Esc cancels capture, not pause');
+  assert.equal(await page.evaluate(()=>window.xtankDiagnostics().controls.bindings.camera),'KeyC');
+  assert.equal(await key.textContent(),'C');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  assert.notEqual(await page.evaluate(()=>document.activeElement.dataset.bindingAction),'camera','Tab leaves binding capture and advances focus');
+  assert.equal(await page.evaluate(()=>window.xtankDiagnostics().controls.bindings.camera),'KeyC');
+  await key.focus();
+  await page.keyboard.press('Enter');
   await page.keyboard.press('ArrowUp');
   assert.equal(await page.evaluate(()=>window.xtankDiagnostics().controls.bindings.camera),'ArrowUp');
   assert.equal(await page.evaluate(()=>document.activeElement.dataset.bindingAction),'camera');
@@ -110,6 +120,9 @@ async function run(){
   await lan.locator('#advancedNetworkSetup summary').click();
   await lan.locator('#serverAddress').fill('ws://127.0.0.1:'+host.port);
   await lan.locator('#roomCapacity').selectOption('2');
+  await lan.locator('#modeSelect').selectOption('TDM');
+  await lan.locator('#roomMinutes').fill('1');
+  await lan.locator('#roomKillTarget').fill('1');
   await lan.locator('#makeRoomButton').click();
   await lan.locator('#startNetworkButton').click();
   await lan.waitForFunction(()=>window.xtankDiagnostics?.().match?.tick>.4,null,{timeout:65000});
@@ -119,7 +132,21 @@ async function run(){
   const lanTick=await lan.evaluate(()=>window.xtankDiagnostics().match.tick);
   await localMenu.locator('#graphicsQuality').selectOption('low');
   await lan.waitForFunction(t=>window.xtankDiagnostics().match.tick>t+.25&&window.xtankDiagnostics().paused,lanTick);
-  console.log('PASS localhost authoritative LAN tick continues while local settings are open');
+  await lan.locator('#resultMenu').waitFor({state:'visible',timeout:150000});
+  assert.ok(await lan.locator('#pauseBadge').isHidden());
+  assert.equal(await lan.locator('#startMenu #graphicsQuality').inputValue(),'low','natural server round end restores the settings to the lobby');
+  await lan.locator('#returnButton').click();
+  await lan.locator('#makeRoomButton').click();
+  await lan.locator('#startNetworkButton').click();
+  await lan.waitForFunction(()=>window.xtankDiagnostics().match?.tick>.4,null,{timeout:65000});
+  await lan.keyboard.press('Escape');
+  await localMenu.getByText('遊戲設定',{exact:true}).click();
+  await localMenu.locator('#graphicsQuality').waitFor({state:'visible'});
+  await host.close();host=null;
+  await lan.waitForFunction(()=>/斷線|連線中斷/.test(window.xtankDiagnostics().networkStatus));
+  await localMenu.getByRole('button',{name:'返回主畫面'}).click();
+  assert.equal(await lan.locator('#startMenu #graphicsQuality').inputValue(),'low','exit after a disconnected server restores the controls to the lobby');
+  console.log('PASS real localhost LAN clock, natural round-end restoration and disconnected server return');
  }finally{if(browser)await browser.close();server.kill('SIGTERM');if(host)await host.close();}
 }
 run().catch(error=>{console.error(error);process.exitCode=1;});
