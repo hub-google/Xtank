@@ -16,6 +16,7 @@ import {readPracticeGear} from './guest-gear.js';
 import {chessBoardTiles} from './map-geometry.js';
 import {createChessPieceVisual} from './chess-piece-visuals.js';
 import {frameBudget,renderCadenceMs} from './frame-budget.js';
+import {matchScoreboard} from './hud-scoreboard.js';
 import {GRAPHICS_PRESETS,loadGraphicsQuality,saveGraphicsQuality,loadHighContrast,saveHighContrast} from './graphics-settings.js';
 import {DEFAULT_BINDINGS,ACTION_LABELS,isAllowedCode,assignBinding,normalizeBindings,loadBindings,saveBindings,displayCode} from './controls.js';
 import * as THREE from 'three';
@@ -934,7 +935,6 @@ function updateRematchAvailability(){
   if(resultShown&&pending&&!el('resultStats').textContent.includes('獎勵結算中'))
     el('resultStats').textContent+='  /  獎勵結算中，請保留此畫面';
 }
-function timeFmt(t){const seconds=Math.ceil(t);return String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');}
 function updateHUD(){
   if(!match||!match.tanks.length)return;
   const p=match.tanks[0];
@@ -945,10 +945,18 @@ function updateHUD(){
   el('shieldBar').style.width=(100*p.shield/p.maxShield)+'%';
   const mode=match.mode==='FFA'?'個人死鬥':match.mode==='TDM'?'人頭數':'奪旗';
   el('matchInfo').textContent=mode+' · '+MAPS[match.mapId].name+' · '+match.tanks.length+' 台坦克';
-  const ffa=[...match.tanks].sort((a,b)=>b.score-a.score);
-  const score=match.mode==='FFA'?'你的擊殺 '+p.kills+'　|　榜首 '+ffa[0].score:
-    match.scores.map((score,i)=>(match.mode==='FLAG_HOLD'?(i===0?'紅':'藍'):'第'+(i+1)+'隊')+' '+score).join(' ／ ')+'　|　勝利目標 '+match.target;
-  el('scoreText').textContent=score+'　　'+(match.time===null?'不限時':timeFmt(match.time));
+  const score=matchScoreboard(match,p);
+  const scoreEntries=el('scoreEntries'),scoreKey=score.entries.join('|');
+  if(scoreEntries.dataset.current!==scoreKey){
+    scoreEntries.replaceChildren(...score.entries.map(text=>{
+      const cell=document.createElement('span');cell.className='score-entry';cell.textContent=text;return cell;
+    }));
+    scoreEntries.dataset.current=scoreKey;
+  }
+  const target=el('scoreTarget'),clock=el('scoreClock');
+  if(target.textContent!==score.target)target.textContent=score.target;
+  target.hidden=!score.target;
+  if(clock.textContent!==score.clock)clock.textContent=score.clock;
   if(!p.alive)el('statusText').textContent='重生倒數 '+Math.ceil(p.respawn)+' 秒';
   else if(performance.now()<lastHitUntil)el('statusText').textContent=lastHitText;
   else if(match.mode==='FLAG_HOLD'&&match.flag.holder===p.id)el('statusText').textContent='奪旗成功，帶回'+(p.team===0?'紅':'藍')+'隊基地得分';
