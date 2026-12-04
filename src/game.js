@@ -98,6 +98,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.45;
+renderer.domElement.tabIndex=-1;
 viewport.appendChild(renderer.domElement);
 const hemi = new THREE.HemisphereLight(0xc4e5ff,0x59442d,2.2); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffe7c4,3.4);
@@ -416,9 +417,12 @@ function clearBattleInput(){
 function setBattlePaused(value){
  if(!match||resultShown)return;
  if(contextLost&&!value)return;
- paused=Boolean(value);clearBattleInput();battleAudio.stopDrive();el('pauseBadge').hidden=!paused;
+ const menu=el('pauseBadge'),focusInMenu=menu.contains(document.activeElement);
+ paused=Boolean(value);clearBattleInput();battleAudio.stopDrive();menu.hidden=!paused;
  if(paused&&document.pointerLockElement)document.exitPointerLock();
  el('pauseTitle').textContent=online?'選單 · 連線對局持續進行':`暫停中 · 按 ${displayCode(bindings.pause)} 繼續`;
+ if(paused&&!focusInMenu)el('resumeButton').focus({preventScroll:true});
+ if(!paused&&focusInMenu)renderer.domElement.focus({preventScroll:true});
 }
 scene.add(camera);
 function refreshFirstPersonModel(kind){
@@ -1514,10 +1518,15 @@ el('hostServerButton').addEventListener('click',async()=>{
 });
 window.addEventListener('keydown',e=>{
   if(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable="true"]'))return;
-  if(match&&!resultShown&&(Object.values(bindings).includes(e.code)||fireKey(e.code)||e.code==='Escape'))e.preventDefault();
-  if(e.repeat&&(e.code==='Escape'||e.code===bindings.menu||e.code===bindings.useItem||e.code===bindings.pause||e.code===bindings.ability||
+  const pauseKey=e.code===bindings.pause||e.code===bindings.menu||e.code==='Escape';
+  // Paused buttons retain native keyboard activation and focus movement even
+  // if one of these keys is mapped to an action during combat.
+  if(paused&&e.target instanceof HTMLElement&&e.target.closest('#pauseBadge')&&
+    ['Space','Enter','NumpadEnter','Tab'].includes(e.code))return;
+  if(match&&!resultShown&&(pauseKey||(!paused&&(Object.values(bindings).includes(e.code)||fireKey(e.code)))))e.preventDefault();
+  if(e.repeat&&(pauseKey||e.code===bindings.useItem||e.code===bindings.ability||
     Object.keys(bindings).some(action=>(action.startsWith('item')||action==='camera')&&bindings[action]===e.code)))return;
-  if((e.code===bindings.pause||e.code===bindings.menu||e.code==='Escape')&&match&&!resultShown){setBattlePaused(!paused);return;}
+  if(pauseKey&&match&&!resultShown){setBattlePaused(!paused);return;}
   if(!match||paused||resultShown)return;
   keyboard.add(e.code);
   if(e.code===bindings.camera)cycleCamera();
