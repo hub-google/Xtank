@@ -32,7 +32,7 @@ import {createStudioReflection} from './tank-surface.js';
 import {placeFirstPersonModel} from './cockpit-framing.js';
 import {OnlineConnection} from './online.js';
 import {battleWeaponKeys,LEGACY_WEAPON_KEYS} from './weapon-loadout.js';
-import {Game, TANKS, WEAPONS, ITEMS, DEFAULT_ITEM_SLOTS, OBSTACLES, MAPS, WIDTH, DEPTH, MAP_SCALE, MAP_SCALE_Z} from './simulation.js';
+import {Game, TANKS, WEAPONS, ITEMS, DEFAULT_ITEM_SLOTS, OBSTACLES, MAPS, WIDTH, DEPTH, MAP_SCALE, MAP_SCALE_Z, flagSpawnCandidates} from './simulation.js';
 
 const el = id => document.getElementById(id);
 el('gameVersion').textContent='ALPHA '+appVersion+' / 單機・LAN・官方 WSS（需部署）';
@@ -62,9 +62,20 @@ function drawMapPreview(){
  for(const z of [6,13,19,26]){ctx.beginPath();ctx.arc(4*MAP_SCALE*sx,z*MAP_SCALE_Z*sz,3,0,Math.PI*2);ctx.fill();}
  ctx.fillStyle='#7cbdfc';
  for(const z of [6,13,19,26]){ctx.beginPath();ctx.arc(44*MAP_SCALE*sx,z*MAP_SCALE_Z*sz,3,0,Math.PI*2);ctx.fill();}
- ctx.fillStyle='#ffe07a';ctx.beginPath();ctx.arc(WIDTH/2*sx,DEPTH/2*sz,4,0,Math.PI*2);ctx.fill();
+ const isFlag=el('modeSelect')?.value==='FLAG_HOLD';
+ const flagLegend=el('mapPreviewFlagLegend');
+ if(isFlag){
+  ctx.fillStyle='#ffe07a';
+  for(const [x,z] of flagSpawnCandidates(MAPS[id].obstacles)){
+   ctx.beginPath();ctx.arc(x*sx,z*sz,4,0,Math.PI*2);ctx.fill();
+  }
+  canvas.setAttribute('aria-describedby',flagLegend.id);
+ }else canvas.removeAttribute('aria-describedby');
+ flagLegend.hidden=!isFlag;
+ canvas.setAttribute('aria-label',isFlag?'地圖障礙、出生位置與旗幟可能出現的位置預覽':'地圖障礙與出生位置預覽');
 }
 el('mapSelect')?.addEventListener('change',drawMapPreview);
+el('modeSelect')?.addEventListener('change',drawMapPreview);
 drawMapPreview();
 const viewport = el('viewport');
 const scene = new THREE.Scene();
