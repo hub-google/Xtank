@@ -13,9 +13,12 @@ import {ceramicDimensions,notebookDimensions} from './desk-props.js';
 import {createDeskLamp,createPencilVisual,createChipVisual,createCapacitorVisual} from './arena-props.js';
 import {createMuzzleFlash,visibleCombatEffect,effectStep,muzzleLocalPosition,createExplosionLayers,effectScreenRadius,guardedEffectOpacity} from './combat-fx.js';
 import {readPracticeGear} from './guest-gear.js';
+import {hudItemState} from './hud-item-state.js';
 import {chessBoardTiles} from './map-geometry.js';
+import {radarContact,drawRadarSymbol,drawRadarLegend} from './radar-symbols.js';
 import {createChessPieceVisual} from './chess-piece-visuals.js';
 import {frameBudget,renderCadenceMs} from './frame-budget.js';
+import {matchScoreboard} from './hud-scoreboard.js';
 import {GRAPHICS_PRESETS,loadGraphicsQuality,saveGraphicsQuality,loadHighContrast,saveHighContrast} from './graphics-settings.js';
 import {DEFAULT_BINDINGS,ACTION_LABELS,isAllowedCode,assignBinding,normalizeBindings,loadBindings,saveBindings,displayCode} from './controls.js';
 import * as THREE from 'three';
@@ -934,7 +937,6 @@ function updateRematchAvailability(){
   if(resultShown&&pending&&!el('resultStats').textContent.includes('獎勵結算中'))
     el('resultStats').textContent+='  /  獎勵結算中，請保留此畫面';
 }
-function timeFmt(t){const seconds=Math.ceil(t);return String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');}
 function updateHUD(){
   if(!match||!match.tanks.length)return;
   const p=match.tanks[0];
@@ -945,10 +947,18 @@ function updateHUD(){
   el('shieldBar').style.width=(100*p.shield/p.maxShield)+'%';
   const mode=match.mode==='FFA'?'個人死鬥':match.mode==='TDM'?'人頭數':'奪旗';
   el('matchInfo').textContent=mode+' · '+MAPS[match.mapId].name+' · '+match.tanks.length+' 台坦克';
-  const ffa=[...match.tanks].sort((a,b)=>b.score-a.score);
-  const score=match.mode==='FFA'?'你的擊殺 '+p.kills+'　|　榜首 '+ffa[0].score:
-    match.scores.map((score,i)=>(match.mode==='FLAG_HOLD'?(i===0?'紅':'藍'):'第'+(i+1)+'隊')+' '+score).join(' ／ ')+'　|　勝利目標 '+match.target;
-  el('scoreText').textContent=score+'　　'+(match.time===null?'不限時':timeFmt(match.time));
+  const score=matchScoreboard(match,p);
+  const scoreEntries=el('scoreEntries'),scoreKey=score.entries.join('|');
+  if(scoreEntries.dataset.current!==scoreKey){
+    scoreEntries.replaceChildren(...score.entries.map(text=>{
+      const cell=document.createElement('span');cell.className='score-entry';cell.textContent=text;return cell;
+    }));
+    scoreEntries.dataset.current=scoreKey;
+  }
+  const target=el('scoreTarget'),clock=el('scoreClock');
+  if(target.textContent!==score.target)target.textContent=score.target;
+  target.hidden=!score.target;
+  if(clock.textContent!==score.clock)clock.textContent=score.clock;
   if(!p.alive)el('statusText').textContent='重生倒數 '+Math.ceil(p.respawn)+' 秒';
   else if(performance.now()<lastHitUntil)el('statusText').textContent=lastHitText;
   else if(match.mode==='FLAG_HOLD'&&match.flag.holder===p.id)el('statusText').textContent='奪旗成功，帶回'+(p.team===0?'紅':'藍')+'隊基地得分';
@@ -965,14 +975,12 @@ function updateHUD(){
   const itemList=el('itemList'),slots=(p.itemSlots||DEFAULT_ITEM_SLOTS).slice(0,7);
   if(itemList){
     const markup=Array.from({length:7},(_,i)=>{
-      const id=slots[i],item=ITEMS[id],stock=p.itemsRemaining?.[id];
-      const remaining=stock===undefined?(id==='repair'?p.repair:id==='shield_cell'?p.shieldCells:null):stock;
-      const seconds=Math.ceil(p.itemCooldowns?.[id]||0);
-      const state=!item?'未裝備':remaining===0?'耗盡':seconds>0?seconds+'秒':'就緒';
-      return '<div class="item-slot '+(!item||remaining===0?'empty':seconds>0?'cooldown':'')+
+      const id=slots[i],item=ITEMS[id];
+      const state=hudItemState(p,item?id:null);
+      return '<div class="item-slot '+(state.empty?'empty':state.seconds>0?'cooldown':'')+
        (selectedItem===i+1?' selected':'')+'" data-item-slot="'+(i+1)+'">'+(item?equipmentIcon(id):'◇')+
-       ' '+displayCode(bindings['item'+(i+1)])+' '+(item?.name||'空槽')+'<small>'+state+
-       (remaining===null||remaining===undefined?'':' · '+remaining)+'</small></div>';
+       ' '+displayCode(bindings['item'+(i+1)])+' '+(item?.name||'空槽')+'<small>'+state.label+
+       (state.remaining===null?'':' · '+state.remaining)+'</small></div>';
     }).join('');
     if(itemList.dataset.lastMarkup!==markup){itemList.innerHTML=markup;itemList.dataset.lastMarkup=markup;}
   }
@@ -991,38 +999,40 @@ function updateHUD(){
     icon.dataset.asset=currentItemId||'empty';
   }
   el('hudItemName').textContent=activeItem?.name||'空槽';
-  const activeStock=p.itemsRemaining?.[currentItemId];
-  const itemStock=activeStock===undefined?(currentItemId==='repair'?p.repair:currentItemId==='shield_cell'?p.shieldCells:null):activeStock;
-  el('hudItemCount').textContent=!activeItem?'—':itemStock===null?'F'+selectedItem:'×'+itemStock;
+  const itemState=hudItemState(p,activeItem?currentItemId:null);
+  el('hudItemCount').textContent=!activeItem?'—':itemState.remaining===null?'F'+selectedItem:'×'+itemState.remaining;
   const touchItem=el('touchItemButton'),touchUse=el('touchUseItem');
   const touchLabel=activeItem?selectedItem+' '+activeItem.name:'選道具';
-  if(touchItem.textContent!==touchLabel)touchItem.textContent=touchLabel;
+  const touchStatus=itemState.label+(itemState.remaining===null?'':' · ×'+itemState.remaining);
+  const touchName=el('touchItemName'),touchState=el('touchItemState');
+  if(touchName.textContent!==touchLabel)touchName.textContent=touchLabel;
+  if(touchState.textContent!==touchStatus)touchState.textContent=touchStatus;
   touchItem.disabled=!slots.some(id=>Object.hasOwn(ITEMS,id));
-  touchItem.setAttribute('aria-label',activeItem?'切換道具，目前第 '+selectedItem+' 格 '+activeItem.name:'切換道具，目前未選用');
-  touchUse.disabled=!activeItem||itemStock===0||Boolean(p.itemCooldowns?.[currentItemId]>0);
+  const touchAria=activeItem?'切換道具，目前第 '+selectedItem+' 格 '+activeItem.name:'切換道具，目前未選用';
+  if(touchItem.getAttribute('aria-label')!==touchAria)touchItem.setAttribute('aria-label',touchAria);
+  touchUse.disabled=itemState.disabled;
   drawMap();
 }
 function drawMap(){
   const canvas=el('minimap'),ctx=canvas.getContext('2d');const w=canvas.width,h=canvas.height;
   ctx.clearRect(0,0,w,h);ctx.fillStyle='#10293b';ctx.fillRect(0,0,w,h);
-  const sx=w/WIDTH,sz=h/DEPTH;
+  const sx=w/WIDTH,sz=(h-16)/DEPTH;
   ctx.fillStyle='#526078';
   for(const o of match.obstacles){
     if(o.type==='box')ctx.fillRect(o.x1*sx,o.z1*sz,(o.x2-o.x1)*sx,(o.z2-o.z1)*sz);
     else{ctx.beginPath();ctx.arc(o.x*sx,o.z*sz,o.r*sx,0,2*Math.PI);ctx.fill();}
   }
   if(match.mode==='FLAG_HOLD'&&!match.flag.respawn){
-    ctx.fillStyle='#ffdc42';ctx.beginPath();ctx.arc(match.flag.x*sx,match.flag.z*sz,4,0,2*Math.PI);ctx.fill();
+    drawRadarSymbol(ctx,'flag',match.flag.x*sx,match.flag.z*sz,'#ffdc42');
   }
   const own=match.tanks[0];
   for(const t of match.tanks){
-    if(!t.alive)continue;
-    const enemy=t.id!=='player'&&(match.mode==='FFA'||t.team!==own.team);
-    if(enemy&&Math.hypot(t.x-own.x,t.z-own.z)>60&&own.radarTime<=0&&!(own.kind==='A'&&own.abilityTime>0))continue;
-    if(enemy&&t.kind==='S'&&t.abilityTime>0)continue;
-    ctx.fillStyle=t.id==='player'?'#ffe46a':match.mode==='FFA'?'#ff7b70':'#'+TEAM_COLORS[t.team%TEAM_COLORS.length].toString(16).padStart(6,'0');
-    ctx.beginPath();ctx.arc(t.x*sx,t.z*sz,t.id==='player'?4:2.6,0,2*Math.PI);ctx.fill();
+    const symbol=radarContact(own,t,match.mode);
+    if(!symbol)continue;
+    const color=symbol==='self'?'#ffe46a':match.mode==='FFA'?'#ff7b70':'#'+TEAM_COLORS[t.team%TEAM_COLORS.length].toString(16).padStart(6,'0');
+    drawRadarSymbol(ctx,symbol,t.x*sx,t.z*sz,color);
   }
+  drawRadarLegend(ctx,w,h-16);
 }
 let savedLowPower=false;try{savedLowPower=sessionStorage.getItem('xtankLowPower')==='1';}catch{}
 let hudAccumulator=0,slowFrames=0,frameMs=0,qualityReduced=softwareGPU||savedLowPower;

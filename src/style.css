@@ -212,7 +212,23 @@
 #pauseBadge{max-width:calc(100vw - 24px);width:min(380px,calc(100vw - 24px));text-align:center;font-size:clamp(16px,2.5vw,22px);border:1px solid #8b8270;background:#17191ef5;border-radius:12px;padding:20px 24px}
 #pauseBadge p{margin:0 0 14px;line-height:1.45;color:#f2eadb}#pauseBadge .secondary{margin-top:9px}
 
+/* Keep the running clock and target independent of the team-list width. */
+.score-entries,.score-details{display:inline-flex;align-items:center;gap:.35em}
+.score-entry{white-space:nowrap}
+.score-entry+.score-entry::before{content:"／";margin-inline-end:.2em}
+.score-details{margin-inline-start:.9em}
+.score-details #scoreClock{margin-inline-start:.35em;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(pointer:coarse){
+ #hud #scoreText{display:grid;justify-items:center;gap:3px;white-space:normal;max-width:min(72vw,270px);overflow:visible;text-overflow:clip;line-height:1.2}
+ #hud .score-entries{justify-content:center;flex-wrap:wrap}
+ #hud .score-entry{padding:1px 3px;background:#26374a;border-radius:3px}
+ #hud .score-entry+.score-entry::before{content:none}
+ #hud .score-details{margin-inline-start:0;white-space:nowrap}
+}
+
 #touchControls button:disabled{opacity:.52;pointer-events:none}
+#touchItemName,#touchItemState{display:block;line-height:1.15}
+#touchItemState{margin-top:2px;font-size:9px;font-weight:650;white-space:nowrap}
 @media(pointer:coarse) and (max-height:450px) and (orientation:landscape){
  .touch-pad{grid-template-rows:repeat(3,42px);grid-template-columns:repeat(3,42px);gap:2px}
  #touchControls .touch-pad button{min-width:42px;min-height:42px}
