@@ -1,5 +1,6 @@
 // Headless, deterministic rules core. All numbers are prototype proposals, not original game data.
 import {planGroundRoute,walkableSegment} from './navigation.js';
+import {itemAvailability} from './item-availability.js';
 export const WIDTH=300, DEPTH=300, TANK_SIZE=1.5, RADIUS=TANK_SIZE/2;
 export const MAP_SCALE=WIDTH/48, MAP_SCALE_Z=DEPTH/32;
 const enlarge=o=>o.type==='box'?{...o,x1:o.x1*MAP_SCALE,x2:o.x2*MAP_SCALE,z1:o.z1*MAP_SCALE_Z,z2:o.z2*MAP_SCALE_Z,height:o.height*1.75}:{...o,x:o.x*MAP_SCALE,z:o.z*MAP_SCALE_Z,r:o.r*MAP_SCALE,height:o.height*1.75};
@@ -345,17 +346,16 @@ export class Game {
     if(!t||!t.alive||this.ended||!Number.isInteger(index)||index<1||index>7)return false;
     const item=(t.itemSlots||DEFAULT_ITEM_SLOTS)[index-1];
     if(!Object.hasOwn(ITEMS,item))return false;
-    if(t.itemsRemaining&&(t.itemsRemaining[item]||0)<=0)return false;
+    if(itemAvailability(t,item).reason)return false;
     t.itemCooldowns??={};
-    if((t.itemCooldowns[item]||0)>0)return false;
     const enemies=()=>this.tanks.filter(other=>other.alive&&other.id!==t.id&&(this.mode==='FFA'||other.team!==t.team));
     const nearest=()=>enemies().sort((a,b)=>Math.hypot(a.x-t.x,a.z-t.z)-Math.hypot(b.x-t.x,b.z-t.z))[0];
     if(item==='repair'){
-      if(t.repair<=0||t.hp>=t.maxHp)return false;
+      if(t.hp>=t.maxHp)return false;
       t.hp=Math.min(t.maxHp,t.hp+30);t.repair--;
       this.events.push({type:'repair',id:t.id,x:t.x,z:t.z});
     }else if(item==='shield_cell'){
-      if(t.shieldCells<=0||t.shield>=t.maxShield)return false;
+      if(t.shield>=t.maxShield)return false;
       t.shield=Math.min(t.maxShield,t.shield+35);t.shieldCells--;
       this.events.push({type:'shield',id:t.id,x:t.x,z:t.z});
     }else if(item==='speed_boost'){
