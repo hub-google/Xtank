@@ -41,28 +41,35 @@ function drawMapPreview(){
  if(!canvas||!MAPS[id])return;
  el('mapPreviewTitle').textContent=MAPS[id].name+'（俯視障礙示意）';
  const ctx=canvas.getContext('2d');if(!ctx)return;
- const w=canvas.width,h=canvas.height,sx=w/WIDTH,sz=h/DEPTH;
- ctx.clearRect(0,0,w,h);ctx.fillStyle=id==='chess'?'#e1d5bc':id==='circuit'?'#183b3c':'#735844';
+ // Contain the world at one scale in the existing wide preview footprint.
+ const scale=Math.min(canvas.width/WIDTH,canvas.height/DEPTH);
+ const w=WIDTH*scale,h=DEPTH*scale;
+ ctx.fillStyle='#182d45';ctx.fillRect(0,0,canvas.width,canvas.height);
+ ctx.save();
+ ctx.translate((canvas.width-w)/2,(canvas.height-h)/2);
+ ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();
+ ctx.fillStyle=id==='chess'?'#e1d5bc':id==='circuit'?'#183b3c':'#735844';
  ctx.fillRect(0,0,w,h);
  if(id==='chess')for(const tile of chessBoardTiles(WIDTH,DEPTH)){
   ctx.fillStyle=tile.dark?'#45576b':'#ecdfc7';
-  ctx.fillRect((tile.x-tile.size/2)*sx,(tile.z-tile.size/2)*sz,tile.size*sx,tile.size*sz);
+  ctx.fillRect((tile.x-tile.size/2)*scale,(tile.z-tile.size/2)*scale,tile.size*scale,tile.size*scale);
  }
  ctx.strokeStyle='#f2e5d955';ctx.lineWidth=.5;
- for(let x=0;x<=WIDTH;x+=8){ctx.beginPath();ctx.moveTo(x*sx,0);ctx.lineTo(x*sx,h);ctx.stroke();}
- for(let z=0;z<=DEPTH;z+=8){ctx.beginPath();ctx.moveTo(0,z*sz);ctx.lineTo(w,z*sz);ctx.stroke();}
+ for(let x=0;x<=WIDTH;x+=8){ctx.beginPath();ctx.moveTo(x*scale,0);ctx.lineTo(x*scale,h);ctx.stroke();}
+ for(let z=0;z<=DEPTH;z+=8){ctx.beginPath();ctx.moveTo(0,z*scale);ctx.lineTo(w,z*scale);ctx.stroke();}
  ctx.fillStyle=id==='circuit'?'#74d4bb':'#293d50';
  for(const obstacle of MAPS[id].obstacles){
   ctx.beginPath();
-  if(obstacle.type==='circle')ctx.ellipse(obstacle.x*sx,obstacle.z*sz,obstacle.r*sx,obstacle.r*sz,0,0,Math.PI*2);
-  else ctx.rect(obstacle.x1*sx,obstacle.z1*sz,(obstacle.x2-obstacle.x1)*sx,(obstacle.z2-obstacle.z1)*sz);
+  if(obstacle.type==='circle')ctx.ellipse(obstacle.x*scale,obstacle.z*scale,obstacle.r*scale,obstacle.r*scale,0,0,Math.PI*2);
+  else ctx.rect(obstacle.x1*scale,obstacle.z1*scale,(obstacle.x2-obstacle.x1)*scale,(obstacle.z2-obstacle.z1)*scale);
   ctx.fill();
  }
  ctx.fillStyle='#ff998b';
- for(const z of [6,13,19,26]){ctx.beginPath();ctx.arc(4*MAP_SCALE*sx,z*MAP_SCALE_Z*sz,3,0,Math.PI*2);ctx.fill();}
+ for(const z of [6,13,19,26]){ctx.beginPath();ctx.arc(4*MAP_SCALE*scale,z*MAP_SCALE_Z*scale,3,0,Math.PI*2);ctx.fill();}
  ctx.fillStyle='#7cbdfc';
- for(const z of [6,13,19,26]){ctx.beginPath();ctx.arc(44*MAP_SCALE*sx,z*MAP_SCALE_Z*sz,3,0,Math.PI*2);ctx.fill();}
- ctx.fillStyle='#ffe07a';ctx.beginPath();ctx.arc(WIDTH/2*sx,DEPTH/2*sz,4,0,Math.PI*2);ctx.fill();
+ for(const z of [6,13,19,26]){ctx.beginPath();ctx.arc(44*MAP_SCALE*scale,z*MAP_SCALE_Z*scale,3,0,Math.PI*2);ctx.fill();}
+ ctx.fillStyle='#ffe07a';ctx.beginPath();ctx.arc(WIDTH/2*scale,DEPTH/2*scale,4,0,Math.PI*2);ctx.fill();
+ ctx.restore();
 }
 el('mapSelect')?.addEventListener('change',drawMapPreview);
 drawMapPreview();
@@ -691,7 +698,9 @@ function handleEvents(events){
     const effectStart=sparks.length;
     const own=e.id==='player'||e.owner==='player';
     const player=match?.tanks.find(t=>t.id==='player'),source=match?.tanks.find(t=>t.id===(e.owner||e.id));
-    if(!document.hidden&&!contextLost)battleAudio.event(e,own,eventAudibility(e,player,source,own));
+    // Both local and remote cues use the tank in the current engine snapshot.
+    if(!document.hidden&&!contextLost)battleAudio.event(e,own,eventAudibility(e,player,source,own),
+      e.type==='ability'?TANKS[source?.kind]?.ability:undefined);
     if(e.type==='fire'){
       const colors={hurricane:0xffb45b,death_knight:0xff526e,vulcan:0xfff2cc,plasma:0x769cff,chemical:0x56ffc7,ion_missile:0x58eaff,mine:0xf0d44e,flak:0xffb24c,tomahawk:0xff7357};
       const t=match?.tanks.find(t=>t.id===e.owner);
