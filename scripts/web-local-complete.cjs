@@ -98,8 +98,9 @@ function assert(value,message){if(!value)throw Error(message)}
      const gl=canvas.getContext('webgl2');
      if(!gl||gl.isContextLost()||!gl.getContextAttributes()?.preserveDrawingBuffer)
       throw Error('Garage WebGL buffer unavailable: '+tank);
-     if(canvas.width<120||canvas.height<100||!canvas.getClientRects().length)
-      throw Error('Garage canvas missing or too small: '+tank);
+     const box=canvas.getBoundingClientRect();
+     if(canvas.width<120||canvas.height<100||box.width<=0||box.height<=0||getComputedStyle(canvas).visibility!=='visible')
+      throw Error('Garage canvas hidden or too small: '+tank);
      const sample=document.createElement('canvas');
      sample.width=24;sample.height=16;
      const ctx=sample.getContext('2d',{willReadFrequently:true});
