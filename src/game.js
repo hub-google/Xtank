@@ -367,17 +367,19 @@ function persistBindings(){
 function renderBindings(){
  const editor=el('controlsEditor');
  if(!editor)return;
+ const focusedAction=editor.contains(document.activeElement)?document.activeElement.dataset.bindingAction:null;
  editor.replaceChildren();
  for(const [action,label] of Object.entries(ACTION_LABELS)){
   const row=document.createElement('div');
   row.className='control-binding';
   const name=document.createElement('span');name.textContent=label;
   const button=document.createElement('button');
-  button.type='button';button.className='secondary';
+  button.type='button';button.className='secondary';button.dataset.bindingAction=action;
   button.textContent=waitingForBinding===action?'請按新按鍵…':displayCode(bindings[action]);
   button.setAttribute('aria-label','修改'+label+'的快捷鍵');
   button.addEventListener('click',()=>{waitingForBinding=action;renderBindings()});
   row.append(name,button);editor.append(row);
+  if(focusedAction===action)button.focus({preventScroll:true});
  }
  const hint=el('controlHint');
  if(hint)hint.textContent=`${displayCode(bindings.forward)}/${displayCode(bindings.left)}/${displayCode(bindings.backward)}/${displayCode(bindings.right)} 移動 · ${displayCode(bindings.fire)}/左鍵射擊 · ${displayCode(bindings.useItem)}/右鍵使用所選道具 · 武器／道具快捷鍵見欄位 · ${displayCode(bindings.ability)} 技能 · ${displayCode(bindings.camera)} 視角 · ${displayCode(bindings.menu)} 選單`;
@@ -390,6 +392,7 @@ el('resetControlBindings')?.addEventListener('click',()=>{
 });
 window.addEventListener('keydown',event=>{
  if(!waitingForBinding)return;
+ if(event.code==='Tab'){waitingForBinding=null;renderBindings();return;}
  event.preventDefault();event.stopImmediatePropagation();
  if(event.code==='Escape'){waitingForBinding=null;renderBindings();return}
  if(!isAllowedCode(event.code))return;
@@ -1190,6 +1193,26 @@ el('againButton').addEventListener('click',()=>{
 el('returnButton').addEventListener('click',goHome);
 
 function onlineStatus(message){el('networkStatus').textContent=message;if(match&&online&&message.includes('斷線'))el('statusText').textContent=message;}
+let publicRooms=[],roomListAddress='';
+function renderPublicRooms(){
+ const query=el('publicRoomSearch').value.trim().toLowerCase();
+ const matches=publicRooms.filter(room=>[room.name||'公開房間',room.roomId].some(value=>
+  String(value??'').toLowerCase().includes(query)));
+ el('publicRoomSearchStatus').textContent=!publicRooms.length?'沒有開放中的公開房間':
+  !matches.length?'找不到符合搜尋的公開房間':(query?'找到 '+matches.length+' 間公開房間':'');
+ el('publicRoomResults').replaceChildren(...matches.map(room=>{
+  const button=document.createElement('button');button.type='button';button.className='secondary';
+  button.textContent=(room.name||'公開房間')+' · '+(room.ruleClass==='standard'?'標準競技':'經典成長')+' · '+(room.region||'區域未設定')+' · '+room.roomId+' · '+room.mode+' · '+(MAPS[room.mapId]?.name||room.mapId)+' · '+room.players+'/'+room.capacity+' 人 · '+(room.mode==='FLAG_HOLD'?room.flagTarget+' 旗勝利':room.killTarget+' 擊殺勝利');
+  button.addEventListener('click',()=>{
+   el('roomCode').value=room.roomId;
+   el('roomPassword').value='';
+   el('publicRoomList').hidden=true;
+   establishNetwork('JOIN');
+  });
+  return button;
+ }));
+}
+el('publicRoomSearch').addEventListener('input',renderPublicRooms);
 function onlineMessage(msg){
  if(msg.type==='NETWORK_LATENCY'){
   const meter=el('networkLatency');
@@ -1282,22 +1305,11 @@ function onlineMessage(msg){
     return;
   }
   if(msg.type==='ROOMS'){
-    const list=el('publicRoomList');list.replaceChildren();list.hidden=false;
-    const title=document.createElement('p');title.textContent='公開房間（點選加入）';list.append(title);
-    const rooms=Array.isArray(msg.rooms)?msg.rooms:[];
-    if(!rooms.length){const empty=document.createElement('p');empty.textContent='沒有開放中的公開房間';list.append(empty);}
-    for(const room of rooms){
-      const button=document.createElement('button');button.type='button';button.className='secondary';
-      button.textContent=(room.name||'公開房間')+' · '+(room.ruleClass==='standard'?'標準競技':'經典成長')+' · '+(room.region||'區域未設定')+' · '+room.roomId+' · '+room.mode+' · '+(MAPS[room.mapId]?.name||room.mapId)+' · '+room.players+'/'+room.capacity+' 人 · '+(room.mode==='FLAG_HOLD'?room.flagTarget+' 旗勝利':room.killTarget+' 擊殺勝利');
-      button.addEventListener('click',()=>{
-        el('roomCode').value=room.roomId;
-        el('roomPassword').value='';
-        el('publicRoomList').hidden=true;
-        establishNetwork('JOIN');
-      });
-      list.append(button);
-    }
-    onlineStatus('已取得 '+rooms.length+' 間公開房間');return;
+    if(roomListAddress!==el('serverAddress').value.trim())return;
+    publicRooms=Array.isArray(msg.rooms)?msg.rooms:[];
+    renderPublicRooms();
+    el('publicRoomList').hidden=false;
+    onlineStatus('已取得 '+publicRooms.length+' 間公開房間');return;
   }
  if(msg.type==='ERROR'){
   if(msg.code==='GLOBAL_CHAT_MUTED'||msg.code==='ROOM_CHAT_MUTED'){
@@ -1458,7 +1470,12 @@ for(const id of ['roomCapacity','roomTeamCount','mapSelect','modeSelect','roomMi
  el(id).addEventListener('change',()=>{if(el('localRoomPanel')&&!el('localRoomPanel').hidden)openLocalRoom();});
 }
 const updateRoomEntry=()=>{
- const connected=Boolean(el('serverAddress').value.trim());
+ const address=el('serverAddress').value.trim();
+ const connected=Boolean(address);
+ if(address!==roomListAddress){
+  roomListAddress='';publicRooms=[];el('publicRoomSearch').value='';
+  renderPublicRooms();el('publicRoomList').hidden=true;
+ }
  el('makeRoomButton').textContent=connected?'建立多人房間':'建立本機 AI 房間';
  for(const id of ['joinRoomButton','quickMatchButton','listRoomsButton','spectateRoomButton','roomCodeField','roomPasswordField','createRoomPasswordField'])
   el(id).hidden=!connected;
@@ -1475,7 +1492,10 @@ el('spectateRoomButton').addEventListener('click',()=>{
  establishNetwork('SPECTATE');
 });
 el('joinRoomButton').addEventListener('click',()=>establishNetwork('JOIN'));
- el('listRoomsButton').addEventListener('click',()=>establishNetwork('LIST_ROOMS'));
+ el('listRoomsButton').addEventListener('click',()=>{
+  roomListAddress=el('serverAddress').value.trim();
+  establishNetwork('LIST_ROOMS');
+ });
  el('quickMatchButton').addEventListener('click',()=>establishNetwork('QUICK_MATCH'));
  el('readyNetworkButton').addEventListener('click',()=>online?.send({type:'READY',ready:!networkReady}));
 el('roomMuteButton').addEventListener('click',()=>online?.send({type:'MODERATE',action:'mute',seconds:300,targetId:el('roomModerationTarget').value}));
@@ -1678,6 +1698,37 @@ Object.defineProperty(window,'xtankDiagnostics',{value:()=>JSON.parse(JSON.strin
  events:qaEvents,networkFrames:qaNetworkFrames,networkStatus:el('networkStatus').textContent,screen:match?.tanks.map(t=>{const v=new THREE.Vector3(t.x,.84,t.z).project(camera);return {id:t.id,x:(v.x+1)*innerWidth/2,y:(1-v.y)*innerHeight/2,visible:v.z<1};}),render:{calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
  frame:renderer.info.render.frame,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures},camera:camera.position.toArray()
 })),writable:false});
+
+// Move the existing preferences panel, leaving anchors at its live lobby
+// location. The same controls, storage and listeners serve both screens.
+const pauseSettings=el('pauseSettings'),settingsHome=[];
+const keySettings=el('controlsEditor').closest('.control-settings');
+let lobbyKeySettingsExpanded;
+function restoreLobbySettings(){
+ if(!settingsHome.length)return;
+ if(waitingForBinding){waitingForBinding=null;renderBindings();}
+ for(const {section,anchor} of settingsHome.splice(0))anchor.replaceWith(section);
+ keySettings.open=lobbyKeySettingsExpanded;
+}
+pauseSettings.addEventListener('toggle',()=>{
+ if(!pauseSettings.open||el('pauseBadge').hidden){restoreLobbySettings();return;}
+ if(settingsHome.length)return;
+ lobbyKeySettingsExpanded=keySettings.open;
+ keySettings.open=false;
+ for(const section of [el('masterVolume').closest('.web-audio-display'),el('graphicsQuality').closest('.display-settings'),keySettings]){
+  const anchor=document.createComment('settings home');
+  section.replaceWith(anchor);
+  el('pauseSettingsContent').append(section);
+  settingsHome.push({section,anchor});
+ }
+});
+// Match exit, round end and network transitions already all hide the menu.
+new MutationObserver(()=>{
+ if(el('pauseBadge').hidden){
+  pauseSettings.open=false;
+  restoreLobbySettings();
+ }
+}).observe(el('pauseBadge'),{attributes:true,attributeFilter:['hidden']});
 
 el('resumeButton').addEventListener('click',()=>setBattlePaused(false));
 el('pauseHomeButton').addEventListener('click',goHome);

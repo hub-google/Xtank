@@ -120,3 +120,13 @@
 /* Public practice entry is intentional, unlike the local QA-only anonymous account. */
 .xtank-account-layer[data-screen="login"] #xtankGuestContinue:not([hidden]){display:block!important;width:100%;min-height:44px;margin-top:10px;background:#252e33!important;border:1px solid #65717a!important;color:#edf3f6!important;font-weight:700}
 .xtank-account-layer[data-screen="login"] #xtankGuestContinue:not([hidden]):focus-visible{outline:2px solid var(--ui-accent);outline-offset:2px}
+
+.public-room-search{display:grid;gap:.35rem;max-width:28rem;margin:.6rem 0}
+.public-room-search input{width:100%;min-width:0;padding:.55rem;color:inherit;background:#121314;border:1px solid #666;border-radius:4px}
+#publicRoomResults button{overflow-wrap:anywhere}
+@media(max-width:670px){
+ #onlineOptions .network-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #onlineOptions .network-grid select{width:100%;min-width:0}
+ #onlineOptions .network-buttons{flex-wrap:wrap}
+ #onlineOptions .network-buttons button{flex:1 1 8rem;min-width:0;width:auto}
+}
