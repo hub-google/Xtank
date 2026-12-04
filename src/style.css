@@ -213,6 +213,8 @@
 #pauseBadge p{margin:0 0 14px;line-height:1.45;color:#f2eadb}#pauseBadge .secondary{margin-top:9px}
 
 #touchControls button:disabled{opacity:.52;pointer-events:none}
+#touchItemName,#touchItemState{display:block;line-height:1.15}
+#touchItemState{margin-top:2px;font-size:9px;font-weight:650;white-space:nowrap}
 @media(pointer:coarse) and (max-height:450px) and (orientation:landscape){
  .touch-pad{grid-template-rows:repeat(3,42px);grid-template-columns:repeat(3,42px);gap:2px}
  #touchControls .touch-pad button{min-width:42px;min-height:42px}

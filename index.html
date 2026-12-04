@@ -40,11 +40,11 @@
         </div>
         <div class="touch-actions">
           <button data-touch="weapon" type="button">切換武器</button>
-          <button data-touch="useItem" id="touchUseItem" type="button">使用道具</button><button data-touch="ability" type="button">技能</button>
+          <button data-touch="useItem" id="touchUseItem" type="button" aria-describedby="touchItemState">使用道具</button><button data-touch="ability" type="button">技能</button>
           <button data-touch="fire" class="touch-fire" type="button">射擊</button>
           <button data-touch="pause" type="button">暫停</button>
           <button data-touch="camera" id="touchCameraButton" type="button">視角</button>
-          <button data-touch="nextItem" id="touchItemButton" type="button">選道具</button>
+          <button data-touch="nextItem" id="touchItemButton" type="button" aria-describedby="touchItemState"><span id="touchItemName">選道具</span><small id="touchItemState">未裝備</small></button>
         </div>
       </div>
     </section>
