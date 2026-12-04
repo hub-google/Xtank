@@ -86,8 +86,32 @@ function assert(value,message){if(!value)throw Error(message)}
   for(const id of ['X','A','H','M','D','O','R','S']){
    await check('garage-'+id,async()=>{
     await page.selectOption('#xtankGaragePreview select',id);
-    await page.waitForTimeout(160);
-    await page.locator('#xtankGaragePreview canvas').screenshot({path:output+'/tank-'+id+'.png'});
+    // This artifact is only the garage canvas. Read its existing preserved
+    // WebGL buffer after the selected model has had a rendering frame, without
+    // queueing a browser scroll/stability check and another compositor copy.
+    const frame=await page.waitForFunction(async tank=>{
+     const select=document.querySelector('#xtankGaragePreview select');
+     const canvas=document.querySelector('#xtankGaragePreview canvas');
+     if(!canvas||select?.value!==tank)return false;
+     await new Promise(requestAnimationFrame);
+     if(!canvas.isConnected||select.value!==tank)return false;
+     const gl=canvas.getContext('webgl2');
+     if(!gl||gl.isContextLost()||!gl.getContextAttributes()?.preserveDrawingBuffer)
+      throw Error('Garage WebGL buffer unavailable: '+tank);
+     if(canvas.width<120||canvas.height<100||!canvas.getClientRects().length)
+      throw Error('Garage canvas missing or too small: '+tank);
+     const sample=document.createElement('canvas');
+     sample.width=24;sample.height=16;
+     const ctx=sample.getContext('2d',{willReadFrequently:true});
+     ctx.drawImage(canvas,0,0,24,16);
+     const pixels=ctx.getImageData(0,0,24,16).data, colors=new Set();
+     for(let i=0;i<pixels.length;i+=4)colors.add((pixels[i]<<16)|(pixels[i+1]<<8)|pixels[i+2]);
+     if(colors.size<24)throw Error('Garage canvas is blank: '+tank);
+     return canvas.toDataURL('image/png');
+    },id,{timeout:30000});
+    const png=await frame.jsonValue(), prefix='data:image/png;base64,';
+    assert(typeof png==='string'&&png.startsWith(prefix),'Garage screenshot missing PNG: '+id);
+    fs.writeFileSync(output+'/tank-'+id+'.png',Buffer.from(png.slice(prefix.length),'base64'));
    });
   }
   assert(errors.length===0,'Browser JS exceptions: '+errors.join('; '));
