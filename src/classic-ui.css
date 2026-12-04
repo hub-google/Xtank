@@ -118,14 +118,15 @@
  #hud .classic-hud-right .classic-hud-name{right:112px}
  #hud .classic-radar-frame{position:absolute;left:12px;bottom:122px;width:clamp(145px,15vw,198px);height:clamp(105px,11vw,142px);padding:3px;background:linear-gradient(135deg,#f6f8f8,#747b7d 24%,#161c20 75%,#abb3b6);border:3px ridge #c1cace;border-radius:5px;box-shadow:0 2px 7px #000c}
  #hud #minimap{position:static!important;display:block;width:100%!important;height:100%!important;aspect-ratio:auto!important;background:#131c20;border:2px solid #536e77;border-radius:0}
- #hud .weapons.classic-weapon-console{position:absolute;right:12px!important;left:auto!important;bottom:122px!important;transform:none!important;display:block;width:clamp(172px,17vw,225px)!important;max-width:none;height:clamp(114px,13vw,166px);padding:4px;border:4px ridge #bfc7c9;border-radius:5px;background:linear-gradient(135deg,#8f999d,#171d1f 20%,#080b0d 85%,#6a7277)!important;white-space:normal}
+ #hud .weapons.classic-weapon-console{position:absolute;right:12px!important;left:auto!important;bottom:122px!important;transform:none!important;display:block;width:clamp(172px,17vw,225px)!important;max-width:none;height:auto;padding:4px;border:4px ridge #bfc7c9;border-radius:5px;background:linear-gradient(135deg,#8f999d,#171d1f 20%,#080b0d 85%,#6a7277)!important;white-space:normal}
  #hud .classic-bank-title{font-size:10px;font-weight:800;color:#dbe4e6;background:#232b2c;text-align:center;line-height:14px}
  #hud .classic-bank-title small{font-size:9px;color:#b5c5c5}
- #hud #weaponList{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:24px;gap:1px!important;max-width:none!important;overflow:hidden}
- #hud #weaponList .slot{display:flex!important;min-width:0;max-width:none!important;min-height:0;max-height:24px;padding:1px 2px!important;align-items:center;justify-content:flex-start;font-size:10px!important;line-height:1;gap:2px;border:1px solid #747d80;background:#1b2225!important;border-radius:0!important;white-space:nowrap}
- #hud #weaponList .slot .equipment-icon{width:18px;height:18px;margin:0}
- #hud #weaponList .slot .weapon-name{max-width:42px;white-space:nowrap;overflow:hidden;text-overflow:clip;font-size:8px!important}
- #hud #weaponList .slot small{display:none}
+ /* One instrument row per actual slot, with room for its full label and observed ammunition. */
+ #hud #weaponList{display:grid!important;grid-template-columns:minmax(0,1fr);grid-auto-rows:clamp(17px,2.7vh,23px);gap:1px!important;max-width:none!important;overflow:hidden}
+ #hud #weaponList .slot{display:flex!important;min-width:0;max-width:none!important;min-height:0;padding:0 5px!important;align-items:center;gap:4px;border:1px solid #747d80;background:#1b2225!important;border-radius:0!important;font-size:10px!important;line-height:1;white-space:nowrap}
+ #hud #weaponList .slot .equipment-icon{width:16px;height:16px;flex:0 0 16px;margin:0}
+ #hud #weaponList .slot .weapon-name{flex:1 1 auto;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px!important}
+ #hud #weaponList .slot small{flex:0 0 auto;margin:0;color:#aabdd1;font-size:9px;font-variant-numeric:tabular-nums}
  #hud #weaponList .slot.selected{border-color:#f2e34a!important;box-shadow:inset 0 -2px #f7df48!important}
  #hud .classic-item-bank-title{display:none}
  #hud #itemList{display:none!important}
@@ -242,7 +243,6 @@
  #hud .classic-bank-title{background:#27394a;color:#dfebf0}
  #hud #weaponList .slot{background:#1c2a36!important;border-color:#4f677b}
  #hud #weaponList .slot.selected{border-color:#e6c478!important;box-shadow:inset 0 -2px #e6c478!important}
- #hud #weaponList .slot .weapon-name{font-size:9px!important;text-overflow:ellipsis}
  #hud .stats{
  background:#14212dea!important;border:1px solid #8294a4!important;box-shadow:0 2px 6px #0008
  }
