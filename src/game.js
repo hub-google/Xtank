@@ -966,8 +966,15 @@ function updateRematchAvailability(){
     el('resultStats').textContent+='  /  獎勵結算中，請保留此畫面';
 }
 function updateHUD(){
-  if(!match||!match.tanks.length)return;
-  const p=match.tanks[0];
+  const p=match?.tanks[0];
+  // Own applied battle state only: standard/LAN practice and spectators never
+  // borrow the garage value or a followed opponent's upgrade.
+  const level=!spectating&&p?.id==='player'?p.upgrades?.collision:null;
+  const collision=el('hudCollisionUpgrade');
+  const collisionText=Number.isInteger(level)&&level>0?'碰撞傷害 Lv.'+level:'';
+  if(collision.textContent!==collisionText)collision.textContent=collisionText;
+  collision.hidden=!collisionText;
+  if(!p)return;
   if(firstPersonKind!==p.kind)refreshFirstPersonModel(p.kind);
   el('hpText').textContent=Math.ceil(p.hp)+'/'+p.maxHp;
   el('shieldText').textContent=Math.ceil(p.shield)+'/'+p.maxShield;
@@ -1417,6 +1424,7 @@ function onlineMessage(msg){
   paused=false;resultShown=false;accum=0;
   keyboard.clear();mouseFireHeld=false;fireHeld=false;fireQueued=false;itemQueue=0;abilityQueue=false;
   selectedWeapon=officialWeaponAllowlist?Math.max(0,weaponKeys.findIndex(k=>officialWeaponAllowlist.has(k))):0;selectedItem=1;
+  el('hudCollisionUpgrade').hidden=true;
   el('startMenu').hidden=true;el('resultMenu').hidden=true;el('hud').hidden=false;
   el('battleChat').hidden=spectating;
   el('pauseBadge').hidden=true;
