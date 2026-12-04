@@ -1,6 +1,7 @@
 const {spawn}=require('node:child_process');
 const fs=require('node:fs');
 const {chromium}=require('playwright');
+const {captureBattleScreenshot}=require('./battle-screenshot.cjs');
 const result=[];fs.mkdirSync('feature-results',{recursive:true});
 async function main(){
  const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4173','--strictPort','--base','/Xtank/'],{stdio:'ignore'});
@@ -11,6 +12,7 @@ async function main(){
   browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl','--disable-dev-shm-usage']});
   const page=await browser.newPage({viewport:{width:1366,height:768}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const evidence=(name)=>captureBattleScreenshot(page,{path:'feature-results/'+name+'.png'});
   const wait=(fn,arg=null)=>page.waitForFunction(fn,arg,{timeout:45000});
   const start=async(kind='X',capacity=8,evidence=false)=>{
    await page.goto(url+(evidence?'&qa_effects=1':''),{waitUntil:'domcontentloaded'});
@@ -36,7 +38,7 @@ async function main(){
     await page.keyboard.down('Control');
     try{await wait(k=>window.xtankDiagnostics().events.some(e=>e.type==='fire'&&e.owner==='player'&&e.weapon===k),weapon)}
     finally{await page.keyboard.up('Control')}
-    await page.screenshot({path:'feature-results/weapon-'+weapon+'.png'});
+    await evidence('weapon-'+weapon);
    });
   }
   for(const [weapon,name] of [['flak','高射炮'],['flak_2','高射炮 II'],['flak_3','高射炮 III'],['tomahawk','戰斧飛彈'],["emp","EMP 電磁炮"],["fireball","火球飛彈"],["assassin","刺客飛彈"],["ion_cannon","離子炮"],["blade","刀鋒機炮"],["laser","雷射炮"],["skull_thunder","骷髏雷射"],["roller","滾輪炮"],["napalm","凝固汽油彈"],["humming_missile","蜂鳴飛彈"],["harpoon_missile","魚叉飛彈"],["nuke","核彈高射炮"],["cloaking_mine","隱形地雷"],["nitromethane","硝基甲烷彈"]]){
@@ -47,7 +49,7 @@ async function main(){
     if(!(await page.locator('#weaponList').innerText()).includes(name))throw Error('Missing new weapon HUD label');
     await page.keyboard.down('Control');
     try{await wait(k=>window.xtankDiagnostics().events.some(e=>e.type==='fire'&&e.owner==='player'&&e.weapon===k),weapon)}finally{await page.keyboard.up('Control');}
-    await page.screenshot({path:'feature-results/weapon-'+weapon+'.png'});
+    await evidence('weapon-'+weapon);
    });
   }
   await page.evaluate(()=>localStorage.removeItem('xtank_practice_gear_v1'));
@@ -56,7 +58,7 @@ async function main(){
    await check('camera-'+(i+1),async()=>{
     await page.keyboard.press('c');
     await wait(i=>document.getElementById('cameraModeBadge').textContent.includes('視角 '+i+'/2'),i===0?2:1);
-    await page.screenshot({path:'feature-results/camera-'+(i===0?'overhead':'near')+'.png'});
+    await evidence('camera-'+(i===0?'overhead':'near'));
    });
   }
   // Each item needs a fresh, living player; a previous five-minute bot match
@@ -66,7 +68,7 @@ async function main(){
     await start();
     await page.keyboard.press(key);await page.keyboard.press('Space');
     await wait(type=>window.xtankDiagnostics().events.some(e=>e.type===type&&e.id==='player'),event);
-    await page.screenshot({path:'feature-results/item-'+event+'.png'});
+    await evidence('item-'+event);
    });
   }
   // Healing and shields require actual damage: drive toward the other team;
@@ -89,7 +91,7 @@ async function main(){
     await wait(({field,max})=>{const t=window.xtankDiagnostics()?.match?.tanks?.[0];return t&&t.alive&&t[field]<t[max]}, {field,max});
     await page.keyboard.press(key);await page.keyboard.press('Space');
     await wait(type=>window.xtankDiagnostics().events.some(e=>e.type===type&&e.id==='player'),event);
-    await page.screenshot({path:'feature-results/item-'+event+'.png'});
+    await evidence('item-'+event);
    });
   }
   // Exercise all five advanced consumables via the real keyboard controls.
@@ -134,7 +136,7 @@ async function main(){
      if(item==='slow')return enemy.slowTime>0;
      return false;
     },{item,startingHp,startingAmmo});
-    await page.screenshot({path:'feature-results/item-'+item+'.png',timeout:45000});
+    await evidence('item-'+item);
    });
   }
   await page.evaluate(()=>localStorage.removeItem('xtank_practice_gear_v1'));
@@ -144,7 +146,7 @@ async function main(){
     await wait(()=>window.xtankDiagnostics().events.some(e=>e.type==='ability'&&e.id==='player'));
     const p=await page.evaluate(()=>window.xtankDiagnostics().match.tanks[0]);
     if(p.abilityTime<=0||p.abilityCooldown<=0||p.hp>=p.maxHp)throw Error('Ability state not applied');
-    await page.screenshot({path:'feature-results/ability-'+ability+'.png'});
+    await evidence('ability-'+ability);
    });
   }
   await check('actual-browser-player-kills-active-npc',async()=>{
@@ -161,11 +163,11 @@ async function main(){
    await page.keyboard.down('Control');
    try{while(Date.now()<until){const a=await aim();if(a&&a.hp<65){await page.keyboard.press('F1');await page.keyboard.press('Space');}
     const result=await page.evaluate(()=>{const d=window.xtankDiagnostics();return {hit:d.events.some(e=>e.type==='hit'&&e.owner==='player'&&e.id!=='player'&&e.hpDamage>0),death:d.events.some(e=>e.type==='death'&&e.owner==='player'&&e.id!=='player'),kills:d.match.tanks[0].kills};});
-    if(result.hit&&!firstHit){firstHit=true;await page.screenshot({path:'feature-results/npc-hit.png'});}
+    if(result.hit&&!firstHit){firstHit=true;await evidence('npc-hit');}
     if(result.death&&result.kills>0){death=true;break;}await page.waitForTimeout(50);
    }}finally{await page.keyboard.up('Control');}
    if(!firstHit||!death)throw Error('Browser failed actual NPC damage/kill: '+JSON.stringify({firstHit,death}));
-   await page.screenshot({path:'feature-results/npc-kill.png'});
+   await evidence('npc-kill');
    const frames=await page.evaluate(()=>window.xtankCombatFrames());
    const metadata=[];
    for(const {image,...entry} of frames){
