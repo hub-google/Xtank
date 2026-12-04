@@ -367,17 +367,19 @@ function persistBindings(){
 function renderBindings(){
  const editor=el('controlsEditor');
  if(!editor)return;
+ const focusedAction=editor.contains(document.activeElement)?document.activeElement.dataset.bindingAction:null;
  editor.replaceChildren();
  for(const [action,label] of Object.entries(ACTION_LABELS)){
   const row=document.createElement('div');
   row.className='control-binding';
   const name=document.createElement('span');name.textContent=label;
   const button=document.createElement('button');
-  button.type='button';button.className='secondary';
+  button.type='button';button.className='secondary';button.dataset.bindingAction=action;
   button.textContent=waitingForBinding===action?'請按新按鍵…':displayCode(bindings[action]);
   button.setAttribute('aria-label','修改'+label+'的快捷鍵');
   button.addEventListener('click',()=>{waitingForBinding=action;renderBindings()});
   row.append(name,button);editor.append(row);
+  if(focusedAction===action)button.focus({preventScroll:true});
  }
  const hint=el('controlHint');
  if(hint)hint.textContent=`${displayCode(bindings.forward)}/${displayCode(bindings.left)}/${displayCode(bindings.backward)}/${displayCode(bindings.right)} 移動 · ${displayCode(bindings.fire)}/左鍵射擊 · ${displayCode(bindings.useItem)}/右鍵使用所選道具 · 武器／道具快捷鍵見欄位 · ${displayCode(bindings.ability)} 技能 · ${displayCode(bindings.camera)} 視角 · ${displayCode(bindings.menu)} 選單`;
@@ -390,6 +392,7 @@ el('resetControlBindings')?.addEventListener('click',()=>{
 });
 window.addEventListener('keydown',event=>{
  if(!waitingForBinding)return;
+ if(event.code==='Tab'){waitingForBinding=null;renderBindings();return;}
  event.preventDefault();event.stopImmediatePropagation();
  if(event.code==='Escape'){waitingForBinding=null;renderBindings();return}
  if(!isAllowedCode(event.code))return;
@@ -1678,6 +1681,37 @@ Object.defineProperty(window,'xtankDiagnostics',{value:()=>JSON.parse(JSON.strin
  events:qaEvents,networkFrames:qaNetworkFrames,networkStatus:el('networkStatus').textContent,screen:match?.tanks.map(t=>{const v=new THREE.Vector3(t.x,.84,t.z).project(camera);return {id:t.id,x:(v.x+1)*innerWidth/2,y:(1-v.y)*innerHeight/2,visible:v.z<1};}),render:{calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
  frame:renderer.info.render.frame,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures},camera:camera.position.toArray()
 })),writable:false});
+
+// Move the existing preferences panel, leaving anchors at its live lobby
+// location. The same controls, storage and listeners serve both screens.
+const pauseSettings=el('pauseSettings'),settingsHome=[];
+const keySettings=el('controlsEditor').closest('.control-settings');
+let lobbyKeySettingsExpanded;
+function restoreLobbySettings(){
+ if(!settingsHome.length)return;
+ if(waitingForBinding){waitingForBinding=null;renderBindings();}
+ for(const {section,anchor} of settingsHome.splice(0))anchor.replaceWith(section);
+ keySettings.open=lobbyKeySettingsExpanded;
+}
+pauseSettings.addEventListener('toggle',()=>{
+ if(!pauseSettings.open||el('pauseBadge').hidden){restoreLobbySettings();return;}
+ if(settingsHome.length)return;
+ lobbyKeySettingsExpanded=keySettings.open;
+ keySettings.open=false;
+ for(const section of [el('masterVolume').closest('.web-audio-display'),el('graphicsQuality').closest('.display-settings'),keySettings]){
+  const anchor=document.createComment('settings home');
+  section.replaceWith(anchor);
+  el('pauseSettingsContent').append(section);
+  settingsHome.push({section,anchor});
+ }
+});
+// Match exit, round end and network transitions already all hide the menu.
+new MutationObserver(()=>{
+ if(el('pauseBadge').hidden){
+  pauseSettings.open=false;
+  restoreLobbySettings();
+ }
+}).observe(el('pauseBadge'),{attributes:true,attributeFilter:['hidden']});
 
 el('resumeButton').addEventListener('click',()=>setBattlePaused(false));
 el('pauseHomeButton').addEventListener('click',goHome);
