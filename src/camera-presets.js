@@ -17,12 +17,23 @@ export const CAMERA_VIEWS=Object.freeze({
  4:Object.freeze({name:'第一人稱・近距',distance:-.3,height:1.2}),
  2:Object.freeze({name:'第一人稱・俯視',distance:8,height:22})
 });
-export function cameraPose(player,mode){
+// Shorten only the overhead camera's backward offset at the board edge.
+// Keep the target, height and horizontal heading unchanged: clipping one
+// axis independently would yaw the view away from the aim near a corner.
+function overheadDistance(player,dx,dz,distance,arena){
+ const margin=.5;
+ const room=(center,direction,extent)=>direction>0
+  ? (extent-margin-center)/direction
+  : direction<0?(margin-center)/direction:Infinity;
+ return Math.max(0,Math.min(distance,room(player.x,dx,arena.width),room(player.z,dz,arena.depth)));
+}
+export function cameraPose(player,mode,arena=null){
  if(!CAMERA_MODES.includes(mode))throw Error('INVALID_CAMERA_MODE');
  const preset=CAMERA_VIEWS[mode],angle=normalizeAimYaw(player.aimYaw||0);
  const dx=Math.sin(angle),dz=Math.cos(angle);
+ const distance=mode===2&&arena?overheadDistance(player,dx,dz,preset.distance,arena):preset.distance;
  return {
-  position:{x:player.x+dx*preset.distance,y:preset.height,z:player.z+dz*preset.distance},
+  position:{x:player.x+dx*distance,y:preset.height,z:player.z+dz*distance},
   target:mode===4?{x:player.x-dx*15,y:1.2,z:player.z-dz*15}:{x:player.x-dx*5,y:0,z:player.z-dz*5}
  };
 }

@@ -405,6 +405,7 @@ const fireKey=code=>code===bindings.fire||(bindings.fire==='ControlLeft'&&code==
 const useSelectedItem=()=>{if(match&&!paused&&!resultShown&&selectedItem<=7)itemQueue=selectedItem;};
 const raycaster=new THREE.Raycaster(), ground=new THREE.Plane(new THREE.Vector3(0,1,0),-.2), cursor=new THREE.Vector3();
 const cameraTarget=new THREE.Vector3(WIDTH/2,0,DEPTH/2);
+const cameraArena=Object.freeze({width:WIDTH,depth:DEPTH});
 const cameraRaycaster=new THREE.Raycaster();
 let cameraMode=4; // The first-person view is the default.
 let fpsYaw=0,firstPersonModel=null,firstPersonKind=null,needsSpawnAim=false;
@@ -457,7 +458,7 @@ function updateFollowCamera(player,dt){
   camera.lookAt(cameraTarget);
   return;
  }
- const pose=cameraPose({...player,aimYaw:fpsYaw},cameraMode);
+ const pose=cameraPose({...player,aimYaw:fpsYaw},cameraMode,cameraArena);
  const desired=new THREE.Vector3(pose.position.x,pose.position.y,pose.position.z);
  const target=new THREE.Vector3(pose.target.x,pose.target.y,pose.target.z);
  cameraTarget.lerp(target,Math.min(1,dt*5.2));
