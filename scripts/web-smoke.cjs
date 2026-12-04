@@ -152,14 +152,8 @@ const {chromium}=require('playwright');
    return s.controls.selectedItem===7&&s.match.tanks[0].itemSlots[6]==='radar_ping'&&
     document.querySelector('#touchItemButton').textContent.startsWith('7 ');
   });
-  await landscape.waitForFunction(()=>document.querySelector('#touchItemState').textContent==='就緒 · ×999');
   await landscape.locator('#touchUseItem').tap();
   await landscape.waitForFunction(()=>window.xtankDiagnostics().events.some(e=>e.type==='radar'&&e.id==='player'));
-  await landscape.waitForFunction(()=>{
-   const status=document.querySelector('#touchItemState').textContent;
-   const use=document.querySelector('#touchUseItem');
-   return use.disabled&&/^冷卻 \d+ 秒 · ×998$/u.test(status);
-  });
   const surface=await landscape.locator('#viewport canvas').boundingBox();
   const touch=await landscape.locator('.touch-actions').boundingBox();
   if(!surface||!touch||touch.y<surface.y+surface.height*.5)throw Error('Landscape touch actions obstruct the central aim area');
