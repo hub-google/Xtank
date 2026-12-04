@@ -63,7 +63,7 @@ jobs:
       - name: 安裝測試用 Chromium
         run: |
           npm install --no-save --no-audit --no-fund playwright
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps --only-shell chromium
       - name: 實際啟動網頁並操作遊戲
         run: npm run test:web
       - name: 武器、道具與 NPC 實戰驗收
@@ -123,7 +123,7 @@ jobs:
       - name: 安裝 Chromium
         run: |
           npm install --no-save --no-audit --no-fund playwright
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps --only-shell chromium
       - name: 八種坦克與三張地圖視覺截圖（候選驗收素材）
         run: node scripts/web-visual.cjs
       - name: 保存坦克四方向、三圖雙解析度截圖
@@ -225,7 +225,7 @@ jobs:
         run: |
           npm ci --no-audit --no-fund || npm install --no-audit --no-fund
           npm install --no-save --no-audit --no-fund playwright
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps --only-shell chromium
           node scripts/web-live-login.cjs
       - name: 保存正式網站截圖
         if: always() && steps.freshness.outputs.current == 'true'
