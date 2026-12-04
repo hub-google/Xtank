@@ -217,4 +217,6 @@
  .touch-pad{grid-template-rows:repeat(3,42px);grid-template-columns:repeat(3,42px);gap:2px}
  #touchControls .touch-pad button{min-width:42px;min-height:42px}
  .touch-actions{grid-template-columns:repeat(4,minmax(48px,1fr))}
+ /* The compact side wings and touch bar already show current equipment. */
+ #hud #weaponList,#hud #itemList{display:none!important}
 }

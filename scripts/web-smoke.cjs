@@ -157,6 +157,8 @@ const {chromium}=require('playwright');
   const surface=await landscape.locator('#viewport canvas').boundingBox();
   const touch=await landscape.locator('.touch-actions').boundingBox();
   if(!surface||!touch||touch.y<surface.y+surface.height*.5)throw Error('Landscape touch actions obstruct the central aim area');
+  if(await landscape.locator('#weaponList').isVisible()||await landscape.locator('#itemList').isVisible())
+   throw Error('Landscape equipment strips obstruct the aim area');
   await landscape.screenshot({path:'test-results/mobile-landscape-slot7.png'});
   await landscapeContext.close();
   const fallback=await browser.newPage();
