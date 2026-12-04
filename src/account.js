@@ -387,9 +387,20 @@ function guestPanel(){
  if(tab==='garage'){
   content.innerHTML=nav+'<section class="xtank-account-panel"><h2>八款坦克 · 練習機庫</h2><p>選擇後會套用下一場單機對戰。可拖曳旋轉預覽；正式升級需登入。</p><div id="xtankGaragePreview" class="xtank-garage-preview" role="group" aria-label="坦克 3D 模型預覽"></div><div class="xtank-card-grid">'+
    Object.entries(TANKS).map(([id,v])=>'<article><h3>'+id+'-TANK</h3><p>生命 '+v.hp+'／護盾 '+v.shield+'／速度 '+v.speed+'</p><p>技能 '+v.ability+'</p><button type="button" data-guest-tank="'+id+'">選用 '+id+'-TANK</button></article>').join('')+'</div></section>';
-  try{disposeGaragePreview=mountGaragePreview($('#xtankGaragePreview'),$('#tankSelect').value,kind=>{const select=$('#tankSelect');select.value=kind;select.dispatchEvent(new Event('change',{bubbles:true}));msg('已選擇 '+kind+'-TANK')})}
+  const selectPracticeTank=kind=>{
+   const select=$('#tankSelect');select.value=kind;select.dispatchEvent(new Event('change',{bubbles:true}));
+   msg('已選用 '+kind+'-TANK');
+  };
+  try{disposeGaragePreview=mountGaragePreview($('#xtankGaragePreview'),$('#tankSelect').value,selectPracticeTank)}
   catch(error){$('#xtankGaragePreview').textContent='此裝置無法啟動預覽：'+error.message}
-  content.querySelectorAll('[data-guest-tank]').forEach(b=>b.addEventListener('click',()=>{const select=$('#tankSelect');select.value=b.dataset.guestTank;select.dispatchEvent(new Event('change',{bubbles:true}));draw();msg('已選用 '+b.dataset.guestTank+'-TANK')}));
+  content.querySelectorAll('[data-guest-tank]').forEach(button=>button.addEventListener('click',()=>{
+   const kind=button.dataset.guestTank,previewSelect=$('#xtankGaragePreview select');
+   // Keep the current canvas, comparison angle and focused card in place.
+   if(previewSelect){
+    previewSelect.value=kind;
+    previewSelect.dispatchEvent(new Event('change',{bubbles:true}));
+   }else selectPracticeTank(kind);
+  }));
  }else if(tab==='inventory'){
   content.innerHTML=nav+'<section class="xtank-account-panel"><h2>武器／道具練習配裝</h2><p>本機儲存，直接套用下一場練習；不代表正式帳號庫存。</p><form id="xtankGuestGearForm"><label>主要出戰武器<select name="weapon">'+
   GUEST_WEAPONS.map(([id,name])=>'<option value="'+id+'" '+(gear.weapon===id?'selected':'')+'>'+name+'</option>').join('')+
