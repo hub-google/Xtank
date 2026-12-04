@@ -252,3 +252,28 @@
  .xtank-account-dialog .classic-roster-screen .vehicle-card{grid-template-rows:77px 27px;min-height:106px!important}
  .classic-roster-screen .vehicle-thumb{height:77px!important}
 }
+
+/* On narrow portrait touch screens, reserve a real row for status above
+   touch controls, rather than guessing how tall dynamically wrapped buttons are. */
+@media(pointer:coarse) and (orientation:portrait) and (max-width:700px){
+ #hud{
+  display:grid;grid-template-columns:minmax(0,1fr) 148px minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr) auto auto;align-items:end;
+ }
+ #hud .classic-hud-wing{
+  position:relative;grid-row:2;align-self:stretch;bottom:auto;left:auto;right:auto;
+  height:auto;width:min(calc(100% - 8px),132px);min-width:0;margin:0 4px;padding:4px;
+ }
+ #hud .classic-hud-left{grid-column:1;justify-self:start}
+ #hud .classic-hud-right{grid-column:3;justify-self:end}
+ #hud .classic-hud-name{display:block;padding-top:2px;overflow-wrap:anywhere}
+ #hud .weapons.classic-weapon-console{
+  position:relative;grid-area:2 / 2;bottom:auto;left:auto;right:auto;transform:none;
+  min-width:0;width:auto;
+ }
+ #hud #touchControls{position:relative;grid-area:3 / 1 / 4 / -1;bottom:auto}
+}
+
+@media(pointer:coarse) and (orientation:portrait) and (max-width:359px){
+ #hud .classic-hud-meter-title{flex-direction:column;gap:1px;line-height:1.15}
+}
