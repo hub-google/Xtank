@@ -691,7 +691,9 @@ function handleEvents(events){
     const effectStart=sparks.length;
     const own=e.id==='player'||e.owner==='player';
     const player=match?.tanks.find(t=>t.id==='player'),source=match?.tanks.find(t=>t.id===(e.owner||e.id));
-    if(!document.hidden&&!contextLost)battleAudio.event(e,own,eventAudibility(e,player,source,own));
+    // Both local and remote cues use the tank in the current engine snapshot.
+    if(!document.hidden&&!contextLost)battleAudio.event(e,own,eventAudibility(e,player,source,own),
+      e.type==='ability'?TANKS[source?.kind]?.ability:undefined);
     if(e.type==='fire'){
       const colors={hurricane:0xffb45b,death_knight:0xff526e,vulcan:0xfff2cc,plasma:0x769cff,chemical:0x56ffc7,ion_missile:0x58eaff,mine:0xf0d44e,flak:0xffb24c,tomahawk:0xff7357};
       const t=match?.tanks.find(t=>t.id===e.owner);

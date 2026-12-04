@@ -30,6 +30,15 @@ export const WEAPON_AUDIO=Object.freeze({
  nitromethane:[260,51,.32,.19,.23,550],
  mine:[120,55,.14,.12,.08,460]
 });
+// Original abstract skill cues; preserve the prior cue as the unknown fallback.
+const GENERIC_ABILITY_AUDIO=[310,950,.25,.15,'triangle'];
+const ABILITY_AUDIO=Object.freeze({
+ nitro:[230,655,.27,.10,'sawtooth'],
+ accel:[420,1220,.16,.11,'triangle'],
+ defense:[430,140,.28,.12,'sine'],
+ radar:[1280,1030,.12,.095,'sine'],
+ invisible:[560,235,.42,.08,'sine']
+});
 export const battleAudio={
  ctx:null,volume:.7,last:{},master:null,engine:null,
  unlock(){
@@ -53,10 +62,10 @@ export const battleAudio={
   filter.frequency.setTargetAtTime(Math.min(1400,mix.frequency*4),at,.08);gain.gain.setTargetAtTime(mix.gain,at,.05);
  },
  stopDrive(){if(this.engine&&this.ctx)this.engine.gain.gain.setTargetAtTime(0,this.ctx.currentTime,.025);},
- play(start,end,duration,loudness){
+ play(start,end,duration,loudness,wave='triangle'){
   const c=this.ctx;if(!c||!this.master||c.state!=='running'||!this.volume)return;
   const at=c.currentTime,o=c.createOscillator(),g=c.createGain();
-  o.type='triangle';o.frequency.setValueAtTime(start,at);
+  o.type=wave;o.frequency.setValueAtTime(start,at);
   o.frequency.exponentialRampToValueAtTime(end,at+duration);
   g.gain.setValueAtTime(.001,at);
   g.gain.exponentialRampToValueAtTime(Math.max(.001,loudness),at+.01);
@@ -80,7 +89,7 @@ export const battleAudio={
   src.connect(filter);filter.connect(gain);gain.connect(this.master);src.start();
   src.onended=()=>{src.disconnect();filter.disconnect();gain.disconnect()};
  },
- event(e,own,audibility=own?1:.5){
+ event(e,own,audibility=own?1:.5,abilityKind){
   const t=performance.now(),type=e.type;
   // Independent sound throttles prevent simultaneous different items muting each other.
   const key=(own?'own:':'remote:')+(type==='itemEffect'?type+':'+e.item:type);
@@ -107,7 +116,10 @@ export const battleAudio={
   else if(type==='shield')this.play(760,440,.17,.11*k);
   else if(type==='radar')this.play(1100,800,.13,.09*k);
   else if(type==='smoke')this.noise(.5,.09*k,620);
-  else if(type==='ability')this.play(310,950,.25,.15*k);
+  else if(type==='ability'){
+   const [start,end,duration,peak,wave]=Object.hasOwn(ABILITY_AUDIO,abilityKind)?ABILITY_AUDIO[abilityKind]:GENERIC_ABILITY_AUDIO;
+   this.play(start,end,duration,peak*k,wave);
+  }
   else if(type==='ram'){this.play(85,35,.15,.15*k);this.noise(.12,.10*k,300);}
   else if(type==='flagPickup'||type==='flagScore')this.play(620,900,.25,.15*k);
   else if(type==='itemEffect'){
