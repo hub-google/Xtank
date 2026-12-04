@@ -32,7 +32,7 @@ import {createStudioReflection} from './tank-surface.js';
 import {placeFirstPersonModel} from './cockpit-framing.js';
 import {OnlineConnection} from './online.js';
 import {battleWeaponKeys,LEGACY_WEAPON_KEYS} from './weapon-loadout.js';
-import {Game, TANKS, WEAPONS, ITEMS, DEFAULT_ITEM_SLOTS, OBSTACLES, MAPS, WIDTH, DEPTH, MAP_SCALE, MAP_SCALE_Z, flagSpawnCandidates} from './simulation.js';
+import {Game, TANKS, WEAPONS, ITEMS, DEFAULT_ITEM_SLOTS, OBSTACLES, MAPS, WIDTH, DEPTH, MAP_SCALE, MAP_SCALE_Z, flagSpawnCandidates, initialTankLayout} from './simulation.js';
 
 const el = id => document.getElementById(id);
 el('gameVersion').textContent='ALPHA '+appVersion+' / 單機・LAN・官方 WSS（需部署）';
@@ -64,25 +64,48 @@ function drawMapPreview(){
   else ctx.rect(obstacle.x1*scale,obstacle.z1*scale,(obstacle.x2-obstacle.x1)*scale,(obstacle.z2-obstacle.z1)*scale);
   ctx.fill();
  }
- ctx.fillStyle='#ff998b';
- for(const z of [6,13,19,26]){ctx.beginPath();ctx.arc(4*MAP_SCALE*scale,z*MAP_SCALE_Z*scale,3,0,Math.PI*2);ctx.fill();}
- ctx.fillStyle='#7cbdfc';
- for(const z of [6,13,19,26]){ctx.beginPath();ctx.arc(44*MAP_SCALE*scale,z*MAP_SCALE_Z*scale,3,0,Math.PI*2);ctx.fill();}
- const isFlag=el('modeSelect')?.value==='FLAG_HOLD';
+ const mode=el('modeSelect').value;
+ const isFlag=mode==='FLAG_HOLD';
+ const spawnLegend=el('mapPreviewSpawnLegend');
+ const size=Number(el('roomCapacity').value),teamCount=Number(el('roomTeamCount').value);
+ if(el('serverAddress').value.trim()){
+  spawnLegend.textContent='線上房間的出生位置由伺服器決定。';
+ }else{
+  try{
+   const room=document.querySelector('.lobby-local-room');
+   const teamAssignments=mode==='FFA'||!room?null:room.hidden?
+     localRoomRoster({capacity:size,mode,teamCount}).map(seat=>seat.team):selectedLocalRoomTeams();
+   const {seats}=initialTankLayout({mode,size,teamCount,teamAssignments});
+   spawnLegend.textContent=mode==='FFA'?'AI 練習開局出生點（非重生點）；數字是席位。':
+     'AI 練習開局出生點（非重生點）；數字是隊伍。';
+   seats.forEach(({x,z,team},i)=>{
+    const sx=x*scale,sz=z*scale;
+    ctx.fillStyle='#d6ebfa';ctx.beginPath();ctx.arc(sx,sz,5.5,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#091923';ctx.lineWidth=1;ctx.stroke();
+    ctx.fillStyle='#091923';ctx.font='bold 8px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(String(mode==='FFA'?i+1:team+1),sx,sz);
+   });
+  }catch{
+   // Invalid room teams already disable Start; don't show a conflicting layout.
+   spawnLegend.textContent='分隊尚未完成，暫不顯示開局出生點。';
+  }
+ }
  const flagLegend=el('mapPreviewFlagLegend');
  if(isFlag){
   ctx.fillStyle='#ffe07a';
   for(const [x,z] of flagSpawnCandidates(MAPS[id].obstacles)){
    ctx.beginPath();ctx.arc(x*scale,z*scale,4,0,Math.PI*2);ctx.fill();
   }
-  canvas.setAttribute('aria-describedby',flagLegend.id);
- }else canvas.removeAttribute('aria-describedby');
+ }
+ canvas.setAttribute('aria-describedby',[spawnLegend.id,...(isFlag?[flagLegend.id]:[])].join(' '));
  flagLegend.hidden=!isFlag;
- canvas.setAttribute('aria-label',isFlag?'地圖障礙、出生位置與旗幟可能出現的位置預覽':'地圖障礙與出生位置預覽');
+ canvas.setAttribute('aria-label',isFlag?'地圖障礙、開局出生位置與旗幟可能出現的位置預覽':'地圖障礙與開局出生位置預覽');
  ctx.restore();
 }
-el('mapSelect')?.addEventListener('change',drawMapPreview);
-el('modeSelect')?.addEventListener('change',drawMapPreview);
+for(const id of ['mapSelect','modeSelect','roomCapacity','roomTeamCount'])el(id)?.addEventListener('change',drawMapPreview);
+el('serverAddress')?.addEventListener('input',drawMapPreview);
+document.addEventListener('change',event=>{if(event.target.matches('select[data-local-team]'))drawMapPreview();});
+document.addEventListener('xtank-local-room-layout',drawMapPreview);
 drawMapPreview();
 const viewport = el('viewport');
 const scene = new THREE.Scene();

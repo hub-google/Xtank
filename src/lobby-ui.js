@@ -44,7 +44,7 @@ if(!qa){
  const room=$('#networkLobby');const localRoom=document.createElement('section');localRoom.className='lobby-local-room';localRoom.hidden=true;localRoom.innerHTML='<div class="lobby-section-title"><h2>房間等待</h2><button type="button" id="localRoomBack">離開房間</button></div><p id="localRoomInfo"></p><div id="localRoomSeats"></div><p class="lobby-ai-note" id="localTeamWarning" role="status"></p><p class="lobby-ai-note">AI 練習不發放正式戰績或金幣。</p>';battle.append(create,room,localRoom);localRoom.append(start);center.append(battle,settings);const right=document.createElement('aside');right.className='lobby-right';right.innerHTML='<div class="lobby-selected"><small>目前坦克</small><strong id="lobbyVehicleName">—</strong></div>';right.append(chat);
  const active=$('#activeVehicleLabel');active.hidden=true;brand.append(active);const body=document.createElement('div');body.className='lobby-body';body.append(side,center,right);root.replaceChildren(brand,body);
  const switchView=name=>{battle.hidden=name!=='battle';settings.hidden=name!=='settings';side.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('selected',b.dataset.view===name));};
- const leaveLocalRoom=()=>{localRoom.hidden=true;start.disabled=!$('#startupWarning').hidden;};
+ const leaveLocalRoom=()=>{localRoom.hidden=true;start.disabled=!$('#startupWarning').hidden;document.dispatchEvent(new Event('xtank-local-room-layout'));};
  side.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>switchView(b.dataset.view));
  modes.querySelectorAll('[data-mode]').forEach(button=>button.onclick=()=>{const select=$('#modeSelect');select.value=button.dataset.mode;select.dispatchEvent(new Event('change',{bubbles:true}));modes.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('is-active',b===button));leaveLocalRoom();create.hidden=false;create.scrollIntoView({block:'nearest'});});
  $('#lobbyCreateToggle').onclick=()=>{leaveLocalRoom();create.hidden=false;create.scrollIntoView({block:'nearest'});};$('#lobbyCreateClose').onclick=()=>{create.hidden=true;};
@@ -88,7 +88,7 @@ if(!qa){
   }catch(error){start.disabled=true;warning.textContent=error.message;}
  };
  localRoom.querySelectorAll('select[data-local-team]').forEach(s=>s.addEventListener('change',validateTeams));
- validateTeams();create.hidden=true;localRoom.hidden=false;localRoom.scrollIntoView({block:'nearest'});},true);
+ validateTeams();create.hidden=true;localRoom.hidden=false;document.dispatchEvent(new Event('xtank-local-room-layout'));localRoom.scrollIntoView({block:'nearest'});},true);
  new MutationObserver(()=>{if(!room.hidden){create.hidden=true;leaveLocalRoom();room.scrollIntoView({block:'nearest'});}}).observe(room,{attributes:true,attributeFilter:['hidden']});
  const syncIdentity=()=>{
   const v=window.xtankAccount?.getActiveVehicle?.();

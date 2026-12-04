@@ -77,11 +77,11 @@ const url='http://127.0.0.1:'+port+'/Xtank/?qa_guest=1';
    assert.equal(row.center,false,JSON.stringify(row));
    if(row.mode==='FLAG_HOLD'){
     assert.ok(row.count>0&&row.allLocated&&row.unexpected===0,JSON.stringify(row));
-    assert.ok(row.legendVisible&&row.legend.includes('可能')&&row.label.includes('旗幟')&&row.description==='mapPreviewFlagLegend',JSON.stringify(row));
+    assert.ok(row.legendVisible&&row.legend.includes('可能')&&row.label.includes('旗幟')&&row.description.split(' ').includes('mapPreviewFlagLegend'),JSON.stringify(row));
    }else{
     assert.equal(row.count,0,JSON.stringify(row));
     assert.equal(row.legendVisible,false,JSON.stringify(row));
-    assert.ok(!row.label.includes('旗幟')&&!row.description,JSON.stringify(row));
+    assert.ok(!row.label.includes('旗幟')&&!(row.description||'').split(' ').includes('mapPreviewFlagLegend'),JSON.stringify(row));
    }
   }
   console.log('PASS game-spawn-aligned flag preview, actual battles, dynamic modes/maps, accessible legend and mobile layout');

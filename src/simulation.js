@@ -123,6 +123,45 @@ function tank(id,kind,team,x,z){
     ammo:initialAmmo(),itemSlots:[...DEFAULT_ITEM_SLOTS],itemCooldowns:{},vampireTime:0,stunTime:0,slowTime:0, repair:2,repairCooldown:0,boostCooldown:0,boostTime:0,shieldCells:2,shieldCooldown:0,radarCooldown:0,radarTime:0,smokeCooldown:0,teamRepairCooldown:0,abilityCooldown:0,abilityTime:0,
     lastDamage:0,aiDir:0,aiThink:0,aiStrafe:1,vx:0,vz:0};
 }
+// Deterministic initial seat geometry, not tank selection or respawn.
+export function initialTankLayout({mode='FFA',size,teamCount=2,teamAssignments=null}={}){
+  const maximumTeams=Number.isInteger(size)?Math.max(2,Math.min(8,size)):8;
+  const teams=mode==='TDM'?Math.max(2,Math.min(maximumTeams,Number.isInteger(teamCount)?teamCount:2)):2;
+  const usesFfaPool=mode==='FFA'||(mode==='TDM'&&teams>2);
+  let seats=[{id:'player',botIndex:null,team:RED,x:4*MAP_SCALE,z:13*MAP_SCALE_Z}];
+  const add=([x,z],team)=>{
+    const botIndex=seats.length-1;
+    seats.push({id:'bot'+botIndex,botIndex,team,x,z});
+  };
+  if(usesFfaPool){
+    const count=Math.max(2,Math.min(8,Number.isInteger(size)?size:4));
+    FFA_SPAWNS.slice(1,count).forEach((point,i)=>add(point,mode==='FFA'?i+1:(i+1)%teams));
+  }else{
+    for(const point of SPAWN_RED)if(point[0]!==4*MAP_SCALE||point[1]!==13*MAP_SCALE_Z)add(point,RED);
+    for(const point of SPAWN_BLUE)add(point,BLUE);
+    if(Number.isInteger(size)){
+      const count=Math.max(2,Math.min(8,size));
+      seats=[...seats.filter(t=>t.team===RED).slice(0,Math.ceil(count/2)),...seats.filter(t=>t.team===BLUE).slice(0,Math.floor(count/2))];
+    }
+  }
+  let customTeams=null;
+  if(teamAssignments!==null&&teamAssignments!==undefined){
+    if(mode==='FFA'||!Array.isArray(teamAssignments)||teamAssignments.length!==seats.length||
+      teamAssignments.some(team=>!Number.isInteger(team)||team<0||team>=teams)||
+      new Set(teamAssignments).size!==teams)throw Error('INVALID_TEAM_ASSIGNMENTS');
+    customTeams=[...teamAssignments];
+    const used=new Array(teams).fill(0);
+    seats.forEach((seat,i)=>{
+      const team=teamAssignments[i];seat.team=team;
+      if(teams===2){
+        const point=TEAM_SPAWNS[team][used[team]++];
+        if(!point)throw Error('TEAM_SPAWN_EXHAUSTED');
+        [seat.x,seat.z]=point;
+      }
+    });
+  }
+  return {teamCount:teams,usesFfaPool,customTeams,seats};
+}
 export class Game {
   constructor({mode='FFA',selectedTank='X',seed=42,size,mapId='desk',minutes=10,flagTarget=5,killTarget=30,teamCount=2,teamAssignments=null,botKinds=null}={}){
     if(!['FFA','TDM','FLAG_HOLD'].includes(mode))throw Error('invalid mode');
@@ -132,52 +171,20 @@ export class Game {
     // Objective spawns must not shift merely because an AI fires or draws a
     // random tactical decision. Keep a separate deterministic flag sequence.
     this.mode=mode;this.rng=seeded(seed);this.flagRng=seeded((seed^0x6fa04d31)>>>0);this.time=mode==='FLAG_HOLD'?null:Math.max(1,Math.min(60,Number.isInteger(minutes)?minutes:10))*60;this.tick=0;this.ended=false;
-    const maximumTeams=Number.isInteger(size)?Math.max(2,Math.min(8,size)):8;
-    this.teamCount=mode==='TDM'?Math.max(2,Math.min(maximumTeams,Number.isInteger(teamCount)?teamCount:2)):2;this.events=[];this.projectiles=[];this.smokes=[];this.repairFields=[];this.scores=Array(this.teamCount).fill(0);this.humanIds=null;this.collisionTimes=new Map();this.damageContributors=new Map();this.nextBullet=0;this.updateStep=0;this.deferVictory=false;this.target=mode==='FFA'?null:mode==='TDM'?Math.max(1,Math.min(200,Number.isInteger(killTarget)?killTarget:30)):Math.max(1,Math.min(20,Number.isInteger(flagTarget)?flagTarget:5));
+    const plan=initialTankLayout({mode,size,teamCount,teamAssignments});
+    this.teamCount=plan.teamCount;this.events=[];this.projectiles=[];this.smokes=[];this.repairFields=[];this.scores=Array(this.teamCount).fill(0);this.humanIds=null;this.collisionTimes=new Map();this.damageContributors=new Map();this.nextBullet=0;this.updateStep=0;this.deferVictory=false;this.target=mode==='FFA'?null:mode==='TDM'?Math.max(1,Math.min(200,Number.isInteger(killTarget)?killTarget:30)):Math.max(1,Math.min(20,Number.isInteger(flagTarget)?flagTarget:5));
     const kinds=['X','D','M','R','H','A','O','S'];
-    this.tanks=[tank('player',selectedTank,RED,4*MAP_SCALE,13*MAP_SCALE_Z)];
-    if(mode==='FFA'||(mode==='TDM'&&this.teamCount>2)){
-      const points=FFA_SPAWNS.slice(1);
-      const count=Math.max(2,Math.min(8,Number.isInteger(size)?size:4));
-      for(let i=0;i<count-1;i++){const t=tank('bot'+i,kinds[(i+1)%8],mode==='FFA'?i+1:(i+1)%this.teamCount,...points[i]);this.tanks.push(t);}
-    } else {
-      // Eight distinct vehicles still enter each 4v4 round, but their
-      // red/blue allocation must NOT always be [X,D,M,R] vs [H,A,O,S].
-      // The fixed lineups biased repeated flag battles, even with mirrored
-      // spawn sides. Seeded Fisher–Yates is replayable and distributes
-      // every non-selected class across either team without changing stats.
-      const available=kinds.filter(k=>k!==selectedTank);
+    const available=kinds.filter(k=>k!==selectedTank);
+    if(!plan.usesFfaPool){
+      // Keep the original seeded allocation and RNG sequence across sides.
       for(let n=available.length-1;n>0;n--){
         const j=Math.floor(this.rng()*(n+1));
         [available[n],available[j]]=[available[j],available[n]];
       }
-      let i=0;
-      for(const p of SPAWN_RED.filter(([x,z])=>x!==4*MAP_SCALE||z!==13*MAP_SCALE_Z)){
-        this.tanks.push(tank('bot'+i,available[i],RED,...p));i++;
-      }
-      for(const p of SPAWN_BLUE){
-        this.tanks.push(tank('bot'+i,available[i],BLUE,...p));i++;
-      }
     }
-    if(mode!=='FFA'&&!(mode==='TDM'&&this.teamCount>2)&&Number.isInteger(size)){const count=Math.max(2,Math.min(8,size));this.tanks=[...this.tanks.filter(t=>t.team===RED).slice(0,Math.ceil(count/2)),...this.tanks.filter(t=>t.team===BLUE).slice(0,Math.floor(count/2))];}
-    // UI-selected local room teams are authoritative in the simulation,
-    // including side-correct spawns. No phantom teams or client-only labels.
-    this.customTeams=null;
-    if(teamAssignments!==null&&teamAssignments!==undefined){
-      if(mode==='FFA'||!Array.isArray(teamAssignments)||teamAssignments.length!==this.tanks.length||
-        teamAssignments.some(team=>!Number.isInteger(team)||team<0||team>=this.teamCount)||
-        new Set(teamAssignments).size!==this.teamCount)throw Error('INVALID_TEAM_ASSIGNMENTS');
-      this.customTeams=[...teamAssignments];
-      const used=new Array(this.teamCount).fill(0);
-      this.tanks.forEach((vehicle,i)=>{
-        const team=teamAssignments[i];vehicle.team=team;
-        if(this.teamCount===2){
-          const side=TEAM_SPAWNS[team],point=side[used[team]++];
-          if(!point)throw Error('TEAM_SPAWN_EXHAUSTED');
-          [vehicle.x,vehicle.z]=point;
-        }
-      });
-    }
+    this.tanks=plan.seats.map(({id,botIndex,team,x,z})=>tank(id,botIndex===null?selectedTank:
+      plan.usesFfaPool?kinds[(botIndex+1)%8]:available[botIndex],team,x,z));
+    this.customTeams=plan.customTeams;
     // Explicit practice-room choices must create full, correctly statted
     // AI tanks, not cosmetic labels or only a changed model kind.
     if(botKinds!==null&&botKinds!==undefined){
