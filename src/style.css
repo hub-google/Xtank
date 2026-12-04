@@ -238,10 +238,10 @@
  #hud #weaponList,#hud #itemList{display:none!important}
 }
 
-/* Short landscape phones need the score in the top lane, not over aim.
-   Reserve the status and radar edges while keeping every team row visible. */
-@media(pointer:coarse) and (max-width:700px) and (max-height:450px) and (orientation:landscape){
- #hud #scoreText{top:8px;max-width:min(270px,calc(100vw - 320px))}
+/* Fit the score between the asymmetric status/radar columns only when
+   the landscape viewport has room for wrapped multi-team scores above aim. */
+@media(pointer:coarse) and (min-width:480px) and (max-width:700px) and (min-height:300px) and (max-height:450px) and (orientation:landscape){
+ #hud #scoreText{top:4px;left:calc(50% + 21.5px);max-width:min(270px,calc(100vw - 277px));padding:4px 2px}
 }
 
 /* The same options can be opened without abandoning the active match. */
