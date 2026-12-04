@@ -111,6 +111,9 @@ function blocked(x,z,r=RADIUS,obstacles=OBSTACLES){
   return false;
 }
 export function isWalkable(x,z,r=RADIUS,obstacles=OBSTACLES){return !blocked(x,z,r,obstacles);}
+export function flagSpawnCandidates(obstacles=OBSTACLES){
+  return FLAG_SPAWNS.filter(([x,z])=>isWalkable(x,z,.8,obstacles)).map(([x,z])=>[x,z]);
+}
 export function tankHit(x,z,t,r=0){const dx=x-t.x,dz=z-t.z,c=Math.cos(t.yaw||0),s=Math.sin(t.yaw||0);return Math.hypot(Math.max(0,Math.abs(c*dx-s*dz)-RADIUS),Math.max(0,Math.abs(s*dx+c*dz)-RADIUS))<=r;}
 function seeded(seed){let a=seed>>>0;return ()=>{a=(Math.imul(a,1664525)+1013904223)>>>0;return a/4294967296;};}
 function tank(id,kind,team,x,z){
@@ -202,7 +205,7 @@ export class Game {
     return exited;
   }
   spawnFlag(){
-    const valid=FLAG_SPAWNS.filter(([x,z])=>this.isWalkable(x,z,.8));
+    const valid=flagSpawnCandidates(this.obstacles);
     if(!valid.length)throw Error('flag map has no valid spawn');
     this.flag.spawnIndex=Math.floor(this.flagRng()*valid.length);
     [this.flag.x,this.flag.z]=valid[this.flag.spawnIndex];
