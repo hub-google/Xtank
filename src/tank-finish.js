@@ -53,8 +53,8 @@ export function finishTankVisual(kind,{body,turret}){
 
  if(kind==='X'){
   // Original squat silver saucer, orange circular hatch, angled maglev supports.
-  ring(body,gunmetal,0,.94,0,.105,.017);
-  ring(body,ochre,0,.894,0,.28,.019);
+  ring(body,gunmetal,0,.854,0,.106,.016);
+  ring(body,ochre,0,.816,0,.304,.017);
   ring(body,plated,0,.267,0,.655,.018);
   for(const s of [-1,1]){
    plate(body,ochre,s*.535,.545,.08,.23,.055,.27,.019,0,s*.12);
@@ -71,7 +71,7 @@ export function finishTankVisual(kind,{body,turret}){
   for(let i=0;i<8;i++){
    const a=i*Math.PI/4;
    plate(body,gunmetal,Math.sin(a)*.64,.246,Math.cos(a)*.64,.115,.065,.046,.009,0,a);
-   rivet(body,plated,Math.sin(a)*.217,.933,Math.cos(a)*.217,.013);
+   rivet(body,plated,Math.sin(a)*.226,.837,Math.cos(a)*.226,.013);
   }
   plate(turret,plated,0,-.05,-.36,.30,.11,.29,.018);
  }else if(kind==='A'){

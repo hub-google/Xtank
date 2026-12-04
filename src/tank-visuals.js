@@ -190,17 +190,17 @@ export function createTankVisual(kind){
  if(kind==='X'){
   // Silver faceted magnetic-hover cone, orange crown and right/left armor accents.
   cyl(body,black,.60,.68,.16,0,.20,0,8);
-  cyl(body,white,.46,.73,.41,0,.48,0,12);
-  cyl(body,metal,.31,.46,.19,0,.76,0,12);
-  cyl(body,orange,.27,.32,.075,0,.89,0,12);
-  cyl(body,black,.10,.10,.035,0,.94,0,14);
+  cyl(body,white,.55,.78,.32,0,.43,0,10).name='X-wide-main-armor';
+  cyl(body,metal,.36,.55,.18,0,.676,0,10);
+  cyl(body,orange,.30,.37,.075,0,.803,0,12);
+  cyl(body,black,.10,.10,.035,0,.854,0,14);
   for(const side of [-1,1]){
-   wedge(body,black,side*.62,.12,.10,.32,.55,.23,.43,.23);
-   wedge(body,orange,side*.54,.45,.08,.25,.38,.16,.28,.13);
+   wedge(body,black,side*.738,.12,.10,.34,.58,.224,.40,.23).name='X-maglev-support';
+   wedge(body,orange,side*.61,.43,.08,.26,.39,.15,.28,.125);
   }
   wedge(body,metal,0,.13,-.63,.35,.42,.25,.31,.32);
-  turret.position.set(0,.79,0);
-  box(turret,black,.27,.25,.19,0,0,-.37);
+  turret.position.set(0,.73,0);
+  box(turret,black,.27,.21,.19,0,0,-.37);
   barrel(0,0,-.43,.23,black,.075);
  }else if(kind==='A'){
   // Purple flared skirt, silver cone above, three splayed black supports.
@@ -221,14 +221,15 @@ export function createTankVisual(kind){
   barrel(0,.13,-.31,.22,black,.066);
   // Radar ability is functional; scanner motion is a reconstruction, not a verified original animation.
  }else if(kind==='H'){
-  // Red forward runners, raised transverse silver center and red cylindrical turret.
+  // A continuous red forward shell ties the two high-speed runners together.
   wedge(body,black,0,.12,.15,.92,1.12,.78,.95,.23);
+  wedge(body,armor,0,.20,-.30,1.18,1.02,.82,.57,.32,.23).name='H-continuous-forward-shell';
   for(const side of [-1,1]){
    wedge(body,armor,side*.43,.13,-.10,.48,1.52,.32,1.10,.44,.18);
    wedge(body,edge,side*.44,.13,.42,.42,.48,.30,.34,.23);
    for(let i=0;i<3;i++)box(body,edge,.25,.035,.07,side*.43,.49,-.55+i*.13);
   }
-  wedge(body,metal,0,.49,.10,1.01,.82,.83,.65,.15);
+  wedge(body,metal,0,.49,.035,.79,.78,.65,.62,.15).name='H-inset-silver-deck';
   turret.position.set(0,.70,.12);
   const shell=cyl(turret,armor,.22,.22,.36,0,.17,.03,12);shell.rotation.z=Math.PI/2;
   const cap=cyl(turret,metal,.17,.17,.04,.20,.17,.03,12);cap.rotation.z=Math.PI/2;
@@ -280,7 +281,7 @@ export function createTankVisual(kind){
   // Compact blue raised core framed by tall white sloped rails and rear wing.
   wedge(body,edge,0,.12,0,1.15,1.28,.92,1.08,.30);
   for(const side of [-1,1]){
-   wedge(body,white,side*.43,.18,.02,.38,1.37,.25,.77,.53,.27);
+   wedge(body,white,side*.44,.18,.02,.42,1.39,.30,1.03,.57,.34).name='R-white-continuous-rail';
    wedge(body,armor,side*.58,.22,.19,.18,.86,.14,.65,.36);
    box(body,white,.09,.40,.11,side*.33,.79,.43);
   }

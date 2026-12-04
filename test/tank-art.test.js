@@ -68,3 +68,21 @@ test('sloped armor has non-collapsed UVs on all faces',()=>{
   });}finally{disposeTankVisual(model);}
  }
 });
+
+test('X supports, H central nose and R rails are full three-dimensional silhouette pieces',()=>{
+ for(const [kind,name,expected] of [
+  ['X','X-maglev-support',2],['H','H-continuous-forward-shell',1],
+  ['H','H-inset-silver-deck',1],['R','R-white-continuous-rail',2]
+ ]){
+  const model=createTankVisual(kind),pieces=[];
+  try{
+   model.traverse(object=>{if(object.name===name)pieces.push(object)});
+   assert.equal(pieces.length,expected,name);
+   for(const part of pieces){
+    const size=new THREE.Box3().setFromObject(part).getSize(new THREE.Vector3());
+    assert.ok(size.x>.15&&size.y>.07&&size.z>.20,name+' is not a flat overlay');
+   }
+   assert.equal(model.userData.barrels.length,1);
+  }finally{disposeTankVisual(model);}
+ }
+});
