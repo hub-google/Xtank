@@ -65,3 +65,7 @@
 .xtank-garage-angles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0 0}
 .xtank-garage-angles button{min-height:36px;padding:4px;font-size:12px}
 .xtank-garage-angles button[aria-pressed=true]{outline:2px solid #e4b765;outline-offset:-2px}
+
+#xtankGuestShop .xtank-guest-stock-heading{display:flex;align-items:center;gap:10px;min-width:0}
+#xtankGuestShop .xtank-guest-stock-heading h3{margin:0;overflow-wrap:anywhere}
+#xtankGuestShop .xtank-guest-stock-heading svg{width:40px;height:40px;flex:0 0 40px}
