@@ -21,3 +21,17 @@ test('all three maps build dense, batched and noncolliding authored details',()=
   root.traverse(object=>{if(object.isMesh){object.geometry.dispose();object.material.dispose();}});
  }
 });
+
+test('chess inlays follow the square board on an arena wider than deep',async()=>{
+ const {Matrix4,Vector3}=await import('three');
+ const group=createMapSurfaceDetails('chess',420,300);
+ assert.equal(group.children.length,3,'reuse exactly three art batches');
+ const grid=group.children[2];
+ assert.equal(grid.count,8*8*4);
+ const matrix=new Matrix4(),point=new Vector3();
+ for(let i=0;i<grid.count;i++){
+  grid.getMatrixAt(i,matrix);point.setFromMatrixPosition(matrix);
+  assert.ok(point.x>=60&&point.x<=360&&point.z>=0&&point.z<=300);
+  assert.ok(point.y>=0&&point.y<.08,'floor inlay cannot become a raised obstacle');
+ }
+});

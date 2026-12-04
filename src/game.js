@@ -77,7 +77,11 @@ let renderer;
 try{renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});}
 catch(error){
  const warning=el('startupWarning');warning.hidden=false;
- warning.textContent='此裝置無法啟動 3D 圖形引擎。請更新顯示驅動程式、開啟硬體加速，或改用支援 WebGL 的環境。原因：'+error.message;
+ warning.textContent='此裝置無法啟動 3D 圖形引擎，暫時不能開始對戰。請開啟瀏覽器硬體加速，或改用支援 WebGL 的瀏覽器。';
+ warning.setAttribute('role','alert');
+ for(const id of ['startButton','startLocalRoomButton','makeRoomButton','joinRoomButton','quickMatchButton','spectateRoomButton']){
+  const control=el(id);if(control){control.disabled=true;control.setAttribute('aria-describedby','startupWarning');}
+ }
  throw error;
 }
 let contextLost=false;
@@ -427,7 +431,10 @@ function refreshFirstPersonModel(kind){
  camera.add(firstPersonModel);firstPersonKind=kind;
 }
 function showCameraMode(){
- el('cameraModeBadge').textContent='視角 '+(CAMERA_MODES.indexOf(cameraMode)+1)+'/2 · '+CAMERA_VIEWS[cameraMode].name+' · C 切換視角';
+ const label=CAMERA_VIEWS[cameraMode].name;
+ el('cameraModeBadge').textContent='視角 '+(CAMERA_MODES.indexOf(cameraMode)+1)+'/2 · '+label+
+  (matchMedia('(pointer: coarse)').matches?'':' · '+displayCode(bindings.camera)+' 切換視角');
+ el('touchCameraButton')?.setAttribute('aria-label','切換視角，目前為'+label);
  if(firstPersonModel)firstPersonModel.visible=cameraMode===4;
  document.body.classList.toggle('xtank-first-person',cameraMode===4);
 }
@@ -987,6 +994,12 @@ function updateHUD(){
   const activeStock=p.itemsRemaining?.[currentItemId];
   const itemStock=activeStock===undefined?(currentItemId==='repair'?p.repair:currentItemId==='shield_cell'?p.shieldCells:null):activeStock;
   el('hudItemCount').textContent=!activeItem?'—':itemStock===null?'F'+selectedItem:'×'+itemStock;
+  const touchItem=el('touchItemButton'),touchUse=el('touchUseItem');
+  const touchLabel=activeItem?selectedItem+' '+activeItem.name:'選道具';
+  if(touchItem.textContent!==touchLabel)touchItem.textContent=touchLabel;
+  touchItem.disabled=!slots.some(id=>Object.hasOwn(ITEMS,id));
+  touchItem.setAttribute('aria-label',activeItem?'切換道具，目前第 '+selectedItem+' 格 '+activeItem.name:'切換道具，目前未選用');
+  touchUse.disabled=!activeItem||itemStock===0||Boolean(p.itemCooldowns?.[currentItemId]>0);
   drawMap();
 }
 function drawMap(){
@@ -1411,7 +1424,7 @@ async function establishNetwork(action){
   online.open(address,{
     type:action,name:el('playerName').value.trim()||'Player',roomName:el('roomName').value.trim(),ruleClass:el('ruleClass').value,accessToken,
     tank:vehicle?.tank_id||el('tankSelect').value,vehicleId:vehicle?.vehicle_id||null,mode:el('modeSelect').value,mapId:el('mapSelect').value,
-    capacity:Number(el('roomCapacity').value),minutes:Number(el('roomMinutes').value),flagTarget:Number(el('roomFlagTarget').value),killTarget:Number(el('roomKillTarget').value),teamCount:Number(el('roomTeamCount').value),itemSlots:readPracticeGear(window.localStorage).slots,roomId:el('roomCode').value.trim().toUpperCase(),password:el('roomPassword').value
+    capacity:Number(el('roomCapacity').value),minutes:Number(el('roomMinutes').value),flagTarget:Number(el('roomFlagTarget').value),killTarget:Number(el('roomKillTarget').value),teamCount:Number(el('roomTeamCount').value),itemSlots:readPracticeGear(window.localStorage).slots.filter(Boolean),roomId:el('roomCode').value.trim().toUpperCase(),password:action==='CREATE'?el('createRoomPassword').value:['JOIN','SPECTATE'].includes(action)?el('roomPassword').value:''
   });
  }catch(e){onlineStatus('設定錯誤：'+e.message);online=null;}
 }
@@ -1432,7 +1445,7 @@ for(const id of ['roomCapacity','roomTeamCount','mapSelect','modeSelect','roomMi
 const updateRoomEntry=()=>{
  const connected=Boolean(el('serverAddress').value.trim());
  el('makeRoomButton').textContent=connected?'建立多人房間':'建立本機 AI 房間';
- for(const id of ['joinRoomButton','quickMatchButton','listRoomsButton','spectateRoomButton','roomCodeField','roomPasswordField'])
+ for(const id of ['joinRoomButton','quickMatchButton','listRoomsButton','spectateRoomButton','roomCodeField','roomPasswordField','createRoomPasswordField'])
   el(id).hidden=!connected;
  if(!connected){
    el('networkStatus').textContent='本機 AI 模式：設定人數與勝利條件後即可開房。真人 1 位，剩餘由電腦補足。';
@@ -1527,7 +1540,14 @@ for(const button of document.querySelectorAll('[data-touch]')){
   if(['forward','backward','left','right'].includes(action))keyboard.add(bindings[action]);
   if(action==='fire'&&!paused){fireHeld=true;fireQueued=true;}
   if(action==='ability')abilityQueue=true;
-  if(/^item[1-7]$/.test(action))selectedItem=Number(action.slice(4));
+  if(action==='camera')cycleCamera();
+  if(action==='nextItem'){
+   const slots=match.tanks[0]?.itemSlots??DEFAULT_ITEM_SLOTS;
+   for(let i=1;i<=7;i++){
+    const index=(selectedItem-1+i)%7;
+    if(Object.hasOwn(ITEMS,slots[index])){selectedItem=index+1;break;}
+   }
+  }
    if(action==='useItem')useSelectedItem();
   if(action==='weapon'){
    for(let i=1;i<=weaponKeys.length;i++){

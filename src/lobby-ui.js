@@ -18,7 +18,7 @@ if(!qa){
  const create=document.createElement('section');create.className='lobby-create';create.hidden=true;create.innerHTML='<div class="lobby-section-title"><h2>建立房間</h2><button type="button" id="lobbyCreateClose">返回</button></div>';battle.append(create);
  const summary=online.querySelector('summary');summary.hidden=true;online.open=true;online.querySelector('h2').hidden=true;
  const ng=online.querySelector('.network-grid');ng.prepend(...[...fields.children]);fields.remove();
- const map=root.querySelector('.map-preview');create.append(online);online.querySelector('.online-content').insertBefore(map,online.querySelector('.network-buttons')); 
+ const map=root.querySelector('.map-preview');create.append(online);modes.after(map);
  const cap=$('#roomCapacity');const ai=document.createElement('p');ai.className='lobby-ai-note';const update=()=>ai.textContent='房間容量 '+cap.value+' 人；真人不足時，由 AI 補足空位。';cap.addEventListener('change',update);update();ng.after(ai);
  create.append(start);start.textContent='開始 AI 對戰';$('#makeRoomButton').textContent='建立房間';$('#joinRoomButton').textContent='加入';$('#quickMatchButton').textContent='快速配對';$('#spectateRoomButton').textContent='觀戰';$('#listRoomsButton').textContent='重新整理';
  const join=document.createElement('div');join.className='lobby-join';join.innerHTML='<h2>加入房間</h2>';const jc=$('#roomCode').closest('label'),pw=$('#roomPassword').closest('label');join.append(jc,pw,$('#joinRoomButton'),$('#quickMatchButton'),$('#spectateRoomButton'));battle.append(join);
@@ -90,18 +90,19 @@ if(!qa){
  localRoom.querySelectorAll('select[data-local-team]').forEach(s=>s.addEventListener('change',validateTeams));
  validateTeams();create.hidden=true;localRoom.hidden=false;localRoom.scrollIntoView({block:'nearest'});},true);
  new MutationObserver(()=>{if(!room.hidden){create.hidden=true;leaveLocalRoom();room.scrollIntoView({block:'nearest'});}}).observe(room,{attributes:true,attributeFilter:['hidden']});
- const sync=()=>{
+ const syncIdentity=()=>{
   const v=window.xtankAccount?.getActiveVehicle?.();
   if(v){$('#lobbyVehicleName').textContent=v.name+' / '+v.tank_id+'-TANK';$('#lobbyIdentity').textContent=v.name;}
   else if(window.xtankAccount?.isQaGuest?.()){
    $('#lobbyVehicleName').textContent=($('#tankSelect').value||'X')+'-TANK · 遊客練習';
    $('#lobbyIdentity').textContent='遊客（正式進度不保存）';
-  }else return;
-  switchView('battle');create.hidden=true;leaveLocalRoom();
+  }else return false;
+  return true;
  };
+ const sync=()=>{if(syncIdentity()){switchView('battle');create.hidden=true;leaveLocalRoom();}};
  document.addEventListener('xtank-vehicle-entered',sync);
  document.addEventListener('xtank-guest-entered',sync);
- $('#tankSelect').addEventListener('change',()=>{if(window.xtankAccount?.isQaGuest?.())sync();});
+ $('#tankSelect').addEventListener('change',()=>{if(window.xtankAccount?.isQaGuest?.())syncIdentity();});
  sync();
  const styleNav=()=>{const labels={hubGarageButton:'坦克',hubEquipmentButton:'裝備',hubShopButton:'商城',xtankAccountOpen:'帳號'};Object.entries(labels).forEach(([id,text])=>{const e=$('#'+id);if(e)e.textContent=text;});};styleNav();
 }
