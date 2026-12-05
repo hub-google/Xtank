@@ -3,6 +3,15 @@ import {TANKS} from './simulation.js';
 // This is a PREVIEW of an offline AI match, not a network player lobby.
 // Real tank kinds and their spawn locations are decided by Game at start.
 export const LOCAL_TANK_KINDS=Object.freeze(Object.keys(TANKS));
+// Keep committed AI-room settings out of the shared lobby creation controls.
+// Those controls also feed multiplayer Create and Quick Match.
+const localRoomSettings=new WeakMap();
+export function setLocalRoomSettings(panel,settings){
+ if(settings===null)localRoomSettings.delete(panel);
+ else localRoomSettings.set(panel,Object.freeze({...settings}));
+}
+export function getLocalRoomSettings(panel){return localRoomSettings.get(panel)??null;}
+
 export function localRoomRoster({capacity=8,mode='TDM',teamCount=2,playerName='玩家',tankKind='X'}={}){
  const count=Math.max(2,Math.min(8,Math.trunc(Number(capacity))||8));
  const teams=mode==='TDM'?Math.max(2,Math.min(count,Math.trunc(Number(teamCount))||2)):2;

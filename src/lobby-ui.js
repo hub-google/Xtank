@@ -1,6 +1,6 @@
 import './lobby-ui.css';
 import './classic-ui.css';
-import {localRoomRoster,localRoomSummary,normalizeLocalRoomTeams,LOCAL_TANK_KINDS} from './local-room.js';
+import {getLocalRoomSettings,localRoomRoster,localRoomSummary,normalizeLocalRoomTeams,setLocalRoomSettings,LOCAL_TANK_KINDS} from './local-room.js';
 import {MAPS} from './simulation.js';
 const $=s=>document.querySelector(s);
 const qa=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&new URLSearchParams(location.search).get('qa_guest')==='1';
@@ -41,21 +41,93 @@ if(!qa){
  serverField.addEventListener('change',updateLobbyConnectivity);
  updateLobbyConnectivity();
  // Keep all queried controls connected until the final dashboard is mounted.
- const room=$('#networkLobby');const localRoom=document.createElement('section');localRoom.className='lobby-local-room';localRoom.hidden=true;localRoom.innerHTML='<div class="lobby-section-title"><h2>房間等待</h2><button type="button" id="localRoomBack">離開房間</button></div><p id="localRoomInfo"></p><div id="localRoomSeats"></div><p class="lobby-ai-note" id="localTeamWarning" role="status"></p><p class="lobby-ai-note">AI 練習不發放正式戰績或金幣。</p>';battle.append(create,room,localRoom);localRoom.append(start);center.append(battle,settings);const right=document.createElement('aside');right.className='lobby-right';right.innerHTML='<div class="lobby-selected"><small>目前坦克</small><strong id="lobbyVehicleName">—</strong></div>';right.append(chat);
+ const room=$('#networkLobby'),localRoom=document.createElement('section');
+ localRoom.className='lobby-local-room';localRoom.hidden=true;
+ localRoom.innerHTML='<div class="lobby-section-title"><h2>房間等待</h2><button type="button" id="localRoomBack">離開房間</button></div><p id="localRoomInfo"></p>'+
+  '<details id="localRoomEdit"><summary>調整地圖、房間規則與勝利條件</summary><form novalidate>'+
+  '<p class="lobby-ai-note">套用後只更新這個 AI 房，保留已選的坦克和分隊。</p><div class="network-grid"></div>'+
+  '<p class="lobby-ai-note" id="localSettingWarning" role="status" hidden></p>'+
+  '<div class="local-settings-actions"><button type="submit">套用設定</button><button type="button" id="localSettingCancel">取消修改</button></div></form></details>'+
+  '<p class="lobby-ai-note" id="localRoomBadSettings" role="status" hidden></p>'+
+  '<div id="localRoomSeats"></div><p class="lobby-ai-note" id="localTeamWarning" role="status"></p><p class="lobby-ai-note">AI 練習不發放正式戰績或金幣。</p>';
+ battle.append(create,room,localRoom);localRoom.append(start);center.append(battle,settings);const right=document.createElement('aside');right.className='lobby-right';right.innerHTML='<div class="lobby-selected"><small>目前坦克</small><strong id="lobbyVehicleName">—</strong></div>';right.append(chat);
  const active=$('#activeVehicleLabel');active.hidden=true;brand.append(active);const body=document.createElement('div');body.className='lobby-body';body.append(side,center,right);root.replaceChildren(brand,body);
+ const localEditor=$('#localRoomEdit'),editorFields=localEditor.querySelector('.network-grid');
+ const editorForm=localEditor.querySelector('form'),editorSummary=localEditor.querySelector('summary');
+ const settingWarning=$('#localSettingWarning'),badSettings=$('#localRoomBadSettings');
+ // The editor shares labels/options/limits with the existing controls, but
+ // never changes those inputs: they also supply LAN/default room settings.
+ const fieldSpecs=[
+  ['mapSelect','mapId'],['ruleClass','ruleClass'],
+  ['roomMinutes','minutes','對戰時間',mode=>mode!=='FLAG_HOLD'],
+  ['roomKillTarget','killTarget','獲勝擊殺數',mode=>mode==='TDM'],
+  ['roomFlagTarget','flagTarget','獲勝旗分',mode=>mode==='FLAG_HOLD']
+ ].map(([id,key,name,applies=()=>true])=>{
+  const input=$('#'+id),label=input.closest('label').cloneNode(true);
+  const draft=label.querySelector('select,input');draft.id='localSetting-'+id;
+  if(label.htmlFor)label.htmlFor=draft.id;
+  editorFields.append(label);
+  return {input,key,name,applies,draft,label};
+ });
+ const showSettingWarning=(node,message)=>{node.textContent=message;node.hidden=!message;};
+ const invalidSetting=(mode,valueOf)=>{
+  if(!Object.hasOwn(MAPS,valueOf('mapId')))return '請選擇有效的地圖。';
+  if(!['growth','standard'].includes(valueOf('ruleClass')))return '請選擇有效的房間規則。';
+  for(const {key,name,applies,input} of fieldSpecs){
+   if(!name||!applies(mode))continue;
+   const n=Number(valueOf(key));
+   if(!Number.isInteger(n)||n<Number(input.min)||n>Number(input.max))return name+'須為 '+input.min+'–'+input.max+' 的整數。';
+  }
+  return '';
+ };
+ const closeLocalRoomSettings=()=>{localEditor.open=false;setLocalRoomSettings(localRoom,null);};
+ new MutationObserver(()=>{
+  if(!localRoom.hidden||!getLocalRoomSettings(localRoom))return;
+  closeLocalRoomSettings();document.dispatchEvent(new Event('xtank-local-room-layout'));
+ }).observe(localRoom,{attributes:true,attributeFilter:['hidden']});
+ let refreshLocalRoom=()=>{};
+ const draftValues=()=>Object.fromEntries(fieldSpecs.filter(({draft})=>!draft.disabled).map(({key,draft})=>[key,draft.value]));
+ function validateDraft(){
+  const selected=getLocalRoomSettings(localRoom),draft=draftValues();
+  const message=selected?invalidSetting(selected.mode,key=>draft[key]):'';
+  showSettingWarning(settingWarning,message);return !message;
+ }
+ editorFields.addEventListener('input',validateDraft);
+ editorSummary.onclick=event=>{
+  event.preventDefault();
+  const selected=getLocalRoomSettings(localRoom);
+  if(!selected)return;
+  if(localEditor.open){
+   localEditor.open=false;
+  }else{
+   for(const {key,applies,draft,label} of fieldSpecs){
+    draft.value=selected[key];draft.disabled=label.hidden=!applies(selected.mode);
+   }
+   validateDraft();
+   localEditor.open=true;
+  }
+  refreshLocalRoom();
+ };
+ $('#localSettingCancel').onclick=()=>{localEditor.open=false;editorSummary.focus();refreshLocalRoom();};
+ editorForm.onsubmit=event=>{
+  event.preventDefault();const selected=getLocalRoomSettings(localRoom);
+  if(localRoom.hidden||!localEditor.open||!selected||!validateDraft())return;
+  setLocalRoomSettings(localRoom,{...selected,...draftValues()});
+  localEditor.open=false;editorSummary.focus();
+  refreshLocalRoom();document.dispatchEvent(new Event('xtank-local-room-layout'));
+ };
  const switchView=name=>{battle.hidden=name!=='battle';settings.hidden=name!=='settings';side.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('selected',b.dataset.view===name));};
- const leaveLocalRoom=()=>{localRoom.hidden=true;start.disabled=!$('#startupWarning').hidden;document.dispatchEvent(new Event('xtank-local-room-layout'));};
+ const leaveLocalRoom=()=>{localRoom.hidden=true;closeLocalRoomSettings();start.disabled=!$('#startupWarning').hidden;document.dispatchEvent(new Event('xtank-local-room-layout'));};
  side.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>switchView(b.dataset.view));
  modes.querySelectorAll('[data-mode]').forEach(button=>button.onclick=()=>{const select=$('#modeSelect');select.value=button.dataset.mode;select.dispatchEvent(new Event('change',{bubbles:true}));modes.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('is-active',b===button));leaveLocalRoom();create.hidden=false;create.scrollIntoView({block:'nearest'});});
  $('#lobbyCreateToggle').onclick=()=>{leaveLocalRoom();create.hidden=false;create.scrollIntoView({block:'nearest'});};$('#lobbyCreateClose').onclick=()=>{create.hidden=true;};
  $('#localRoomBack').onclick=()=>{leaveLocalRoom();create.hidden=true;};
- $('#makeRoomButton').addEventListener('click',event=>{if($('#serverAddress').value.trim())return;event.preventDefault();event.stopImmediatePropagation();const v=window.xtankAccount?.getActiveVehicle?.()||(window.xtankAccount?.isQaGuest?.()?{name:$('#playerName').value.trim()||'遊客',tank_id:$('#tankSelect').value}:null);if(!v)return;const count=Number(cap.value),mode=$('#modeSelect'),mapSelect=$('#mapSelect');
- const settings={capacity:count,mode:mode.value,mapName:MAPS[mapSelect.value]?.name||'戰場',
-  teamCount:Number($('#roomTeamCount').value),minutes:Number($('#roomMinutes').value),
-  killTarget:Number($('#roomKillTarget').value),flagTarget:Number($('#roomFlagTarget').value),
-  playerName:v.name,tankKind:v.tank_id};
- $('#localRoomInfo').textContent=($('#roomName').value.trim()||v.name+' 的房間')+' · '+localRoomSummary(settings);
- const teamLimit=mode.value==='FLAG_HOLD'?2:Math.max(2,Math.min(count,settings.teamCount));
+ $('#makeRoomButton').addEventListener('click',event=>{if($('#serverAddress').value.trim())return;event.preventDefault();event.stopImmediatePropagation();const v=window.xtankAccount?.getActiveVehicle?.()||(window.xtankAccount?.isQaGuest?.()?{name:$('#playerName').value.trim()||'遊客',tank_id:$('#tankSelect').value}:null);if(!v)return;const count=Number(cap.value),mode=$('#modeSelect').value;
+ const settings={capacity:count,mode,teamCount:Number($('#roomTeamCount').value),
+  ...Object.fromEntries(fieldSpecs.map(({key,input})=>[key,input.value])),
+  roomName:$('#roomName').value.trim()||v.name+' 的房間',playerName:v.name,tankKind:v.tank_id};
+ setLocalRoomSettings(localRoom,settings);
+ const teamLimit=mode==='FLAG_HOLD'?2:Math.max(2,Math.min(count,settings.teamCount));
  $('#localRoomSeats').replaceChildren(...localRoomRoster(settings).map(seat=>{
   const row=document.createElement('div');row.className='local-seat';
   const name=document.createElement('strong');name.textContent=seat.isHuman?seat.name+'（你） · '+seat.tankKind+'-TANK':seat.name;
@@ -73,22 +145,30 @@ if(!qa){
   select.setAttribute('aria-label','第 '+seat.seat+' 席隊伍');
   for(let index=0;index<teamLimit;index++){
    const opt=document.createElement('option');opt.value=String(index);
-   opt.textContent=mode.value==='FLAG_HOLD'?(index===0?'紅隊':'藍隊'):'第 '+(index+1)+' 隊';
+   opt.textContent=mode==='FLAG_HOLD'?(index===0?'紅隊':'藍隊'):'第 '+(index+1)+' 隊';
    select.append(opt);
   }
   select.value=String(seat.team);label.append(select);row.append(label);
   return row;
  }));
  const warning=$('#localTeamWarning');
- const validateTeams=()=>{
-  if(mode.value==='FFA'){start.disabled=false;warning.textContent='';return;}
+ refreshLocalRoom=()=>{
+  const selected=getLocalRoomSettings(localRoom);
+  if(!selected)return;
+  const invalid=invalidSetting(mode,key=>selected[key]);
+  showSettingWarning(badSettings,invalid);
+  $('#localRoomInfo').textContent=selected.roomName+' · '+(invalid?'調整設定後即可開戰':localRoomSummary({
+   ...selected,mapName:MAPS[selected.mapId]?.name||'戰場'
+  })+' · '+(selected.ruleClass==='standard'?'標準競技房':'經典成長房'));
+  let invalidTeams=false;
   try{
-   normalizeLocalRoomTeams([...localRoom.querySelectorAll('select[data-local-team]')].map(s=>s.value),settings);
-   start.disabled=false;warning.textContent='分隊完成；開戰後按此分配實際出戰。';
-  }catch(error){start.disabled=true;warning.textContent=error.message;}
+   normalizeLocalRoomTeams([...localRoom.querySelectorAll('select[data-local-team]')].map(s=>s.value),selected);
+   warning.textContent=mode==='FFA'?'':'分隊完成；開戰後按此分配實際出戰。';
+  }catch(error){invalidTeams=true;warning.textContent=error.message;}
+  start.disabled=Boolean(invalid)||invalidTeams||localEditor.open||!$('#startupWarning').hidden;
  };
- localRoom.querySelectorAll('select[data-local-team]').forEach(s=>s.addEventListener('change',validateTeams));
- validateTeams();create.hidden=true;localRoom.hidden=false;document.dispatchEvent(new Event('xtank-local-room-layout'));localRoom.scrollIntoView({block:'nearest'});},true);
+ localRoom.querySelectorAll('select[data-local-team]').forEach(s=>s.addEventListener('change',refreshLocalRoom));
+ refreshLocalRoom();create.hidden=true;localRoom.hidden=false;document.dispatchEvent(new Event('xtank-local-room-layout'));localRoom.scrollIntoView({block:'nearest'});},true);
  new MutationObserver(()=>{if(!room.hidden){create.hidden=true;leaveLocalRoom();room.scrollIntoView({block:'nearest'});}}).observe(room,{attributes:true,attributeFilter:['hidden']});
  const syncIdentity=()=>{
   const v=window.xtankAccount?.getActiveVehicle?.();

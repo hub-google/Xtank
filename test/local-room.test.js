@@ -1,6 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {localRoomRoster,localRoomSummary} from '../src/local-room.js';
+import {getLocalRoomSettings,localRoomRoster,localRoomSummary,setLocalRoomSettings} from '../src/local-room.js';
+
+test('committed offline room options are immutable and scoped to that room panel',()=>{
+ const panel={},nextPanel={};
+ const defaults={mode:'TDM',mapId:'desk',capacity:4,teamCount:2,killTarget:'30'};
+ setLocalRoomSettings(panel,defaults);
+ const committed=getLocalRoomSettings(panel),draft={...committed,mapId:'chess',killTarget:'13'};
+ assert.equal(committed.mapId,'desk');
+ assert.throws(()=>{committed.mapId='circuit';},TypeError);
+ setLocalRoomSettings(panel,draft);
+ draft.mapId='circuit';
+ assert.equal(getLocalRoomSettings(panel).mapId,'chess');
+ assert.equal(defaults.mapId,'desk');
+ assert.equal(getLocalRoomSettings(nextPanel),null);
+ setLocalRoomSettings(panel,null);
+ assert.equal(getLocalRoomSettings(panel),null);
+});
 
 test('offline 4-seat room stages one human plus three NPCs without any network',()=>{
  const rows=localRoomRoster({capacity:4,mode:'FLAG_HOLD',playerName:'Hero',tankKind:'D'});

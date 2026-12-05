@@ -103,18 +103,17 @@
 /* Selected mobile item is visible via the touch controls as well. */
 #itemList .item-slot{white-space:nowrap}#itemList .item-slot.selected{outline:1px solid #56d4e6;outline-offset:1px}
 
-/* Per-seat team assignment in authenticated local AI rooms. */
+/* Keep the human and each AI seat's controls stacked inside the same card. */
 #localRoomSeats .local-seat{display:flex;flex-direction:column;gap:8px;min-width:0}
-#localRoomSeats .local-seat label{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--ui-text)}
-#localRoomSeats .local-seat select{max-width:65%;min-width:100px;padding:7px;background:#171a20;color:var(--ui-text);border:1px solid var(--ui-line)}
+#localRoomSeats .local-seat>strong{font-size:14px}
+#localRoomSeats .local-seat label{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;font-size:12px;color:var(--ui-text)}
+#localRoomSeats .local-seat select{max-width:min(65%,125px);min-width:100px;padding:7px;background:#171a20;color:var(--ui-text);border:1px solid var(--ui-line)}
 #localTeamWarning{min-height:1.35em;margin:.25em 0;color:var(--ui-text)}
-@media(max-width:700px){#localRoomSeats{grid-template-columns:1fr}}
-
-/* Every AI seat exposes its actual tank class and team assignment. */
-.local-seat{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
-.local-seat>strong{flex-basis:100%;font-size:14px}
-.local-seat label{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--ui-muted);min-width:0}
-.local-seat label select{max-width:125px;padding:6px}
+#localRoomEdit{border:1px solid var(--ui-line);border-radius:4px;padding:0 .75rem}
+#localRoomEdit summary{display:list-item;padding:.75rem 0;color:var(--ui-text);font-weight:650;cursor:pointer}
+#localRoomEdit .network-grid{margin:.75rem 0}
+#localSettingWarning,#localRoomBadSettings{color:#ffd3ae}
+.local-settings-actions{display:flex;gap:.5rem;flex-wrap:wrap;margin:.75rem 0}
 @media(max-width:720px){#localRoomSeats{grid-template-columns:1fr}}
 
 /* Public practice entry is intentional, unlike the local QA-only anonymous account. */
