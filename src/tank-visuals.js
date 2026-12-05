@@ -259,7 +259,9 @@ export function createTankVisual(kind){
    box(body,gold,.20,.07,.21,side*.55,.24,-.77);
   }
   wedge(body,gold,0,.22,.04,.99,1.59,.78,1.01,.43,.22);
-  wedge(body,metal,0,.36,-.53,.57,.59,.43,.36,.17,.12);
+  // One uninterrupted descending steel glacis between the gold side shoulders.
+  const glacis=wedge(body,metal,0,.455,-.49,.59,.74,.52,.71,.075);
+  glacis.name='D-front-glacis';glacis.rotation.x=-Math.PI/8;
   turret.position.set(0,.64,.20);
   wedge(turret,gold,0,0,0,.83,.94,.58,.65,.37,.15);
   box(turret,metal,.42,.035,.40,0,.39,-.03);
