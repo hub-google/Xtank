@@ -46,7 +46,7 @@ export function createMapSurfaceDetails(mapId,width,depth,obstacles=[]){
   return true;
  };
  if(mapId==='desk'){
-  const hairlines=[],heads=[],accents=[],sheets=[],paperRules=[],stickyNotes=[];
+  const hairlines=[],heads=[],accents=[],sheets=[],paperRules=[],stickyNotes=[],rulers=[];
   // Full-scale loose sheets and sticky notes make the wood read as a desk.
   // The visible stacks follow the existing notebook positions.
   for(const notebook of obstacles.filter(o=>o.type==='box'&&o.name?.includes('notebook'))){
@@ -101,6 +101,19 @@ export function createMapSurfaceDetails(mapId,width,depth,obstacles=[]){
    for(let i=0;i<5;i++)layer(paperRules,12.45,-8.0+i*1.36,.055,2.1+(i%2)*.35,.16,.007);
    layer(heads,-8.55,-4.9,.087,.92,2.05,.022);
    layer(accents,-8.54,-4.9,.102,.32,1.37,.012);
+   // A thin desk ruler lies below the page in each composition. The complete
+   // ruler is inside the same 19-unit clearance radius (its far corner is
+   // at u=12.7, v=13.7), so the printed ticks never suggest additional cover.
+   const edge=11.4;
+   layer(hairlines,0,edge,.025,25.4,4.6,.018);
+   layer(rulers,0,edge,.046,25.0,4.25,.024);
+   for(const sign of [-1,1])layer(hairlines,0,edge+sign*1.73,.064,23.5,.085,.006);
+   for(let i=0;i<=28;i++){
+    const u=(i-14)*.82,major=i%4===0,len=major?.97:i%2===0?.58:.38;
+    layer(accents,u,edge-1.72+len/2,.065,major?.13:.08,len,.007);
+    layer(hairlines,u,edge+1.72-len/2,.065,major?.13:.08,len,.007);
+    if(major)layer(heads,u,edge,.065,.23,.23,.007);
+   }
   }
   for(let i=0;i<850;i++){
    const x=4+random()*(width-8),z=4+random()*(depth-8);
@@ -122,6 +135,7 @@ export function createMapSurfaceDetails(mapId,width,depth,obstacles=[]){
   batch(root,sheets,0xd5d0b7,{metalness:0,roughness:.98,name:'desk-notebook-sheets'});
   batch(root,paperRules,0x5d8091,{metalness:0,roughness:.88,name:'desk-paper-rules'});
   batch(root,stickyNotes,0xe6b859,{metalness:0,roughness:.87,name:'desk-sticky-notes'});
+  batch(root,rulers,0xb69b69,{metalness:0,roughness:.82,name:'desk-drawing-rulers'});
  }else if(mapId==='chess'){
   // Model furniture inlays relative to the real 8×8 board, not the larger
   // movement area. Keep bevels flush and batched with existing markings.

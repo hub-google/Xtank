@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {Box3,Matrix4,Vector3} from 'three';
 import {createMapSurfaceDetails} from '../src/map-surface-details.js';
-import {MAPS,WIDTH,DEPTH} from '../src/simulation.js';
+import {isWalkable,MAPS,WIDTH,DEPTH} from '../src/simulation.js';
 
 // Development-stage contract: run when feature freeze is complete.
 test('all three maps build dense, batched and noncolliding authored details',()=>{
@@ -45,4 +46,35 @@ test('desk notebook props and circuit signal buses are legible floor art without
  assert.ok(circuit.getObjectByName('circuit-component-silkscreen')?.count>=16);
  assert.equal(desk.userData.collidable,false);
  assert.equal(circuit.userData.collidable,false);
+});
+
+test('desk rulers are a single flush batch in two clear approaches',()=>{
+ const root=createMapSurfaceDetails('desk',WIDTH,DEPTH,MAPS.desk.obstacles);
+ const ruler=root.getObjectByName('desk-drawing-rulers');
+ try{
+  assert.equal(root.children.length,7,'only one added draw call for both rulers');
+  assert.equal(ruler.count,2);
+  assert.equal(ruler.castShadow,false);
+  assert.equal(ruler.receiveShadow,false);
+  const m=new Matrix4();
+  const centers=[];
+  for(let i=0;i<ruler.count;i++){
+   ruler.getMatrixAt(i,m);
+   const body=new Box3(new Vector3(-.5,-.5,-.5),new Vector3(.5,.5,.5)).applyMatrix4(m);
+   assert.ok(body.min.y>=0&&body.max.y<.07,'no raised cover');
+   centers.push(body.getCenter(new Vector3()));
+   for(let x=body.min.x;x<=body.max.x;x+=.5){
+    for(let z=body.min.z;z<=body.max.z;z+=.5){
+     assert.ok(isWalkable(x,z),`ruler footprint must be entirely in the open: ${x}/${z}`);
+    }
+   }
+  }
+  assert.ok(centers[0].x<WIDTH*.25&&centers[1].x>WIDTH*.75);
+  assert.ok(centers[0].z<DEPTH*.5&&centers[1].z>DEPTH*.5);
+  for(const id of ['chess','circuit']){
+   const other=createMapSurfaceDetails(id,WIDTH,DEPTH,MAPS[id].obstacles);
+   assert.equal(other.getObjectByName(ruler.name),undefined);
+   other.traverse(o=>{if(o.isMesh){o.dispose();o.geometry.dispose();o.material.dispose();}});
+  }
+ }finally{root.traverse(o=>{if(o.isMesh){o.dispose();o.geometry.dispose();o.material.dispose();}});}
 });
