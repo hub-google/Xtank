@@ -15,6 +15,27 @@ async function capture(target, options){
   catch(error){if(error.name!=='TimeoutError'||attempt===2)throw error;console.warn('Retry screenshot:',options.path);}
  }
 }
+// Move between captures through the normal lobby path. goHome stops the old
+// battle and each existing start rebuilds the scene and resets the camera.
+// Reloading an entire software-WebGL document is not part of these fixtures.
+async function leaveBattle(page){
+ const result=page.locator('#resultMenu');
+ if(await result.isVisible()){
+  await page.locator('#returnButton').click();
+ }else{
+  if(!await page.locator('#pauseBadge').isVisible())await page.keyboard.press('p');
+  await page.locator('#pauseHomeButton').click();
+ }
+ await page.waitForFunction(()=>{
+  const state=window.xtankDiagnostics?.();
+  return state&&!state.match&&!document.getElementById('startMenu').hidden;
+ });
+ // Starting a match scrolls the panel to its lower controls. Restore the
+ // same top-of-lobby framing as the original fresh-document screenshots.
+ const panel=page.locator('#startMenu .panel');
+ await panel.evaluate(el=>el.scrollTo(0,0));
+ await page.waitForFunction(()=>document.querySelector('#startMenu .panel').scrollTop===0);
+}
 async function main(){
  fs.mkdirSync(output,{recursive:true});
  const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4173','--strictPort','--base','/Xtank/'],{stdio:'ignore'});
@@ -47,11 +68,10 @@ async function main(){
    }
   }
   await page.locator('#xtankAccountClose').click();
+  const defaultTank=await page.locator('#tankSelect').inputValue();
   // Visual regression of the actual playable tank-select and two supported
   // first-person cameras. These are real Chromium frames from the game renderer.
   for(const tank of tanks){
-   await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
-   await page.waitForFunction(()=>typeof window.xtankDiagnostics==='function');
    await page.locator('#tankSelect').selectOption(tank);
    await capture(page,{path:output+'/tank-select-'+tank+'.png',timeout:25000});
    manifest.selection.push({tank,file:'tank-select-'+tank+'.png'});
@@ -67,21 +87,24 @@ async function main(){
    await page.waitForFunction(()=>window.xtankDiagnostics()?.view?.mode===2,null,{timeout:10000});
    await capture(page,{path:output+'/combat-'+tank+'-overhead.png',timeout:25000});
    manifest.combatVehicles.push({tank,view:'overhead',file:'combat-'+tank+'-overhead.png'});
+   await leaveBattle(page);
   }
+  await page.locator('#tankSelect').selectOption(defaultTank);
   for(const [width,height] of [[1366,768],[1920,1080]]){
    await page.setViewportSize({width,height});
    for(const mapId of maps){
-    await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
-    await page.waitForFunction(()=>typeof window.xtankDiagnostics==='function');
     await page.selectOption('#graphicsQuality','balanced');
     await page.selectOption('#mapSelect',mapId);
     await capture(page,{path:output+'/lobby-'+mapId+'-'+width+'.png',timeout:20000});
     await page.locator('#startButton').click();
     await page.waitForFunction(()=>window.xtankDiagnostics()?.match?.tick>.2,null,{timeout:45000});
     const state=await page.evaluate(()=>window.xtankDiagnostics());
-    if(state.match.mapId!==mapId||state.view.mode!==4)throw Error('Wrong battle map or camera '+mapId);
+    const pilot=state.match.tanks.find(t=>t.id==='player');
+    if(state.match.mapId!==mapId||state.view.mode!==4||pilot?.kind!==defaultTank||
+       state.viewport.width!==width||state.viewport.height!==height)throw Error('Wrong battle map, viewport, tank, or camera '+mapId);
     await capture(page,{path:output+'/battle-'+mapId+'-'+width+'.png',timeout:25000});
     manifest.maps.push({mapId,width,height,mode:state.view.name,bounds:state.mapBounds});
+    await leaveBattle(page);
    }
   }
   if(manifest.errors.length)throw Error('Uncaught browser errors: '+manifest.errors.join('; '));
