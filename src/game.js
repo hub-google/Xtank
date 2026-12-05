@@ -3,7 +3,7 @@ import {eventAudibility} from './engine-audio.js';
 import {normalizeSensitivity,normalizeVolume,readInputPreference,saveInputPreference,aimDelta} from './input-preferences.js';
 import {version as appVersion} from '../package.json';
 import {CAMERA_MODES,CAMERA_VIEWS,cameraPose,normalizeAimYaw,headingToward} from './camera-presets.js';
-import {normalizeLocalRoomTeams,normalizeLocalRoomBotKinds} from './local-room.js';
+import {getLocalRoomSettings,normalizeLocalRoomTeams,normalizeLocalRoomBotKinds} from './local-room.js';
 import {TouchLookTracker} from './touch-look.js';
 import {yawAfterPlayerRespawn} from './respawn-aim.js';
 import {createArenaBackdrop} from './world-environment.js';
@@ -37,7 +37,8 @@ import {Game, TANKS, WEAPONS, ITEMS, DEFAULT_ITEM_SLOTS, OBSTACLES, MAPS, WIDTH,
 const el = id => document.getElementById(id);
 el('gameVersion').textContent='ALPHA '+appVersion+' / 單機・LAN・官方 WSS（需部署）';
 function drawMapPreview(){
- const canvas=el('mapPreview'),id=el('mapSelect')?.value||'desk';
+ const room=document.querySelector('.lobby-local-room'),local=room&&!room.hidden?getLocalRoomSettings(room):null;
+ const canvas=el('mapPreview'),id=local?.mapId??el('mapSelect')?.value??'desk';
  if(!canvas||!MAPS[id])return;
  el('mapPreviewTitle').textContent=MAPS[id].name+'（俯視障礙示意）';
  const ctx=canvas.getContext('2d');if(!ctx)return;
@@ -64,15 +65,14 @@ function drawMapPreview(){
   else ctx.rect(obstacle.x1*scale,obstacle.z1*scale,(obstacle.x2-obstacle.x1)*scale,(obstacle.z2-obstacle.z1)*scale);
   ctx.fill();
  }
- const mode=el('modeSelect').value;
+ const mode=local?.mode??el('modeSelect').value;
  const isFlag=mode==='FLAG_HOLD';
  const spawnLegend=el('mapPreviewSpawnLegend');
- const size=Number(el('roomCapacity').value),teamCount=Number(el('roomTeamCount').value);
- if(el('serverAddress').value.trim()){
+ const size=local?.capacity??Number(el('roomCapacity').value),teamCount=local?.teamCount??Number(el('roomTeamCount').value);
+ if(!local&&el('serverAddress').value.trim()){
   spawnLegend.textContent='線上房間的出生位置由伺服器決定。';
  }else{
   try{
-   const room=document.querySelector('.lobby-local-room');
    const teamAssignments=mode==='FFA'||!room?null:room.hidden?
      localRoomRoster({capacity:size,mode,teamCount}).map(seat=>seat.team):selectedLocalRoomTeams();
    const {seats}=initialTankLayout({mode,size,teamCount,teamAssignments});
@@ -577,16 +577,16 @@ function clearModels(){
 }
 function selectedLocalRoomTeams(){
  const room=document.querySelector('.lobby-local-room:not([hidden])');
- if(!room||el('modeSelect').value==='FFA')return null;
+ const local=room?getLocalRoomSettings(room):null;
+ if(!local||local.mode==='FFA')return null;
  const selectors=[...room.querySelectorAll('select[data-local-team]')];
- return normalizeLocalRoomTeams(selectors.map(select=>select.value),{
-  capacity:Number(el('roomCapacity').value),mode:el('modeSelect').value,teamCount:Number(el('roomTeamCount').value)
- });
+ return normalizeLocalRoomTeams(selectors.map(select=>select.value),local);
 }
 function selectedLocalRoomBots(){
  const room=document.querySelector('.lobby-local-room:not([hidden])');
- if(!room)return null;
- return normalizeLocalRoomBotKinds([...room.querySelectorAll('select[data-local-tank]')].map(select=>select.value),{capacity:Number(el('roomCapacity').value)});
+ const local=room?getLocalRoomSettings(room):null;
+ if(!local)return null;
+ return normalizeLocalRoomBotKinds([...room.querySelectorAll('select[data-local-tank]')].map(select=>select.value),local);
 }
 function start(){
   if(contextLost)return;
@@ -598,7 +598,12 @@ function start(){
   online?.close();online=null;networkSlot=null;
   try {
     clearModels();
-    match=new Game({mode:el('modeSelect').value,selectedTank:el('tankSelect').value,mapId:el('mapSelect').value,seed:Date.now()>>>0,size:Number(el('roomCapacity').value),minutes:Number(el('roomMinutes').value),flagTarget:Number(el('roomFlagTarget').value),killTarget:Number(el('roomKillTarget').value),teamCount:Number(el('roomTeamCount').value),teamAssignments:selectedLocalRoomTeams(),botKinds:selectedLocalRoomBots()});
+    const room=document.querySelector('.lobby-local-room:not([hidden])'),local=room?getLocalRoomSettings(room):null;
+    if(room&&!local)throw Error('請重新建立本機 AI 房間');
+    const config=local??{mode:el('modeSelect').value,mapId:el('mapSelect').value,capacity:el('roomCapacity').value,
+      minutes:el('roomMinutes').value,flagTarget:el('roomFlagTarget').value,killTarget:el('roomKillTarget').value,
+      teamCount:el('roomTeamCount').value,ruleClass:el('ruleClass').value};
+    match=new Game({mode:config.mode,selectedTank:el('tankSelect').value,mapId:config.mapId,seed:Date.now()>>>0,size:Number(config.capacity),minutes:Number(config.minutes),flagTarget:Number(config.flagTarget),killTarget:Number(config.killTarget),teamCount:Number(config.teamCount),teamAssignments:selectedLocalRoomTeams(),botKinds:selectedLocalRoomBots()});
     buildLevel(match.mapId,match.obstacles);
     const practice=readPracticeGear(window.localStorage);
      officialWeaponAllowlist=vehicle?new Set(vehicle.weapons.filter(k=>allWeaponKeys.includes(k))):null;
@@ -606,7 +611,7 @@ function start(){
       if(vehicle&&!officialWeaponAllowlist.size)throw Error('此坦克未配裝武器');
      match.tanks[0].weapon=vehicle?[...officialWeaponAllowlist][0]:practice.weapon;
      match.tanks[0].equippedWeapons=vehicle?[...officialWeaponAllowlist]:[...weaponKeys];
-     if(vehicle){const t=match.tanks[0];t.upgrades=el('ruleClass').value==='growth'?vehicle.upgrades:{};t.maxShield=Math.round(t.maxShield*(1+.02*(t.upgrades.energy||0)));t.shield=t.maxShield;}
+     if(vehicle){const t=match.tanks[0];t.upgrades=config.ruleClass==='growth'?vehicle.upgrades:{};t.maxShield=Math.round(t.maxShield*(1+.02*(t.upgrades.energy||0)));t.shield=t.maxShield;}
      match.tanks[0].itemSlots=vehicle?vehicle.items.slice(0,7):practice.slots;match.tanks[0].itemsRemaining=Object.fromEntries(Object.keys(ITEMS).map(id=>[id,(vehicle?vehicle.items.includes(id):practice.slots.includes(id)&&practice.items[id])?999:0]));
      for(const t of match.tanks)models.set(t.id,tankModel(t));
     cameraMode=4;needsSpawnAim=false;

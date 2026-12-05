@@ -70,6 +70,47 @@ await page.locator('#xtankAccountOverlay').waitFor({state:'hidden'});await page.
  assert.equal(await page.locator('.lobby-local-room').isHidden(),true,'finished AI room must not overlay the lobby');
  assert.equal(await page.locator('.lobby-create').isHidden(),true,'stale room configuration must be hidden after exit');
  assert.equal(await page.locator('.lobby-heading').isVisible(),true,'return to lobby should show the main hub');
+ // The new local settings must not rebuild the roster or write the setup
+ // controls that also feed LAN rooms and Quick Match.
+ await page.locator('#lobbyCreateToggle').click();
+ await page.locator('#modeSelect').selectOption('TDM');
+ await page.locator('#mapSelect').selectOption('desk');
+ await page.locator('#makeRoomButton').click();
+ await page.locator('select[data-local-tank="2"]').selectOption('S');
+ await page.locator('select[data-local-team="2"]').selectOption('1');
+ await page.locator('select[data-local-team="3"]').selectOption('0');
+ const edit=page.locator('#localRoomEdit summary');
+ await edit.focus();await page.keyboard.press('Enter');
+ await page.locator('#localSetting-mapSelect').selectOption('circuit');
+ await page.locator('#localSetting-roomMinutes').fill('0');
+ const apply=page.locator('#localRoomEdit button[type="submit"]');
+ await apply.click();
+ assert.match(await page.locator('#localSettingWarning').textContent(),/1.*60/);
+ assert.match(await page.locator('#mapPreviewTitle').textContent(),/巨型書桌/);
+ await page.locator('#localSettingCancel').click();
+ await edit.click();
+ assert.equal(await page.locator('#localSetting-mapSelect').inputValue(),'desk');
+ await page.locator('#localSetting-mapSelect').selectOption('chess');
+ await page.locator('#localSetting-roomMinutes').fill('7');
+ await page.locator('#localSetting-roomKillTarget').fill('13');
+ await page.locator('#localSetting-ruleClass').selectOption('standard');
+ await apply.click();
+ assert.match(await page.locator('#localRoomInfo').textContent(),/棋盤戰場.*13 擊殺.*7 分鐘.*標準競技房/);
+ assert.match(await page.locator('#mapPreviewTitle').textContent(),/棋盤戰場/);
+ assert.equal(await page.locator('#mapSelect').inputValue(),'desk','LAN setup map must remain untouched');
+ assert.equal(await page.locator('#roomKillTarget').inputValue(),'30','LAN setup threshold must remain untouched');
+ assert.equal(await page.locator('select[data-local-tank="2"]').inputValue(),'S');
+ assert.deepEqual(await page.locator('select[data-local-team]').evaluateAll(seats=>seats.map(seat=>seat.value)),['0','1','0','1']);
+ await page.screenshot({path:'test-results/local-room-edited.png'});
+ await page.locator('#startButton').click();
+ await page.waitForFunction(()=>window.xtankDiagnostics()?.match?.tick>.3,null,{timeout:45000});
+ const edited=await page.evaluate(()=>window.xtankDiagnostics().match);
+ assert.equal(edited.mapId,'chess');assert.equal(edited.target,13);assert.ok(edited.time<=420&&edited.time>410);
+ assert.equal(edited.tanks[1].kind,'S');assert.deepEqual(edited.tanks.map(t=>t.team),[0,1,0,1]);
+ assert.deepEqual(edited.tanks[0].upgrades,{},'standard local room cannot apply growth upgrades');
+ await page.keyboard.press('Escape');
+ await page.locator('#pauseHomeButton').click();
+ assert.match(await page.locator('#mapPreviewTitle').textContent(),/巨型書桌/,'after the AI room closes, preview returns to the untouched setup');
  assert.deepEqual(errors,[]);console.log('PASS public player journey (mock account API): login, create, upgrade, select, lobby, store, four-seat local room, battle and clean return');
  }catch(error){await page.screenshot({path:'test-results/new-journey-failure.png'}).catch(()=>{});console.error('JOURNEY_FAILURE',JSON.stringify(await page.evaluate(()=>({url:location.href,body:document.body.className,overlayHidden:document.querySelector('#xtankAccountOverlay')?.hidden,screen:document.querySelector('#xtankAccountOverlay')?.dataset.screen,status:document.querySelector('#xtankAccountStatus')?.textContent,selected:window.xtankAccount?.getActiveVehicle?.(),menuHidden:document.querySelector('#startMenu')?.hidden,lobby:!!document.querySelector('.lobby-heading'),errors:[] })).catch(e=>({error:e.message}))),errors);throw error;}finally{await context.close();}
 }
