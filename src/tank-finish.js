@@ -136,7 +136,6 @@ export function finishTankVisual(kind,{body,turret}){
     plate(body,carbon,s*.687,.20,-.55+i*.32,.038,.12,.18,.009);
    rivet(body,plated,s*.51,.57,.53);
   }
-  plate(body,plated,0,.467,-.62,.49,.040,.41,.018);
   for(const s of [-1,1])rail(turret,ochre,s*.24,.410,.05,.19);
   vent(turret,gunmetal,0,.436,.22,4,.080,.045);
   plate(turret,plated,0,.245,-.42,.25,.10,.27,.017);
