@@ -533,6 +533,7 @@ export class Game {
     const reverseActors=(this.updateStep++%2)===1;
     for(let actorIndex=0;actorIndex<this.tanks.length;actorIndex++){
       const t=this.tanks[reverseActors?this.tanks.length-1-actorIndex:actorIndex];
+      const activeAbilityDt=Math.min(dt,t.abilityTime||0);
       for(const key of ['cooldown','repairCooldown','boostCooldown','boostTime','shieldCooldown','radarCooldown','radarTime','smokeCooldown','teamRepairCooldown','abilityCooldown','abilityTime','stunTime','slowTime']) t[key]=Math.max(0,(t[key]||0)-dt);
        for(const [item,remaining] of Object.entries(t.itemCooldowns||{}))t.itemCooldowns[item]=Math.max(0,remaining-dt);
       if(!t.alive){t.respawn-=dt;if(t.respawn<=0)this.respawnTank(t);continue;}
