@@ -529,6 +529,7 @@ function updateFollowCamera(player,dt){
 const allWeaponKeys=Object.keys(WEAPONS);
 const TEAM_COLORS=Object.freeze([0xff8b7b,0x77b3fa,0x6cd8ad,0xf4c36a,0xc39dff,0x63c8e6,0xe785b9,0xb7cf72]);
 let activeTeamColors=TEAM_COLORS;
+const normalizeTeamColors=colors=>TEAM_COLORS.map((c,i)=>/^#[0-9a-f]{6}$/i.test(colors?.[i]||'')?parseInt(colors[i].slice(1),16):c);
 function tankTeamColor(t){return match?.mode==='FFA'?(t.id==='player'?0xffde69:0xff7b70):activeTeamColors[t.team%activeTeamColors.length]??TEAM_COLORS[0];}
 function updateNameplate(sprite,t){const name=String(t.name||(t.id==='player'?el('playerName').value:('AI '+t.id))).slice(0,32);const color='#'+tankTeamColor(t).toString(16).padStart(6,'0');const key=name+'|'+color;if(sprite.userData.key===key)return;sprite.userData.key=key;const canvas=sprite.material.map.image,ctx=canvas.getContext('2d');ctx.clearRect(0,0,512,96);ctx.fillStyle='rgba(0,0,0,.85)';ctx.fillRect(0,0,512,96);ctx.fillStyle=color;ctx.fillRect(0,0,512,13);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 38px sans-serif';ctx.fillText(name,256,55,490);sprite.material.map.needsUpdate=true;}
 let weaponKeys=[...LEGACY_WEAPON_KEYS];
@@ -624,7 +625,7 @@ function start(){
       minutes:el('roomMinutes').value,flagTarget:el('roomFlagTarget').value,killTarget:el('roomKillTarget').value,
       teamCount:el('roomTeamCount').value,ruleClass:el('ruleClass').value};
     match=new Game({mode:config.mode,selectedTank:el('tankSelect').value,mapId:config.mapId,seed:Date.now()>>>0,size:Number(config.capacity),minutes:Number(config.minutes),flagTarget:Number(config.flagTarget),killTarget:Number(config.killTarget),teamCount:Number(config.teamCount),teamAssignments:selectedLocalRoomTeams(),botKinds:selectedLocalRoomBots()});
-    activeTeamColors=TEAM_COLORS.map((c,i)=>/^#[0-9a-f]{6}$/i.test(config.teamColors?.[i]||'')?parseInt(config.teamColors[i].slice(1),16):c);
+    activeTeamColors=normalizeTeamColors(config.teamColors);
     match.tanks.forEach((t,i)=>{t.name=i===0?(window.xtankAccount?.getNickname?.()||el('playerName').value||'玩家'):'電腦 AI '+i;});
     buildLevel(match.mapId,match.obstacles);
     const practice=readPracticeGear(window.localStorage);
@@ -1050,6 +1051,7 @@ function updateHUD(){
   if(target.textContent!==score.target)target.textContent=score.target;
   target.hidden=!score.target;
   if(clock.textContent!==score.clock)clock.textContent=score.clock;
+  const abilityButton=el('hudAbilityButton');if(abilityButton){abilityButton.disabled=spectating||paused||!p.alive||(p.abilityTime<=0&&(p.abilityCooldown>0||p.hp<=10));abilityButton.textContent='特殊技能 ['+displayCode(bindings.ability)+'] '+(p.abilityTime>0?'關閉':p.abilityCooldown>0?Math.ceil(p.abilityCooldown)+' 秒':'啟用');}
   if(!p.alive)el('statusText').textContent='重生倒數 '+Math.ceil(p.respawn)+' 秒';
   else if(p.abilityTime>0)el('statusText').textContent='特殊技能啟用中 · '+p.abilityTime.toFixed(1)+' 秒 · 每 2 秒扣 4 HP';
   else if(performance.now()<lastHitUntil)el('statusText').textContent=lastHitText;
@@ -1438,9 +1440,10 @@ function onlineMessage(msg){
     settings.elements.mode.value=msg.mode;
     settings.elements.ruleClass.value=msg.ruleClass||'growth';
     settings.elements.mapId.value=msg.mapId;settings.elements.capacity.value=msg.capacity??8;settings.elements.minutes.value=msg.minutes??10;settings.elements.flagTarget.value=msg.flagTarget??5;settings.elements.killTarget.value=msg.killTarget??30;settings.elements.teamCount.value=msg.teamCount??2;
+    const colorFields=el('networkTeamColors');if(colorFields){colorFields.replaceChildren(...normalizeTeamColors(msg.teamColors).map((c,i)=>{const label=document.createElement('label');label.textContent='第 '+(i+1)+' 隊 ';const input=document.createElement('input');input.type='color';input.value='#'+c.toString(16).padStart(6,'0');input.dataset.color=String(i);label.append(input);return label;}));}
    }
   }
-  el('roomPeople').textContent=msg.people.map(p=>(p.host?'房主 ':'')+p.name+(msg.mode==='FFA'?'':msg.mode==='FLAG_HOLD'?(p.team===0?' [紅隊]':' [藍隊]'):' [第'+(p.team+1)+'隊]')+(p.ready?' ✓已準備':' · 未準備')+(p.connected?' ●':' ○')).join('、');
+  el('roomPeople').replaceChildren(...msg.people.map(p=>{const b=document.createElement(p.accountUserId?'button':'span');if(p.accountUserId){b.type='button';b.onclick=()=>window.xtankAccount?.showBattleStats?.(p.accountUserId);}b.textContent=(p.host?'房主 ':'')+p.name+(msg.mode==='FFA'?'':' [第'+(p.team+1)+'隊]')+(p.ready?' ✓已準備':' · 未準備')+(p.connected?' ●':' ○');b.style.borderLeft='4px solid #'+normalizeTeamColors(msg.teamColors)[p.team%8].toString(16).padStart(6,'0');b.style.marginRight='8px';return b;}));
   const me=msg.people.find(player=>player.id===online?.playerId);
    const teamPicker=el('teamChoose');if(teamPicker){const count=msg.mode==='FLAG_HOLD'?2:Math.max(2,Number(msg.teamCount)||2);const current=me?.team??0;teamPicker.replaceChildren(...Array.from({length:count},(_,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=msg.mode==='FLAG_HOLD'?(i===0?'紅隊':'藍隊'):'第'+(i+1)+'隊';return o}));teamPicker.hidden=msg.mode==='FFA'||msg.phase!=='lobby';teamPicker.value=String(current);}
   const moderator=el('roomModeration');
@@ -1480,6 +1483,7 @@ function onlineMessage(msg){
   return;
  }
  if(msg.type==='START'){
+  void applyBattleDisplayMode();
   officialRound=msg.official===true;roundSettlementSaved=false;
   spectating=msg.spectator===true;
   qaEvents.length=0;
@@ -1487,7 +1491,7 @@ function onlineMessage(msg){
    officialWeaponAllowlist=msg.official&&Array.isArray(msg.allowedWeapons)?new Set(msg.allowedWeapons):null;
     weaponKeys=battleWeaponKeys(officialWeaponAllowlist,readPracticeGear(window.localStorage).weapon);
   clearModels();
-  activeTeamColors=TEAM_COLORS;
+  activeTeamColors=normalizeTeamColors(msg.teamColors);
   match=new Game({mode:msg.mode||el('modeSelect').value,selectedTank:el('tankSelect').value,mapId:msg.mapId||'desk',teamCount:msg.teamCount??2,killTarget:msg.killTarget??30});
   cameraMode=4;needsSpawnAim=true;fpsYaw=0;
    refreshFirstPersonModel(el('tankSelect').value);showCameraMode();
@@ -1561,7 +1565,7 @@ el('xtankRoomSettings').addEventListener('submit',event=>{
  event.preventDefault();
  const form=event.currentTarget;
  online?.send({type:'ROOM_SETTINGS',name:form.elements.name.value.trim(),
-  mode:form.elements.mode.value,mapId:form.elements.mapId.value,ruleClass:form.elements.ruleClass.value,capacity:Number(form.elements.capacity.value),minutes:Number(form.elements.minutes.value),flagTarget:Number(form.elements.flagTarget.value),killTarget:Number(form.elements.killTarget.value),teamCount:Number(form.elements.teamCount.value)});
+  mode:form.elements.mode.value,mapId:form.elements.mapId.value,ruleClass:form.elements.ruleClass.value,capacity:Number(form.elements.capacity.value),minutes:Number(form.elements.minutes.value),flagTarget:Number(form.elements.flagTarget.value),killTarget:Number(form.elements.killTarget.value),teamCount:Number(form.elements.teamCount.value),teamColors:[...el('networkTeamColors').querySelectorAll('input')].map(c=>c.value)});
 });
 el('startLocalRoomButton')?.addEventListener('click',()=>{
  el('localRoomPanel').hidden=true;
@@ -1639,6 +1643,7 @@ el('hostServerButton').addEventListener('click',async()=>{
   onlineStatus('LAN 伺服器已啟動！\n將下列網址告訴同一網路的朋友：\n'+details.urls.join('\n'));
  }catch(e){onlineStatus('無法啟動：'+e.message);}
 });
+el('hudAbilityButton')?.addEventListener('click',()=>{if(match&&!paused&&!resultShown&&!spectating)abilityQueue=true;});
 window.addEventListener('keydown',e=>{
   if(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable="true"]'))return;
   const pauseKey=e.code===bindings.pause||e.code===bindings.menu||e.code==='Escape';
