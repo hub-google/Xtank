@@ -68,7 +68,7 @@ jobs:
         run: npm run test:web
       - name: 武器、道具與 NPC 實戰驗收
         run: node scripts/web-features.cjs
-      - name: 三模式、三地圖、八車與 AI 房實際操作
+      - name: 三模式、五地圖、八車與 AI 房實際操作
         run: node scripts/web-local-complete.cjs
       - name: 公開網站免登入遊客 AI 練習
         run: node scripts/web-public-guest.cjs
@@ -102,7 +102,7 @@ jobs:
           path: dist
           name: github-pages-${{ github.run_attempt }}
   visual-qa:
-    name: 八車與三地圖視覺獨立驗收（不阻塞網站發布）
+    name: 八車與五地圖視覺獨立驗收（不阻塞網站發布）
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -124,9 +124,9 @@ jobs:
         run: |
           npm install --no-save --no-audit --no-fund playwright
           npx playwright install --with-deps --only-shell chromium
-      - name: 八種坦克與三張地圖視覺截圖（候選驗收素材）
+      - name: 八種坦克與五張地圖視覺截圖（候選驗收素材）
         run: node scripts/web-visual.cjs
-      - name: 保存坦克四方向、三圖雙解析度截圖
+      - name: 保存坦克四方向、五圖雙解析度截圖
         if: always()
         uses: actions/upload-artifact@v4
         with:

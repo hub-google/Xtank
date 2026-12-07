@@ -13,7 +13,7 @@ const url='http://127.0.0.1:'+port+'/Xtank/?qa_guest=1';
   // Independent oracle: the actual simulation seeded repeatedly, not a second
   // duplicate of the permitted point list or drawing algorithm.
   const oracle={};
-  for(const mapId of ['desk','chess','circuit']){
+  for(const mapId of ['desk','chess','circuit','seoul','railway']){
    const flags=new Set();
    for(let i=0;i<160;i++){
     const seed=Math.imul(i+1,0x9e3779b9)>>>0;

@@ -69,7 +69,7 @@ function assert(value,message){if(!value)throw Error(message)}
    await page.waitForFunction(()=>document.getElementById('cameraModeBadge').textContent.includes('視角 2/2'));
    await page.screenshot({path:output+'/elevated-view.png'});
   });
-  for(const mapId of ['desk','chess','circuit']){
+  for(const mapId of ['desk','chess','circuit','seoul','railway']){
    await check('live-map-'+mapId,async()=>{
     await openLobby();
     await page.selectOption('#mapSelect',mapId);

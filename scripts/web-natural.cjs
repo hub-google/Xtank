@@ -3,7 +3,7 @@ const fs=require('node:fs');
 const {chromium}=require('playwright');
 (async()=>{
  const [mode,map]=process.argv.slice(2);
- if(!['FFA','TDM','FLAG_HOLD'].includes(mode)||!['desk','chess','circuit'].includes(map))throw Error('Invalid case');
+ if(!['FFA','TDM','FLAG_HOLD'].includes(mode)||!['desk','chess','circuit','seoul','railway'].includes(map))throw Error('Invalid case');
  fs.mkdirSync('natural-results',{recursive:true});
  const prefix='natural-results/'+mode+'-'+map;
  const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4173','--strictPort','--base','/Xtank/'],{stdio:'ignore'});

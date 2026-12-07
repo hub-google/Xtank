@@ -5,7 +5,7 @@ const {spawn}=require('node:child_process');
 const fs=require('node:fs');
 const {chromium}=require('playwright');
 const tanks=['X','D','M','R','H','A','O','S'];
-const maps=['desk','chess','circuit'];
+const maps=['desk','chess','circuit','seoul','railway'];
 const output='visual-results';
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 // Software WebGL can stall screenshot capture; retry only timeouts, never assertions.
@@ -108,7 +108,7 @@ async function main(){
    }
   }
   if(manifest.errors.length)throw Error('Uncaught browser errors: '+manifest.errors.join('; '));
-  if(manifest.vehicles.length!==32||manifest.maps.length!==6||manifest.selection.length!==8||manifest.combatVehicles.length!==16)throw Error('Incomplete visual evidence');
+  if(manifest.vehicles.length!==32||manifest.maps.length!==maps.length*2||manifest.selection.length!==8||manifest.combatVehicles.length!==16)throw Error('Incomplete visual evidence');
   console.log('Captured',manifest.vehicles.length,'vehicle views and',manifest.maps.length,'map battles');
  }catch(error){
   manifest.errors.push(String(error));process.exitCode=1;console.error(error);
