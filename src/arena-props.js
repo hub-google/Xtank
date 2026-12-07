@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {renderLegacySolid} from './legacy-map-render.js';
 
 // Self-authored recognizable objects, built to the current collision envelope.
 // Shape detail does not add obstacles, change height, or change ray rules.
@@ -20,24 +21,8 @@ function lathe(group,mat,profile){
 }
 function ring(group,mat,r,t,y){const m=add(group,new THREE.TorusGeometry(r,t,8,48),mat,0,y,0);m.rotation.x=-Math.PI/2;return m;}
 export function createDeskLamp(o){
- const g=rootFor(o,'lamp'),r=o.r,h=o.height;
- const base=material(0x464b4f,.48,.65),trim=material(0x9b9f9e,.3,.78);
- const enamel=material(0x56787d,.38,.28),inside=material(0xf1dfb8,.55,.06);
- const warm=new THREE.MeshStandardMaterial({color:0xffd6a0,emissive:0xffd6a0,emissiveIntensity:.65,roughness:.55});
- // Wide, weighted foot remains at the exact collision radius. A separate
- // curved bell shade, support and inset bulb replace the tiny cylinder.
- lathe(g,base,[[0,0],[r*.94,0],[r,.04*h],[r*.98,.12*h],[r*.90,.18*h],[r*.71,.21*h],[0,.21*h]]);
- ring(g,trim,r*.94,Math.min(.035*h,.022*r),.12*h);
- lathe(g,trim,[[0,.18*h],[r*.085,.18*h],[r*.075,.64*h],[r*.12,.70*h],[0,.70*h]]);
- const shadeProfile=[[r*.57,.43*h],[r*.56,.47*h],[r*.48,.70*h],[r*.34,.87*h],[r*.16,.97*h],[r*.075,h],[0,h]];
- const shade=lathe(g,enamel,shadeProfile);shade.material.side=THREE.DoubleSide;
- const liner=lathe(g,inside,[[r*.55,.44*h],[r*.46,.70*h],[r*.32,.86*h],[r*.14,.96*h],[0,.97*h]]);liner.material.side=THREE.DoubleSide;
- ring(g,trim,r*.56,Math.min(.015*r,.026*h),.45*h);
- add(g,new THREE.SphereGeometry(Math.min(r*.12,h*.15),24,16),warm,0,.56*h,0);
- for(let i=0;i<8;i++){
-  const a=i*Math.PI/4;add(g,new THREE.CylinderGeometry(r*.018,r*.018,h*.025,12),trim,Math.cos(a)*r*.79,.21*h,Math.sin(a)*r*.79);
- }
- return g;
+ const g=rootFor(o,'lamp');
+ return renderLegacySolid(g,o,{base:material(0x464b4f,.48,.65),trim:material(0x9b9f9e,.3,.78),shade:material(0x56787d,.38,.28),light:new THREE.MeshStandardMaterial({color:0xffd6a0,emissive:0xffd6a0,emissiveIntensity:.65,roughness:.55})});
 }
 export function createPencilVisual(o){
  const g=rootFor(o,'pencil'),w=o.x2-o.x1,d=o.z2-o.z1,h=o.height;
@@ -100,17 +85,5 @@ export function createChipVisual(o){
  return g;
 }
 export function createCapacitorVisual(o){
- const g=rootFor(o,'capacitor'),r=o.r,h=o.height;
- const sleeve=material(0x263944,.58,.16),aluminum=material(0xaab4b9,.34,.76),black=material(0x30343a,.72),stripe=material(0x8d9da0,.64);
- lathe(g,sleeve,[[0,0],[r*.94,0],[r,.06*h],[r,.88*h],[r*.95,.94*h],[0,.94*h]]);
- lathe(g,aluminum,[[0,.91*h],[r*.94,.91*h],[r*.94,.965*h],[r*.87,h],[0,h]]);
- ring(g,black,r*.91,Math.min(r*.014,h*.018),.08*h);
- ring(g,aluminum,r*.92,Math.min(r*.013,h*.015),.94*h);
- for(const a of [0,Math.PI/2]){
-  const slot=box(g,black,r*1.34,h*.014,r*.035,0,h*.993,0,.004);slot.rotation.y=a;
- }
- // Polar stripe follows the cylindrical shell; no texture is stretched.
- const band=new THREE.CylinderGeometry(r*.999,r*.999,h*.69,12,1,true,.36,.35);
- add(g,band,stripe,0,h*.50,0);
- return g;
+ return renderLegacySolid(rootFor(o,'capacitor'),o,{body:material(0x263944,.58,.16),metal:material(0xaab4b9,.34,.76),trim:material(0x30343a,.72)});
 }

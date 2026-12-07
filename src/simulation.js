@@ -3,6 +3,7 @@ import {planGroundRoute,walkableSegment} from './navigation.js';
 import {itemAvailability} from './item-availability.js';
 import {CLASSIC_MAPS} from './classic-maps.js';
 import {hasSteppedRoof,intersectsClassicRoof} from './classic-map-volumes.js';
+import {legacyShape,intersectsLegacySolid} from './legacy-map-volumes.js';
 export const WIDTH=300, DEPTH=300, TANK_SIZE=1.5, RADIUS=TANK_SIZE/2;
 export const MAP_SCALE=WIDTH/48, MAP_SCALE_Z=DEPTH/32;
 const enlarge=o=>o.type==='box'?{...o,x1:o.x1*MAP_SCALE,x2:o.x2*MAP_SCALE,z1:o.z1*MAP_SCALE_Z,z2:o.z2*MAP_SCALE_Z,height:o.height*1.75}:{...o,x:o.x*MAP_SCALE,z:o.z*MAP_SCALE_Z,r:o.r*MAP_SCALE,height:o.height*1.75};
@@ -617,8 +618,8 @@ export class Game {
         if(w.arc)b.y=.84+4*w.arc*Math.min(1,b.travel/flightRange)*Math.max(0,1-b.travel/flightRange);
         const inBounds=b.x>w.radius+.8&&b.x<WIDTH-w.radius-.8&&b.z>w.radius+.8&&b.z<DEPTH-w.radius-.8;
         const terrainBlocked=w.arc&&inBounds?
-          blocked(b.x,b.z,w.radius,this.obstacles.filter(o=>!hasSteppedRoof(o)&&o.height>=b.y-w.radius))||
-          this.obstacles.some(o=>hasSteppedRoof(o)&&o.height>=b.y-w.radius-.06&&intersectsClassicRoof(o,b.x,b.y,b.z,w.radius)):
+          blocked(b.x,b.z,w.radius,this.obstacles.filter(o=>!hasSteppedRoof(o)&&!legacyShape(o)&&o.height>=b.y-w.radius))||
+          this.obstacles.some(o=>o.height>=b.y-w.radius-.06&&(hasSteppedRoof(o)?intersectsClassicRoof(o,b.x,b.y,b.z,w.radius):legacyShape(o)?intersectsLegacySolid(o,b.x,b.y,b.z,w.radius):false)):
           this.blocked(b.x,b.z,w.radius);
         if(terrainBlocked||b.travel>=flightRange){
           b.alive=false;this.detonate(b,terrainBlocked?'obstacle':'range');break;
