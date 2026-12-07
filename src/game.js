@@ -653,7 +653,7 @@ function openLocalRoom(){
   minutes:Number(el('roomMinutes').value),
   killTarget:Number(el('roomKillTarget').value),
   flagTarget:Number(el('roomFlagTarget').value),
-  playerName:vehicle?.name||el('playerName').value.trim()||'玩家',
+  playerName:window.xtankAccount?.getNickname?.()||el('playerName').value.trim()||'玩家',
   tankKind:vehicle?.tank_id||el('tankSelect').value
  };
  el('localRoomSummary').textContent=localRoomSummary(config);

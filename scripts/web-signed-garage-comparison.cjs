@@ -62,7 +62,7 @@ async function mountFixture(page){
    await p.evaluate(()=>window.qaOriginalGarage=document.querySelector('#rosterPreview canvas'));
    const card=id=>p.locator('[data-focus-vehicle="'+id+'"]');
    if(mobile)await card(M).tap();else await card(M).click();
-   await p.locator('.vehicle-detail h2').filter({hasText:'Fixture M'}).waitFor();
+   await p.locator('.vehicle-detail h2').filter({hasText:'M-TANK'}).waitFor();
    const first=await p.evaluate(()=>{const root=document.getElementById('rosterPreview');
     return {angle:root.dataset.previewAngle||null,same:root.querySelector('canvas')===window.qaOriginalGarage};});
    if(mobile){await card(X).tap();await card(M).tap();}

@@ -140,7 +140,7 @@ function officialService({onSettlement}={}){
       if(u.is_anonymous===true)throw Error('UPGRADE_ACCOUNT_REQUIRED');
       const dash=await request('/rest/v1/rpc/xtank_player_api',{token,body:{p_action:'dashboard',p_payload:{}}});
       if(dash.profile?.player_id!==u.id)throw Error('UNAUTHORIZED_PLAYER');
-      if(vehicleId){const state=await request('/rest/v1/rpc/xtank_official_vehicle_snapshot',{body:{p_player_id:u.id,p_vehicle_id:vehicleId}});if(state.tank_id!==tankId)throw Error('VEHICLE_TYPE_MISMATCH');const snapshot=await this.currentLoadout(u.id,tankId,vehicleId);return {player_id:u.id,name:state.name,tank_id:state.tank_id,vehicleId,...snapshot};}
+      if(vehicleId){const state=await request('/rest/v1/rpc/xtank_official_vehicle_snapshot',{body:{p_player_id:u.id,p_vehicle_id:vehicleId}});if(state.tank_id!==tankId)throw Error('VEHICLE_TYPE_MISMATCH');const snapshot=await this.currentLoadout(u.id,tankId,vehicleId);return {player_id:u.id,name:dash.profile.display_name,tank_id:state.tank_id,vehicleId,...snapshot};}
       throw Error('VEHICLE_SELECTION_REQUIRED');
       if(!dash.tanks?.some(t=>t.tank_id===tankId))throw Error('TANK_NOT_OWNED');
       const active=dash.loadouts?.find(l=>l.tank_id===tankId&&l.is_selected);

@@ -325,3 +325,13 @@
    item is unavailable on its own instrument. Touch already states this. */
 #hud #hudItemStatus{margin-inline-start:5px;color:#f5cf8b;white-space:nowrap}
 @media(pointer:coarse){#hud #hudItemStatus{display:none}}
+
+/* The primary action belongs above the scrollable garage, not below upgrades. */
+.classic-roster-screen .roster-login-actions{display:flex;align-items:end;gap:10px;flex:1;flex-wrap:wrap;min-width:0}
+.classic-roster-screen .roster-login-actions label{display:flex;flex-direction:column;gap:4px;flex:1;min-width:130px;color:#e3e7ec;font-size:13px}
+.classic-roster-screen #rosterNickname{min-height:38px;padding:7px 10px;width:100%;box-sizing:border-box}
+.classic-roster-screen #rosterEnterSlot{flex:1;min-width:180px}
+.classic-roster-screen #rosterEnter{margin:0;min-height:44px;font-size:16px!important;font-weight:700;background:linear-gradient(#f5cd78,#bf8432)!important;color:#21180c!important;border:1px solid #ffd994!important;border-radius:4px}
+.classic-roster-screen #rosterEnter:disabled{opacity:.55;cursor:not-allowed}
+.classic-roster-screen .vehicle-create{grid-template-columns:minmax(0,1fr) auto}
+@media(max-width:560px){.classic-roster-screen .roster-login-actions{flex-basis:100%;order:3}.classic-roster-screen #rosterEnterSlot{flex-basis:100%}.classic-roster-screen .vehicle-create{grid-template-columns:1fr}}
