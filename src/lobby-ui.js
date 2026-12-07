@@ -10,9 +10,9 @@ if(!qa){
  for(const selector of ['.web-audio-display','.control-settings','.display-settings'])settings.append(root.querySelector(selector));
  settings.querySelector('.control-settings').open=true;
  const brand=document.createElement('header');brand.className='lobby-header';brand.innerHTML='<div class="lobby-brand">X-TANK <span>REVIVAL</span></div><div class="lobby-profile"><span id="lobbyLevel"></span><strong id="lobbyWallet">—</strong><small>金幣</small><span id="lobbyIdentity"></span></div>';
- const side=document.createElement('aside');side.className='lobby-sidebar';side.innerHTML='<nav class="lobby-tabs"><button type="button" data-view="battle" class="selected">對戰大廳</button><button type="button" data-view="settings">快捷鍵與設定</button></nav>';
+ const side=document.createElement('aside');side.className='lobby-sidebar';side.innerHTML='<nav class="lobby-tabs"><button type="button" data-view="battle" class="selected">對戰大廳</button><button type="button" data-view="settings">遊戲操作與畫面設定</button></nav>';
  side.append(nav);const more=document.createElement('div');more.className='lobby-more';for(const id of ['xtankCommunityOpen','xtankQuestsOpen','xtankAdminOpen']){const e=$('#'+id);if(e){if(id==='xtankCommunityOpen')e.textContent='社群';if(id==='xtankQuestsOpen')e.textContent='任務與獎勵';more.append(e);}}side.append(more);
- const center=document.createElement('section');center.className='lobby-center';const battle=document.createElement('section');battle.className='lobby-battle';root.append(battle);battle.innerHTML='<div class="lobby-heading"><div><h1>對戰大廳</h1><p>選擇戰場，建立或加入房間。</p></div><button type="button" id="lobbyCreateToggle" class="lobby-action">建立房間</button></div><section class="lobby-rooms"><div class="lobby-section-title"><h2>公開房間</h2></div><p id="lobbyEmpty">目前沒有已讀取的房間。</p></section>';
+ const center=document.createElement('section');center.className='lobby-center';const battle=document.createElement('section');battle.className='lobby-battle';root.append(battle);battle.innerHTML='<div class="lobby-heading"><div><h1>對戰大廳</h1><p>選擇戰場，建立或加入房間。</p></div><button type="button" id="lobbyCreateToggle" class="lobby-action">建立房間</button><button type="button" class="lobby-action" id="lobbyGameSettings">操作按鍵／全螢幕設定</button></div><section class="lobby-rooms"><div class="lobby-section-title"><h2>公開房間</h2></div><p id="lobbyEmpty">目前沒有已讀取的房間。</p></section>';
  // Move the notice slot with the rest of the lobby when rebuilding its layout.
  battle.prepend($('#lobbyStartupNotice'));
  const modes=document.createElement('section');modes.className='lobby-modes';modes.innerHTML='<div class="lobby-modes-title"><h2>選擇對戰模式</h2><span>GAME MODES</span></div><div class="lobby-mode-grid"><button type="button" data-mode="TDM" class="lobby-mode-card"><small>01 / TEAM DEATHMATCH</small><strong>人頭數</strong><p>自由分成 2–8 隊，最多一人一隊；最先達到擊殺數的隊伍獲勝。</p><span>建立此模式　›</span></button><button type="button" data-mode="FLAG_HOLD" class="lobby-mode-card"><small>02 / FLAG CONTROL</small><strong>奪旗戰</strong><p>搶下唯一旗幟，帶回己方基地取得一分。</p><span>建立此模式　›</span></button></div>';battle.querySelector('.lobby-heading').after(modes);
@@ -121,6 +121,7 @@ if(!qa){
  const switchView=name=>{battle.hidden=name!=='battle';settings.hidden=name!=='settings';side.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('selected',b.dataset.view===name));};
  const leaveLocalRoom=()=>{localRoom.hidden=true;closeLocalRoomSettings();start.disabled=!$('#startupWarning').hidden;document.dispatchEvent(new Event('xtank-local-room-layout'));};
  side.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>switchView(b.dataset.view));
+ $('#lobbyGameSettings').onclick=()=>switchView('settings');
  modes.querySelectorAll('[data-mode]').forEach(button=>button.onclick=()=>{const select=$('#modeSelect');select.value=button.dataset.mode;select.dispatchEvent(new Event('change',{bubbles:true}));modes.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('is-active',b===button));leaveLocalRoom();create.hidden=false;create.scrollIntoView({block:'nearest'});});
  $('#lobbyCreateToggle').onclick=()=>{leaveLocalRoom();create.hidden=false;create.scrollIntoView({block:'nearest'});};$('#lobbyCreateClose').onclick=()=>{create.hidden=true;};
  $('#localRoomBack').onclick=()=>{leaveLocalRoom();create.hidden=true;};
@@ -130,7 +131,10 @@ if(!qa){
   roomName:$('#roomName').value.trim()||v.name+' 的房間',playerName:v.name,tankKind:v.tank_id};
  setLocalRoomSettings(localRoom,settings);
  const teamLimit=mode==='FLAG_HOLD'?2:Math.max(2,Math.min(count,settings.teamCount));
- $('#localRoomSeats').replaceChildren(...localRoomRoster(settings).map(seat=>{
+ const colors=document.createElement('div');colors.className='local-team-colors';colors.setAttribute('aria-label','隊伍顏色');
+  const defaults=['#ff514e','#4da8ff','#33d17a','#ffcb47','#bc82ff','#42d9e8','#ff79b7','#b1ce56'];
+  if(mode!=='FFA')for(let i=0;i<teamLimit;i++){const label=document.createElement('label');label.textContent='第 '+(i+1)+' 隊 ';const input=document.createElement('input');input.type='color';input.value=defaults[i];input.dataset.teamColor=String(i);input.addEventListener('input',()=>{const current=getLocalRoomSettings(localRoom);if(current)setLocalRoomSettings(localRoom,{...current,teamColors:[...colors.querySelectorAll('input')].map(c=>c.value)});});label.append(input);colors.append(label);}
+  $('#localRoomSeats').replaceChildren(colors,...localRoomRoster(settings).map(seat=>{
   const row=document.createElement('div');row.className='local-seat';
   const name=document.createElement('strong');name.textContent=seat.isHuman?seat.name+'（你） · '+seat.tankKind+'-TANK':seat.name;
   row.append(name);
