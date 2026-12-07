@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {isClassicMap} from './classic-maps.js';
+import {classicSolidLayers,hasSteppedRoof} from './classic-map-volumes.js';
 const mat=(color,roughness=.72,metalness=.04)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
 function mesh(group,geometry,material,x,y,z,shadow=true){
  const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);m.castShadow=shadow;m.receiveShadow=shadow;group.add(m);return m;
@@ -26,7 +27,7 @@ export function createClassicObstacle(mapId,o){
  const g=new THREE.Group(),w=o.x2-o.x1,d=o.z2-o.z1,h=o.height;
  g.name=o.name;g.position.set((o.x1+o.x2)/2,0,(o.z1+o.z2)/2);
  g.userData.collidable=true;g.userData.obstacleName=o.name;
- // Three contiguous full-width slabs fill the exact collision envelope.
+ // All solid layers are shared with the authoritative projectile geometry.
  // Fine panels are surface markings (planes), never detached solid props.
  const seoul=mapId==='seoul',wall=o.style==='wall',hall=o.style==='hall',gate=o.style==='gate',locomotive=o.style==='locomotive',coach=o.style==='coach',freight=o.style==='freight',wagon=['wagon','locomotive','coach','freight'].includes(o.style);
  const lower=mat(seoul?0x8d877a:0x333b40),body=mat(seoul?(wall?0xb9b0a0:0xd2b788):locomotive?0x284953:coach?0x315a74:freight?0x914c35:wagon?0x466b64:0x9d8f74,.72,seoul?.03:.32);
@@ -34,16 +35,20 @@ export function createClassicObstacle(mapId,o){
  const trim=mat(seoul?0x9d4932:0xcab585,.64,.16),windowMat=mat(seoul?0x2b5148:0x233948,.45,.15);
  const highlight=mat(seoul?0x82928a:0x8e9b9e,.54,.25),dark=mat(seoul?0x41463d:0x263139,.75,.12);
  const dancheong=seoul&&(hall||gate)?[mat(0x325c54),trim,mat(0xc7a45e),mat(0x40546a)]:[];
- const base=h*(hall?.23:gate?.27:wagon?.22:.17),roof=h*(hall?.31:gate?.27:.14),markings=new Map();
+ const layers=classicSolidLayers(o),base=layers[0].y1,wallTop=layers[1].y1,roof=h-wallTop,stepped=hasSteppedRoof(o),markings=new Map();
+ const ridge=layers.at(-1);
  function mark(material,x,y,z,width,height,rx,ry){
   if(!markings.has(material))markings.set(material,[]);
   markings.get(material).push({x,y,z,width,height,rx,ry});
  }
- box(g,lower,w,base,d,0,base/2,0);
- box(g,body,w,h-base-roof,d,0,(base+h-roof)/2,0);
- box(g,top,w,roof,d,0,h-roof/2,0);
+ for(const layer of layers){
+  const material=layer.kind==='base'?lower:layer.kind==='body'?body:top;
+  const part=box(g,material,layer.w,layer.y1-layer.y0,layer.d,0,(layer.y0+layer.y1)/2,0);
+  part.name='solid-'+layer.kind;part.userData.solidLayer=true;
+ }
  function face(axis,sign,offset,y,ww,hh,material,layer=0){
   // Nested inlays must not be coplanar (otherwise windows flicker).
+  if(stepped){const lo=Math.max(0,y-hh/2),hi=Math.min(wallTop,y+hh/2);if(hi<=lo)return;y=(lo+hi)/2;hh=hi-lo;}
   const gap=.0015+layer*.0014,isZ=axis==='z';
   mark(material,isZ?offset:sign*(w/2+gap),y,isZ?sign*(d/2+gap):offset,ww,hh,0,isZ?(sign>0?0:Math.PI):(sign>0?Math.PI/2:-Math.PI/2));
  }
@@ -120,20 +125,20 @@ export function createClassicObstacle(mapId,o){
  // All detailing is a surface inlay, not an unregistered solid.
  const roofMark=(m,x,z,ww,dd,layer=0)=>mark(m,x,h+.0015+layer*.0014,z,ww,dd,-Math.PI/2,0);
  if(seoul&&!wall){
-  const n=Math.max(5,Math.round(d/1.4)),tiles=Math.max(5,Math.round(w/1.9));
+  const rw=ridge.w,rd=ridge.d,n=Math.max(5,Math.round(rd/1.4)),tiles=Math.max(5,Math.round(rw/1.9));
   for(let j=0;j<n;j++){
-   const z=d*((j+.5)/n-.5);
-   roofMark(dark,0,z,w*.98,.10);
+   const z=rd*((j+.5)/n-.5);
+   roofMark(dark,0,z,rw*.98,.10);
    for(let k=0;k<tiles;k++){
-    const x=w*((k+.5)/tiles-.5);
-    roofMark(highlight,x,z,w/tiles*.09,d/n*.77,1);
+    const x=rw*((k+.5)/tiles-.5);
+    roofMark(highlight,x,z,rw/tiles*.09,rd/n*.77,1);
    }
   }
-  roofMark(highlight,0,0,w*.98,.44,2);
+  roofMark(highlight,0,0,rw*.98,Math.min(.44,rd*.9),2);
  }else{
-  const n=Math.max(4,Math.round(d/(wall?2:3.2)));
-  for(let j=0;j<n;j++)roofMark(dark,0,d*((j+.5)/n-.5),w*.96,.12);
-  if(!seoul){for(const sign of [-1,1])roofMark(highlight,sign*w*.38,0,.14,d*.96,1);}
+  const rw=ridge.w,rd=ridge.d,n=Math.max(4,Math.round(rd/(wall?2:3.2)));
+  for(let j=0;j<n;j++)roofMark(dark,0,rd*((j+.5)/n-.5),rw*.96,.12);
+  if(!seoul){for(const sign of [-1,1])roofMark(highlight,sign*rw*.38,0,.14,rd*.96,1);}
  }
  // Surface markings are batched into a few draw calls per obstacle.
  const tmp=new THREE.Object3D();
