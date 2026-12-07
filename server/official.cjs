@@ -86,13 +86,13 @@ function officialService({onSettlement}={}){
       if(!state.upgrades||typeof state.upgrades!=='object'||Array.isArray(state.upgrades))
         throw Error('INVALID_ROUND_UPGRADES');
       for(const [key,level] of Object.entries(state.upgrades)){
-       if(!Object.hasOwn(upgrades,key)||!Number.isSafeInteger(level)||level<0||level>10)
+       if(!Object.hasOwn(upgrades,key)||!Number.isSafeInteger(level)||level<0||level>998)
         throw Error('INVALID_ROUND_UPGRADES');
        upgrades[key]=level;
       }
       const itemSlots=Array.isArray(state.item_slots)?state.item_slots.filter(key=>Object.hasOwn(items,key)).slice(0,7):Object.keys(state.items).slice(0,7);
        if(new Set(itemSlots).size!==itemSlots.length)throw Error('INVALID_ITEM_SLOTS');
-       return {allowedWeapons:new Set(state.weapons),itemsAvailable:items,itemSlots,upgrades};
+       return {allowedWeapons:new Set(state.weapons),itemsAvailable:items,itemSlots,upgrades,level:Math.max(1,Math.min(999,Number(state.level)||1)),totalXp:Math.max(0,Math.min(10049860,Number(state.total_xp)||0))};
     },
     async currentConsumables(playerId,tankId){
       const current=await request('/rest/v1/rpc/xtank_official_item_snapshot',{
@@ -177,7 +177,7 @@ function officialService({onSettlement}={}){
         const rank=ffa.findIndex(x=>x.id===t.id)+1;
         const flag=g.mode==='FLAG_HOLD';
         const won=g.mode==='FFA'?rank===1:g.scores[t.team]===g.scores[1-t.team]?null:g.scores[t.team]>g.scores[1-t.team];
-        return {slot:i+1,player_id:owner||null,vehicle_id:room.vehicleBySlot?.get(t.id)||null,tank_id:t.kind,team:t.team,kills:t.kills,deaths:t.deaths,assists:t.assists||0,
+        return {slot:i+1,player_id:owner||null,vehicle_id:room.vehicleBySlot?.get(t.id)||null,tank_id:t.kind,team:t.team,vehicle_xp:Math.max(0,Math.min(10049860,Math.trunc(t.earnedXp||0))),kills:t.kills,deaths:t.deaths,assists:t.assists||0,
           damage:Math.round(t.damage||0),flag_scores:flag?t.score:0,placement:g.mode==='FFA'?rank:null,is_winner:won,
           items_used:owner?{...(t.itemsUsed||{})}:{}};
       });
