@@ -60,8 +60,8 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
     return {hp:p.hp,kind:p.kind,cooldown:p.abilityCooldown,active:p.abilityTime,audio:window.qaAbilityAudio[0]};
    });
    assert.equal(result.kind,kind);
-   assert.equal(before-result.audio.hpAtEvent,12,'ordinary skill activation has unchanged upfront HP cost');
-   assert.ok(Math.abs(result.audio.hpAtEvent-result.hp-2*(6-result.active))<1e-6,'unchanged ongoing ability drain accounts for frames after activation');
+   assert.equal(before-result.audio.hpAtEvent,0,'skill activation does not take upfront HP');
+   assert.equal(result.audio.hpAtEvent-result.hp,4*Math.floor((6-result.active+1e-8)/2),'skill drains 4 HP in discrete two-second intervals');
    assert.ok(result.cooldown>19&&result.active>5);
    if(mute){
     assert.equal(result.audio.masterVolume,0);
