@@ -23,8 +23,9 @@ export function createClassicObstacle(mapId,o){
  // Fine panels are surface markings (planes), never detached solid props.
  const seoul=mapId==='seoul',wall=o.style==='wall',wagon=o.style==='wagon';
  const lower=mat(seoul?0x8d877a:0x333b40),body=mat(seoul?(wall?0xb9b0a0:0xd2b788):wagon?0x466b64:0x9d8f74,.72,seoul?.03:.32);
- const top=mat(seoul?0x37444b:0x4b565e,.52,seoul?.05:.42);
- const trim=mat(seoul?0x883b2a:0xcab585,.64,.16),windowMat=mat(seoul?0x2b5148:0x233948,.45,.15);
+ const top=mat(seoul?(wall?0x6b6557:0x33474c):wagon?0x556268:0x756c5b,.52,seoul?.05:.42);
+ const trim=mat(seoul?0x9d4932:0xcab585,.64,.16),windowMat=mat(seoul?0x2b5148:0x233948,.45,.15);
+ const highlight=mat(seoul?0x82928a:0x8e9b9e,.54,.25),dark=mat(seoul?0x41463d:0x263139,.75,.12);
  const base=h*.17,roof=h*.14,markings=new Map();
  function mark(material,x,y,z,width,height,rx,ry){
   if(!markings.has(material))markings.set(material,[]);
@@ -33,8 +34,10 @@ export function createClassicObstacle(mapId,o){
  box(g,lower,w,base,d,0,base/2,0);
  box(g,body,w,h-base-roof,d,0,(base+h-roof)/2,0);
  box(g,top,w,roof,d,0,h-roof/2,0);
- function face(axis,sign,offset,y,ww,hh,material){
-  const isZ=axis==='z';mark(material,isZ?offset:sign*(w/2+.002),y,isZ?sign*(d/2+.002):offset,ww,hh,0,isZ?(sign>0?0:Math.PI):(sign>0?Math.PI/2:-Math.PI/2));
+ function face(axis,sign,offset,y,ww,hh,material,layer=0){
+  // Nested inlays must not be coplanar (otherwise windows flicker).
+  const gap=.0015+layer*.0014,isZ=axis==='z';
+  mark(material,isZ?offset:sign*(w/2+gap),y,isZ?sign*(d/2+gap):offset,ww,hh,0,isZ?(sign>0?0:Math.PI):(sign>0?Math.PI/2:-Math.PI/2));
  }
  for(const axis of ['x','z'])for(const sign of [-1,1]){
   const span=axis==='z'?w:d;
@@ -43,19 +46,48 @@ export function createClassicObstacle(mapId,o){
   const n=Math.max(2,Math.round(span/(seoul?7:5)));
   for(let j=0;j<n;j++){
    const x=span*((j+.5)/n-.5),panelW=span/n*.55;
-   if(wall){face(axis,sign,x,h*.48,panelW,h*.43,lower);}
-   else{
-    face(axis,sign,x,h*.56,panelW,h*.30,trim);
-    face(axis,sign,x,h*.56,panelW*.78,h*.22,windowMat);
-    if(seoul)face(axis,sign,x,h*.56,panelW*.035,h*.22,lower);
-    if(wagon)face(axis,sign,x,h*.30,panelW,h*.045,lower);
+   if(wall){
+    face(axis,sign,x,h*.48,panelW,h*.43,lower);
+    for(let row=0;row<4;row++)face(axis,sign,x,h*(.33+row*.10),panelW*.96,.012*h,dark,1);
+   }else if(seoul){
+    // Painted pillars, dancheong lintels and wooden lattice panels.
+    face(axis,sign,x,h*.56,panelW,h*.36,trim);
+    face(axis,sign,x,h*.56,panelW*.78,h*.28,windowMat,1);
+    for(let k=-2;k<=2;k++)face(axis,sign,x+k*panelW*.13,h*.56,panelW*.025,h*.28,highlight,2);
+    for(let k=-1;k<=1;k++)face(axis,sign,x,h*.56+k*h*.075,panelW*.78,h*.012,highlight,3);
+    face(axis,sign,x,h*.81,panelW*.85,h*.035,highlight);
+   }else if(wagon){
+    // Freight-car ribs, inset loading doors and lower steel chassis.
+    face(axis,sign,x,h*.53,panelW*.98,h*.42,dark);
+    face(axis,sign,x,h*.53,panelW*.83,h*.38,body,1);
+    face(axis,sign,x+panelW*.35,h*.53,panelW*.045,h*.38,highlight,2);
+    face(axis,sign,x,h*.30,panelW,h*.045,lower);
+   }else{
+    face(axis,sign,x,h*.55,panelW,h*.38,trim);
+    face(axis,sign,x,h*.56,panelW*.76,h*.24,windowMat,1);
+    face(axis,sign,x,h*.56,panelW*.025,h*.24,highlight,2);
+    face(axis,sign,x,h*.44,panelW*.76,h*.018,highlight,2);
    }
   }
  }
- // Flush, contrasting roof seam/tile courses stay within the physical roof.
- const n=Math.max(5,Math.round(d/1.7));
- for(let j=0;j<n;j++){
-  mark(lower,0,h+.002,d*((j+.5)/n-.5),w*.96,.075,-Math.PI/2,0);
+ // Distinct roof materials: ceramic tile courses versus steel seams.
+ // All detailing is a surface inlay, not an unregistered solid.
+ const roofMark=(m,x,z,ww,dd,layer=0)=>mark(m,x,h+.0015+layer*.0014,z,ww,dd,-Math.PI/2,0);
+ if(seoul&&!wall){
+  const n=Math.max(5,Math.round(d/1.4)),tiles=Math.max(5,Math.round(w/1.9));
+  for(let j=0;j<n;j++){
+   const z=d*((j+.5)/n-.5);
+   roofMark(dark,0,z,w*.98,.10);
+   for(let k=0;k<tiles;k++){
+    const x=w*((k+.5)/tiles-.5);
+    roofMark(highlight,x,z,w/tiles*.09,d/n*.77,1);
+   }
+  }
+  roofMark(highlight,0,0,w*.98,.44,2);
+ }else{
+  const n=Math.max(4,Math.round(d/(wall?2:3.2)));
+  for(let j=0;j<n;j++)roofMark(dark,0,d*((j+.5)/n-.5),w*.96,.12);
+  if(!seoul){for(const sign of [-1,1])roofMark(highlight,sign*w*.38,0,.14,d*.96,1);}
  }
  // Surface markings are batched into a few draw calls per obstacle.
  const tmp=new THREE.Object3D();
@@ -68,22 +100,40 @@ export function createClassicObstacle(mapId,o){
 }
 export function createClassicFloor(mapId,width,depth){
  const g=new THREE.Group();g.name='map-surface-'+mapId;g.userData.collidable=false;
- const entries=[],put=(i,x,z,w,d)=>entries.push([i,x,.008,z,w,.008,d]);
+ const entries=[];
+ // Separate height bands for paving, markings, sleepers and steel rails.
+ // Each is thinner than .01 world unit and therefore never a fake obstacle.
+ const put=(i,x,z,w,d,layer=0)=>entries.push([i,x,.007+layer*.014,z,w,.008,d]);
  if(mapId==='seoul'){
-  // Stone paving, courtyard joints and central avenues: every element flat.
-  for(let x=4;x<width;x+=6)for(let z=4;z<depth;z+=6)put((Math.round((x-4)/6)+2*Math.round((z-4)/6))%3,x,z,5.8,5.8);
-  for(const z of [37,105,150,195,263])for(let x=3;x<width;x+=6)entries.push([2,x,.019,z,4,.006,.2]);
- }else{
-  // Tracks are inlaid painted rails/sleepers. Physical wagons themselves
-  // are obstacles; no fake wheel, pipe or raised non-collidable building.
-  for(const x of [90,210]){
-   for(const side of [-1,1])put(1,x+side*6,depth/2,.18,depth-2);
-   for(let k=6;k<depth;k+=3)put(0,x,k,15,.55);
+  for(let x=3;x<width;x+=6)for(let z=3;z<depth;z+=6){
+   const col=Math.floor(x/6),row=Math.floor(z/6),avenue=Math.abs(x-width/2)<12||Math.abs(z-depth/2)<12;
+   put(avenue?2:(col*7+row*13)%3,x,z,5.84,5.84);
   }
-  for(let x=4;x<width;x+=8){put(2,x,36,5,.17);put(2,x,depth-36,5,.17);}
-  for(let z=5;z<depth;z+=8){put(2,width/2,z,.20,4);put(0,width/2-21,z,.14,4);put(0,width/2+21,z,.14,4);}
+  // Framed courtyard squares and uninterrupted central stone avenues.
+  for(const x of [width/2-13,width/2+13])put(3,x,depth/2,.48,depth-2,1);
+  for(const z of [depth/2-13,depth/2+13])put(3,width/2,z,width-2,.48,2);
+  for(const cx of [48,width-48])for(const cz of [48,depth-48]){
+   for(const sign of [-1,1]){
+    put(3,cx+sign*19,cz,.36,38,1);
+    put(3,cx,cz+sign*19,38,.36,2);
+   }
+   for(let k=0;k<8;k++)put(3,cx-14+k*4,cz,1.2,1.2,1);
+  }
+ }else{
+  // Ballasted track beds, sleepers and two rails occupy distinct layers.
+  for(const x of [90,210]){
+   put(3,x,depth/2,17,depth-2);
+   for(let z=3;z<depth-2;z+=3)put(0,x,z,15,.65,1);
+   for(const side of [-1,1])put(1,x+side*6,depth/2,.24,depth-2,2);
+  }
+  // Loading-platform markings and service road, all painted on the floor.
+  for(const z of [36,depth-36])for(let x=4;x<width;x+=8)put(2,x,z,5,.20,1);
+  for(const x of [width/2-21,width/2+21])put(2,x,depth/2,.22,depth-4,1);
+  for(let z=5;z<depth;z+=8)put(2,width/2,z,.20,4,1);
+  for(const x of [112,188])for(const z of [75,225])
+   for(let j=0;j<9;j++)put(2,x,z-8+j*2,3,.55,1);
  }
- batches(g,entries,mapId==='seoul'?[mat(0x9a9382),mat(0xa29a87),mat(0xaca38f)]:[mat(0x665f50),mat(0xb0b7b9,.48,.63),mat(0xb6a764)]);
+ batches(g,entries,mapId==='seoul'?[mat(0x9a9382),mat(0xa29a87),mat(0xb8b1a0),mat(0x736f64)]:[mat(0x665f50),mat(0xb0b7b9,.48,.63),mat(0xc7b46a),mat(0x55534c)]);
  return g;
 }
 export function createClassicBackdrop(mapId,width,depth){
