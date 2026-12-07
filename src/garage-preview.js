@@ -92,7 +92,8 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTar
  litRing.rotation.x=Math.PI/2;litRing.position.y=-.023;scene.add(litRing);
  const model=new THREE.Group();scene.add(model);
  let displayedTank=null;
- let fixedAngle=null;
+ const motion=matchMedia('(prefers-reduced-motion: reduce)');
+ let spinning=!motion.matches;
  const frontYaw=Math.atan2(cameraDirection.x,cameraDirection.z)-Math.PI;
  const presetAngles=[['front','正面',0],['side','側面',Math.PI/2],
                     ['rear','背面',Math.PI],['quarter','斜前 45°',Math.PI/4]];
@@ -132,7 +133,7 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTar
  }
  function choose(tank){
   const kind=Object.hasOwn(TANKS,tank)?tank:'X';
-  clear();model.rotation.y=fixedAngle??0;displayedTank=createTankVisual(kind);model.add(displayedTank);collectOrbitProfile();
+  clear();displayedTank=createTankVisual(kind);model.add(displayedTank);collectOrbitProfile();
   const width=Math.max(180,Math.round(root.clientWidth||480));frameModel(width,previewHeight(width));
  }
  // The generated meshes share materials; dispose them only when the entire model is cleared.
@@ -146,29 +147,55 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTar
  const toolbar=document.createElement('div');
  toolbar.className='xtank-garage-angles';toolbar.setAttribute('role','group');
  toolbar.setAttribute('aria-label','模型觀看角度');
- function clearAngle(){
-  fixedAngle=null;delete root.dataset.previewAngle;
-  toolbar.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed','false'));
+ // The turntable, not the vehicle, owns the angle. The same pose survives a
+ // change of model; only the operator or enabled auto rotation may move it.
+ const fine=document.createElement('div');fine.className='xtank-garage-fine';
+ const slider=document.createElement('input');slider.type='range';
+ slider.min='0';slider.max='359';slider.step='1';slider.setAttribute('aria-label','模型水平角度');
+ const degrees=document.createElement('span');degrees.setAttribute('aria-hidden','true');
+ const spin=document.createElement('button');spin.type='button';spin.textContent='自動旋轉';
+ fine.append(slider,degrees,spin);
+ function syncDegrees(){
+  const n=((Math.round((model.rotation.y-frontYaw)*180/Math.PI)%360)+360)%360;
+  if(slider.value!==String(n))slider.value=String(n);
+  if(degrees.textContent!==n+'°'){degrees.textContent=n+'°';slider.setAttribute('aria-valuetext',n+' 度');}
  }
+ let pointer=null;
+ function setMode(auto,preset=null){
+  spinning=auto;spin.setAttribute('aria-pressed',String(auto));
+  if(preset)root.dataset.previewAngle=preset;else delete root.dataset.previewAngle;
+  for(const button of toolbar.children)button.setAttribute('aria-pressed',String(button.dataset.previewAngle===preset));
+ }
+ function setView(yaw,preset=null){model.rotation.y=yaw;setMode(false,preset);syncDegrees();}
  for(const [name,label,offset] of presetAngles){
   const button=document.createElement('button');
   button.type='button';button.dataset.previewAngle=name;button.textContent=label;
-  button.setAttribute('aria-pressed','false');
-  button.addEventListener('click',()=>{
-   clearAngle();fixedAngle=frontYaw+offset;model.rotation.y=fixedAngle;
-   root.dataset.previewAngle=name;button.setAttribute('aria-pressed','true');
-  });
+  button.addEventListener('click',()=>setView(frontYaw+offset,name));
   toolbar.append(button);
  }
- root.append(toolbar);
- let pointerX=null,frameId=0,disposed=false,lastFrameSeconds=performance.now()/1000;
- const onDown=e=>{clearAngle();pointerX=e.clientX;renderer.domElement.setPointerCapture(e.pointerId)};
- const onMove=e=>{if(pointerX===null)return;model.rotation.y+=(e.clientX-pointerX)*.012;pointerX=e.clientX};
- const onUp=()=>{pointerX=null};
+ slider.addEventListener('input',()=>setView(frontYaw+Number(slider.value)*Math.PI/180));
+ spin.addEventListener('click',()=>setMode(!spinning));
+ const onMotionChange=()=>{if(motion.matches&&spinning)setMode(false);};
+ motion.addEventListener('change',onMotionChange);
+ root.append(toolbar,fine);setMode(spinning);syncDegrees();
+ let frameId=0,disposed=false,lastFrameSeconds=performance.now()/1000;
+ const onDown=e=>{
+  if(pointer||!e.isPrimary||e.button!==0)return;
+  pointer={id:e.pointerId,x:e.clientX,yaw:model.rotation.y,dragged:false};
+  renderer.domElement.setPointerCapture(e.pointerId);
+ };
+ const onMove=e=>{
+  if(!pointer||pointer.id!==e.pointerId)return;
+  const delta=e.clientX-pointer.x;
+  if(!pointer.dragged&&Math.abs(delta)<3)return;
+  pointer.dragged=true;setView(pointer.yaw+delta*.012);
+ };
+ const onUp=e=>{if(pointer?.id===e.pointerId)pointer=null;};
  renderer.domElement.addEventListener('pointerdown',onDown);
  renderer.domElement.addEventListener('pointermove',onMove);
  renderer.domElement.addEventListener('pointerup',onUp);
  renderer.domElement.addEventListener('pointercancel',onUp);
+ renderer.domElement.addEventListener('lostpointercapture',onUp);
  function draw(){
   if(disposed)return;
   const width=Math.max(180,Math.round(root.clientWidth||480));
@@ -179,7 +206,7 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTar
   const now=performance.now()/1000;
   const dt=Math.min(.05,Math.max(0,now-lastFrameSeconds));
   if(root.isConnected&&root.offsetParent!==null){
-   if(pointerX===null&&fixedAngle===null&&!matchMedia('(prefers-reduced-motion: reduce)').matches)model.rotation.y+=.36*dt;
+   if(!pointer&&spinning){model.rotation.y+=.36*dt;syncDegrees();}
    if(displayedTank)animateTankVisual(displayedTank,idleTankState,dt,now);
    renderer.render(scene,camera);
   }
@@ -221,7 +248,8 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTar
   renderer.domElement.removeEventListener('pointermove',onMove);
   renderer.domElement.removeEventListener('pointerup',onUp);
   renderer.domElement.removeEventListener('pointercancel',onUp);
+  renderer.domElement.removeEventListener('lostpointercapture',onUp);motion.removeEventListener('change',onMotionChange);
   studioReflection?.dispose();
-  renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();select.remove();toolbar.remove();delete root.dataset.previewAngle;
+  renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();select.remove();toolbar.remove();fine.remove();delete root.dataset.previewAngle;
  };
 }
