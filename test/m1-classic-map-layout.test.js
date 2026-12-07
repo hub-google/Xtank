@@ -21,7 +21,7 @@ for(const id of ['seoul','railway']){
   }
  });
  test(id+' rotationally fair, valid and unique solid footprints',()=>{
-  const m=MAPS[id];assert.equal(m.candidate,true);
+  const m=MAPS[id];assert.ok(m.name&&!m.name.includes('候選'));
   assert.ok(m.obstacles.length>=10);
   assert.equal(new Set(m.obstacles.map(o=>o.name)).size,m.obstacles.length);
   for(const o of m.obstacles){
