@@ -103,6 +103,17 @@
 /* Selected mobile item is visible via the touch controls as well. */
 #itemList .item-slot{white-space:nowrap}#itemList .item-slot.selected{outline:1px solid #56d4e6;outline-offset:1px}
 
+/* Give keyboard users the same visible focus on settings controls, not a
+   different browser-default hairline on sliders, checkboxes and summaries. */
+#startMenu .lobby-settings :is(input,select,summary):focus-visible{
+ outline:3px solid #ffde86;
+ outline-offset:3px;
+}
+#startMenu .lobby-settings label:has(:focus-visible){color:#ffde86}
+@media(forced-colors:active){
+ #startMenu .lobby-settings :is(input,select,summary):focus-visible{outline-color:Highlight}
+}
+
 /* Keep the human and each AI seat's controls stacked inside the same card. */
 #localRoomSeats .local-seat{display:flex;flex-direction:column;gap:8px;min-width:0}
 #localRoomSeats .local-seat>strong{font-size:14px}
