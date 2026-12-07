@@ -58,17 +58,17 @@ export const WEAPONS = Object.freeze({
   death_knight: {name:'死亡騎士',cooldown:.85,speed:125,damage:30,radius:.18,range:140,splash:0,ammo:-1},
   plasma: {name:'電漿炮',cooldown:.19,speed:140,damage:10,radius:.14,range:100,splash:0,ammo:-1},
   ion_missile: {name:'離子導彈',cooldown:2.5,speed:75,damage:42,radius:.25,range:115,splash:2.1,ammo:8,homing:true},
-  flak: {name:'高射炮',cooldown:1.35,speed:90,damage:36,radius:.28,range:100,splash:5.5,ammo:16,proximity:2.8},
+  flak: {name:'高射炮',cooldown:1.2,speed:90,damage:36,radius:.28,range:100,splash:5.5,ammo:16,proximity:2.8},
   flak_2: {name:'高射炮 II',cooldown:1.9,speed:80,damage:46,radius:.30,range:125,splash:7,ammo:12,proximity:3.5,color:0x57bfff,shieldShare:.85},
-  flak_3: {name:'高射炮 III',cooldown:2.5,speed:70,damage:60,radius:.34,range:145,splash:9,ammo:8,proximity:4.5,color:0xff6540,shieldShare:.45},
+  flak_3: {name:'高射炮 III',cooldown:2.1,speed:70,damage:60,radius:.34,range:145,splash:9,ammo:8,proximity:4.5,color:0xff6540,shieldShare:.45},
   tomahawk: {name:'戰斧飛彈',cooldown:3.2,speed:65,damage:55,radius:.28,range:170,splash:3,ammo:6,homing:true,lockRange:125,turnRate:3.2},
   emp: {"name":"EMP 電磁炮","cooldown":0.22,"speed":145,"damage":11,"radius":0.12,"range":115,"splash":0,"ammo":-1,"shieldShare":0.8,"color":8642298},
   fireball: {"name":"火球飛彈","cooldown":0.82,"speed":105,"damage":27,"radius":0.2,"range":110,"splash":0,"ammo":40,"color":16742195},
   assassin: {"name":"刺客飛彈","cooldown":1.05,"speed":135,"damage":39,"radius":0.17,"range":155,"splash":0,"ammo":24,"color":14342399},
   ion_cannon: {"name":"離子炮","cooldown":0.32,"speed":130,"damage":17,"radius":0.14,"range":105,"splash":0,"ammo":60,"shieldShare":0.95,"color":5888255},
   blade: {"name":"刀鋒機炮","cooldown":0.085,"speed":160,"damage":5,"radius":0.1,"range":75,"splash":0,"ammo":180,"color":16777215},
-  laser: {"name":"雷射炮","cooldown":1.15,"speed":450,"damage":44,"radius":0.12,"range":425,"splash":0,"ammo":24,"beam":true,"shieldShare":0.35,"color":16727374},
-  skull_thunder: {"name":"骷髏雷射","cooldown":1.5,"speed":450,"damage":55,"radius":0.14,"range":425,"splash":0,"ammo":18,"beam":true,"shieldShare":0.95,"color":11826431},
+  laser: {"name":"雷射炮","cooldown":1.55,"speed":450,"damage":44,"radius":0.12,"range":425,"splash":0,"ammo":24,"beam":true,"shieldShare":0.35,"color":16727374},
+  skull_thunder: {"name":"骷髏雷射","cooldown":2.1,"speed":450,"damage":55,"radius":0.14,"range":425,"splash":0,"ammo":18,"beam":true,"shieldShare":0.95,"color":11826431},
   roller: {"name":"滾輪炮","cooldown":1.7,"speed":65,"damage":43,"radius":0.3,"range":95,"splash":5,"ammo":16,"arc":12,"shieldShare":0.95,"color":7385087},
   napalm: {"name":"凝固汽油彈","cooldown":2.4,"speed":55,"damage":48,"radius":0.3,"range":110,"splash":9,"ammo":10,"arc":16,"color":16747314},
   humming_missile: {"name":"蜂鳴飛彈","cooldown":1.6,"speed":80,"damage":29,"radius":0.2,"range":105,"splash":1.5,"ammo":14,"homing":true,"lockRange":65,"turnRate":2,"color":8450751},
@@ -544,9 +544,10 @@ export class Game {
       }
     }
     for(const field of this.repairFields){
+      const elapsed=Math.min(dt,field.time);
       field.time=Math.max(0,field.time-dt);
       for(const ally of this.tanks)if(ally.alive&&(this.mode==='FFA'?ally.id===field.owner:ally.team===field.team)&&Math.hypot(ally.x-field.x,ally.z-field.z)<=field.radius){
-        ally.hp=Math.min(ally.maxHp,ally.hp+6*dt);
+        ally.hp=Math.min(ally.maxHp,ally.hp+6*elapsed);
       }
     }
     this.repairFields=this.repairFields.filter(f=>f.time>0);
