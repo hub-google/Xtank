@@ -460,7 +460,7 @@ window.addEventListener('keydown',event=>{
 },true);
 renderBindings();
 let mouseFireHeld=false,fireHeld=false, fireQueued=false, itemQueue=0, abilityQueue=false, mouseX=innerWidth*.5,mouseY=innerHeight*.53, selectedWeapon=0,selectedItem=1;
-const fireKey=code=>code===bindings.fire||(bindings.fire==='ControlLeft'&&code==='ControlRight'&&!Object.entries(bindings).some(([a,k])=>a!=='fire'&&k===code));
+const fireKey=code=>code===bindings.fire||(['ControlLeft','ControlRight'].includes(code)&&['Space','ControlLeft'].includes(bindings.fire)&&!Object.entries(bindings).some(([a,k])=>a!=='fire'&&k===code));
 const useSelectedItem=()=>{if(match&&!paused&&!resultShown&&selectedItem<=7)itemQueue=selectedItem;};
 const raycaster=new THREE.Raycaster(), ground=new THREE.Plane(new THREE.Vector3(0,1,0),-.2), cursor=new THREE.Vector3();
 const cameraTarget=new THREE.Vector3(WIDTH/2,0,DEPTH/2);
@@ -527,6 +527,9 @@ function updateFollowCamera(player,dt){
 }
 const allWeaponKeys=Object.keys(WEAPONS);
 const TEAM_COLORS=Object.freeze([0xff8b7b,0x77b3fa,0x6cd8ad,0xf4c36a,0xc39dff,0x63c8e6,0xe785b9,0xb7cf72]);
+let activeTeamColors=TEAM_COLORS;
+function tankTeamColor(t){return match?.mode==='FFA'?(t.id==='player'?0xffde69:0xff7b70):activeTeamColors[t.team%activeTeamColors.length]??TEAM_COLORS[0];}
+function updateNameplate(sprite,t){const name=String(t.name||(t.id==='player'?el('playerName').value:('AI '+t.id))).slice(0,32);const color='#'+tankTeamColor(t).toString(16).padStart(6,'0');const key=name+'|'+color;if(sprite.userData.key===key)return;sprite.userData.key=key;const canvas=sprite.material.map.image,ctx=canvas.getContext('2d');ctx.clearRect(0,0,512,96);ctx.fillStyle='rgba(0,0,0,.85)';ctx.fillRect(0,0,512,96);ctx.fillStyle=color;ctx.fillRect(0,0,512,13);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 38px sans-serif';ctx.fillText(name,256,55,490);sprite.material.map.needsUpdate=true;}
 let weaponKeys=[...LEGACY_WEAPON_KEYS];
 function tankModel(t){
   const group=createTankVisual(t.kind);
@@ -557,6 +560,7 @@ function tankModel(t){
    shieldFill.position.set(0,-.075,.012);bar.add(shieldFill);
    group.add(bar);group.userData.statusBillboard={bar,hpFill,shieldFill};
   }
+  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=96;const tex=new THREE.CanvasTexture(canvas);const plate=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));plate.position.set(0,2.65,0);plate.scale.set(3.0,.5625,1);group.add(plate);group.userData.nameplate=plate;updateNameplate(plate,t);
   group.userData.teamRing=teamRing;scene.add(group);return group;
 }
 function releaseBulletModel(model){
@@ -619,6 +623,8 @@ function start(){
       minutes:el('roomMinutes').value,flagTarget:el('roomFlagTarget').value,killTarget:el('roomKillTarget').value,
       teamCount:el('roomTeamCount').value,ruleClass:el('ruleClass').value};
     match=new Game({mode:config.mode,selectedTank:el('tankSelect').value,mapId:config.mapId,seed:Date.now()>>>0,size:Number(config.capacity),minutes:Number(config.minutes),flagTarget:Number(config.flagTarget),killTarget:Number(config.killTarget),teamCount:Number(config.teamCount),teamAssignments:selectedLocalRoomTeams(),botKinds:selectedLocalRoomBots()});
+    activeTeamColors=TEAM_COLORS.map((c,i)=>/^#[0-9a-f]{6}$/i.test(config.teamColors?.[i]||'')?parseInt(config.teamColors[i].slice(1),16):c);
+    match.tanks.forEach((t,i)=>{t.name=i===0?(window.xtankAccount?.getNickname?.()||el('playerName').value||'玩家'):'電腦 AI '+i;});
     buildLevel(match.mapId,match.obstacles);
     const practice=readPracticeGear(window.localStorage);
      officialWeaponAllowlist=vehicle?new Set(vehicle.weapons.filter(k=>allWeaponKeys.includes(k))):null;
@@ -878,7 +884,8 @@ function viewUpdate(dt){
     m.rotation.y=t.yaw;
     m.userData.turret.rotation.y=t.aimYaw-t.yaw;
     animateTankVisual(m,t,dt,performance.now()/1000);
-    m.userData.teamRing.material.color.setHex(match.mode==='FFA'?(t.id==='player'?0xffde69:0xff7b70):TEAM_COLORS[t.team%TEAM_COLORS.length]);
+    m.userData.teamRing.material.color.setHex(tankTeamColor(t));
+    updateNameplate(m.userData.nameplate,t);
     const billboard=m.userData.statusBillboard;
     if(billboard){
       const h=Math.max(0,Math.min(1,t.hp/Math.max(1,t.maxHp)));
@@ -1041,6 +1048,7 @@ function updateHUD(){
   target.hidden=!score.target;
   if(clock.textContent!==score.clock)clock.textContent=score.clock;
   if(!p.alive)el('statusText').textContent='重生倒數 '+Math.ceil(p.respawn)+' 秒';
+  else if(p.abilityTime>0)el('statusText').textContent='特殊技能啟用中 · '+p.abilityTime.toFixed(1)+' 秒 · 每 2 秒扣 4 HP';
   else if(performance.now()<lastHitUntil)el('statusText').textContent=lastHitText;
   else if(match.mode==='FLAG_HOLD'&&match.flag.holder===p.id)el('statusText').textContent='奪旗成功，帶回'+(p.team===0?'紅':'藍')+'隊基地得分';
   else if(p.stunTime>0)el('statusText').textContent='定身中 '+p.stunTime.toFixed(1)+' 秒';
@@ -1116,7 +1124,7 @@ function drawMap(){
   for(const t of match.tanks){
     const symbol=radarContact(own,t,match.mode);
     if(!symbol)continue;
-    const color=symbol==='self'?'#ffe46a':match.mode==='FFA'?'#ff7b70':'#'+TEAM_COLORS[t.team%TEAM_COLORS.length].toString(16).padStart(6,'0');
+    const color=symbol==='self'?'#ffe46a':match.mode==='FFA'?'#ff7b70':'#'+tankTeamColor(t).toString(16).padStart(6,'0');
     drawRadarSymbol(ctx,symbol,t.x*scale,t.z*scale,color);
   }
   // Small amber X marks a mine only when the shared visibility rule permits it.
@@ -1255,6 +1263,10 @@ volumeSlider?.addEventListener('input',()=>setVolume(Number(volumeSlider.value)/
 volumeSlider?.addEventListener('change',()=>syncPreference({master_volume:Number(volumeSlider.value)/100}));
 sensitivitySlider?.addEventListener('input',()=>setSensitivity(sensitivitySlider.value));
 sensitivitySlider?.addEventListener('change',()=>syncPreference({mouse_sensitivity:aimSensitivity}));
+const displayMode=el('gameDisplayMode');
+if(displayMode)displayMode.value=readInputPreference('xtankDisplayMode',v=>v==='fullscreen'?'fullscreen':'windowed','windowed');
+async function applyBattleDisplayMode(){try{if(displayMode?.value==='fullscreen'&&!document.fullscreenElement){if(!document.fullscreenEnabled)throw Error('瀏覽器不支援全螢幕');await document.documentElement.requestFullscreen();}else if(displayMode?.value==='windowed'&&document.fullscreenElement)await document.exitFullscreen();if(el('displayModeStatus'))el('displayModeStatus').textContent='';}catch(error){if(el('displayModeStatus'))el('displayModeStatus').textContent='無法切換：'+error.message;}}
+displayMode?.addEventListener('change',()=>{saveInputPreference('xtankDisplayMode',displayMode.value);void applyBattleDisplayMode();});
 const fullscreenButtons=[el('fullscreenMenu'),el('fullscreenPause')].filter(Boolean);
 for(const button of fullscreenButtons){
  button.disabled=!document.fullscreenEnabled;
@@ -1267,7 +1279,7 @@ document.addEventListener('fullscreenchange',()=>{for(const button of fullscreen
 
 document.addEventListener('pointerdown',()=>battleAudio.unlock(),{passive:true});
 document.addEventListener('keydown',()=>battleAudio.unlock(),{passive:true});
-el('startButton').addEventListener('click',start);
+el('startButton').addEventListener('click',()=>{void applyBattleDisplayMode();start();});
 el('againButton').addEventListener('click',()=>{
  if(!online)return start();
  if(spectating)return goHome();
@@ -1473,6 +1485,7 @@ function onlineMessage(msg){
    officialWeaponAllowlist=msg.official&&Array.isArray(msg.allowedWeapons)?new Set(msg.allowedWeapons):null;
     weaponKeys=battleWeaponKeys(officialWeaponAllowlist,readPracticeGear(window.localStorage).weapon);
   clearModels();
+  activeTeamColors=TEAM_COLORS;
   match=new Game({mode:msg.mode||el('modeSelect').value,selectedTank:el('tankSelect').value,mapId:msg.mapId||'desk',teamCount:msg.teamCount??2,killTarget:msg.killTarget??30});
   cameraMode=4;needsSpawnAim=true;fpsYaw=0;
    refreshFirstPersonModel(el('tankSelect').value);showCameraMode();
@@ -1610,7 +1623,7 @@ el('battleChatKick').addEventListener('click',()=>{
    const input=el('roomChatInput'),text=input.value.trim();
    if(text&&online?.send({type:'CHAT',text}))input.value='';
  });
-el('startNetworkButton').addEventListener('click',()=>online?.send({type:'START'}));
+el('startNetworkButton').addEventListener('click',()=>{void applyBattleDisplayMode();online?.send({type:'START'});});
 el('leaveNetworkButton').addEventListener('click',()=>{
  el('battleChat').hidden=true;spectating=false;online?.close();online=null;networkSlot=null;el('networkLobby').hidden=true;
  onlineStatus('已離開多人房間');
