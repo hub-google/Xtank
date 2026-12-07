@@ -8,3 +8,10 @@ export function chessBoardTiles(width,depth){
   tiles.push({col,row,x:originX+(col+.5)*size,z:originZ+(row+.5)*size,size,dark:(col+row)%2===1});
  return tiles;
 }
+
+// Project both lobby and live field into a panel without distorting distances.
+export function fitMapField(panelWidth,panelHeight,worldWidth,worldDepth){
+ const scale=Math.min(panelWidth/worldWidth,panelHeight/worldDepth);
+ const width=worldWidth*scale,height=worldDepth*scale;
+ return {scale,width,height,left:(panelWidth-width)/2,top:(panelHeight-height)/2};
+}

@@ -14,7 +14,7 @@ import {createDeskLamp,createPencilVisual,createChipVisual,createCapacitorVisual
 import {createMuzzleFlash,visibleCombatEffect,effectStep,muzzleLocalPosition,createExplosionLayers,effectScreenRadius,guardedEffectOpacity} from './combat-fx.js';
 import {readPracticeGear} from './guest-gear.js';
 import {hudItemState} from './hud-item-state.js';
-import {chessBoardTiles} from './map-geometry.js';
+import {chessBoardTiles,fitMapField} from './map-geometry.js';
 import {radarContact,drawRadarSymbol,drawRadarLegend} from './radar-symbols.js';
 import {createChessPieceVisual} from './chess-piece-visuals.js';
 import {frameBudget,renderCadenceMs} from './frame-budget.js';
@@ -43,11 +43,10 @@ function drawMapPreview(){
  el('mapPreviewTitle').textContent=MAPS[id].name+'（俯視障礙示意）';
  const ctx=canvas.getContext('2d');if(!ctx)return;
  // Contain the world at one scale in the existing wide preview footprint.
- const scale=Math.min(canvas.width/WIDTH,canvas.height/DEPTH);
- const w=WIDTH*scale,h=DEPTH*scale;
+ const {scale,width:w,height:h,left,top}=fitMapField(canvas.width,canvas.height,WIDTH,DEPTH);
  ctx.fillStyle='#182d45';ctx.fillRect(0,0,canvas.width,canvas.height);
  ctx.save();
- ctx.translate((canvas.width-w)/2,(canvas.height-h)/2);
+ ctx.translate(left,top);
  ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();
  ctx.fillStyle=id==='chess'?'#e1d5bc':id==='circuit'?'#183b3c':'#735844';
  ctx.fillRect(0,0,w,h);
@@ -1078,23 +1077,27 @@ function updateHUD(){
 }
 function drawMap(){
   const canvas=el('minimap'),ctx=canvas.getContext('2d');const w=canvas.width,h=canvas.height;
-  ctx.clearRect(0,0,w,h);ctx.fillStyle='#10293b';ctx.fillRect(0,0,w,h);
-  const sx=w/WIDTH,sz=(h-16)/DEPTH;
+  const {scale,width,height,left,top}=fitMapField(w,h-16,WIDTH,DEPTH);
+  ctx.fillStyle='#131c20';ctx.fillRect(0,0,w,h);
+  ctx.save();ctx.translate(left,top);
+  ctx.beginPath();ctx.rect(0,0,width,height);ctx.clip();
+  ctx.fillStyle='#10293b';ctx.fillRect(0,0,width,height);
   ctx.fillStyle='#526078';
   for(const o of match.obstacles){
-    if(o.type==='box')ctx.fillRect(o.x1*sx,o.z1*sz,(o.x2-o.x1)*sx,(o.z2-o.z1)*sz);
-    else{ctx.beginPath();ctx.arc(o.x*sx,o.z*sz,o.r*sx,0,2*Math.PI);ctx.fill();}
+    if(o.type==='box')ctx.fillRect(o.x1*scale,o.z1*scale,(o.x2-o.x1)*scale,(o.z2-o.z1)*scale);
+    else{ctx.beginPath();ctx.arc(o.x*scale,o.z*scale,o.r*scale,0,2*Math.PI);ctx.fill();}
   }
   if(match.mode==='FLAG_HOLD'&&!match.flag.respawn){
-    drawRadarSymbol(ctx,'flag',match.flag.x*sx,match.flag.z*sz,'#ffdc42');
+    drawRadarSymbol(ctx,'flag',match.flag.x*scale,match.flag.z*scale,'#ffdc42');
   }
   const own=match.tanks[0];
   for(const t of match.tanks){
     const symbol=radarContact(own,t,match.mode);
     if(!symbol)continue;
     const color=symbol==='self'?'#ffe46a':match.mode==='FFA'?'#ff7b70':'#'+TEAM_COLORS[t.team%TEAM_COLORS.length].toString(16).padStart(6,'0');
-    drawRadarSymbol(ctx,symbol,t.x*sx,t.z*sz,color);
+    drawRadarSymbol(ctx,symbol,t.x*scale,t.z*scale,color);
   }
+  ctx.restore();
   drawRadarLegend(ctx,w,h-16);
 }
 let savedLowPower=false;try{savedLowPower=sessionStorage.getItem('xtankLowPower')==='1';}catch{}
