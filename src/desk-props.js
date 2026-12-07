@@ -1,7 +1,7 @@
 // Desk artwork and visible obstacle proportions, independent of gameplay.
 export function ceramicDimensions(radius,height){
  if(!Number.isFinite(radius)||radius<=0||!Number.isFinite(height)||height<=0)throw new RangeError('Invalid ceramic obstacle');
- const baseRadius=radius*.98,thickness=Math.min(radius*.045,height*.14);
+ const baseRadius=radius,thickness=Math.min(radius*.045,height*.14);
  const slant=Math.hypot(height,radius-baseRadius);
  const ratio=2*Math.PI*(radius+baseRadius)/2/slant;
  const textureHeight=256,textureWidth=Math.min(8192,Math.max(256,Math.ceil(ratio*textureHeight/64)*64));
