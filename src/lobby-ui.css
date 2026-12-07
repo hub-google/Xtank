@@ -126,6 +126,15 @@
  #startMenu .lobby-battle .map-preview-legend{grid-column:2}
 }
 
+/* Keep the settings disclosure and display options usable with fingertips. */
+@media(pointer:coarse){
+ #startMenu .lobby-settings .control-settings>summary,
+ #startMenu .lobby-settings .display-settings :is(#graphicsQuality,.contrast-option){
+  min-height:44px;box-sizing:border-box;
+ }
+ #startMenu .lobby-settings .control-settings>summary{align-content:center}
+}
+
 /* Give keyboard users the same visible focus on settings controls, not a
    different browser-default hairline on sliders, checkboxes and summaries. */
 #startMenu .lobby-settings :is(input,select,summary):focus-visible{
