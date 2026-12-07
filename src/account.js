@@ -32,6 +32,7 @@ function clearPendingPurchase(playerId,offerId,key){
  if(pending[id]===key){delete pending[id];localStorage.setItem(purchaseKey,JSON.stringify(pending));}
 }
 const $=(selector,root=document)=>root.querySelector(selector);
+let statsTarget=null;
 let session=null, dashboard=null, catalog=null, tab='home',busy=false,rankMode='FFA',afterLoginTab=null;
 // QA URL bypasses login only on localhost. On the public website a visitor
 // explicitly chooses a practice-only session; that flag never becomes a JWT.
@@ -303,7 +304,7 @@ function panel(){
  <button type="submit">寄送信箱綁定驗證信</button></form>
  <form id="xtankFinishAnonymousUpgrade"><label>設定正式密碼（完成信箱驗證後）<input type="password" name="password" minlength="8" required></label>
  <button type="submit">完成升級並保留原玩家 ID</button></form>`;
- if(tab==='home')return `<h2>玩家總覽</h2><dl class="xtank-stats">${Object.entries({等級:dashboard.progress.level,經驗:dashboard.progress.total_xp,剩餘升級點:dashboard.progress.unspent_points,已玩場次:dashboard.stats.matches_played,勝場:dashboard.stats.wins,擊殺:dashboard.stats.kills}).map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
+ if(tab==='home')return `<h2>玩家總覽</h2><dl class="xtank-stats">${Object.entries({坦克等級:activeVehicle?.level||1,坦克經驗:activeVehicle?.total_xp||0,剩餘升級點:activeVehicle?.unspent_points||0,已玩場次:dashboard.stats.matches_played,勝場:dashboard.stats.wins,擊殺:dashboard.stats.kills}).map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
  <p>此處資料會永久保存至 Supabase；單機與玩家自架 LAN 不發放官方獎勵。</p>`;
  if(tab==='garage')return `<h2>機庫：8 種坦克</h2><p>可分配升級點：${dashboard.progress.unspent_points} 點。每台坦克獨立升級。</p>
   <p>可拖曳旋轉查看自製坦克 3D 模型，選擇款式會同步更新準備出戰的坦克。</p>
@@ -571,7 +572,7 @@ function draw(){
  const body=$('#battleStatsBody'),results=$('#battleStatsResults');
  const view=async(id)=>{body.textContent='讀取中…';try{const data=await rpcNamed('xtank_public_battle_stats',{p_player_id:id});if(!body.isConnected)return;const stats=data.stats||{};body.innerHTML='<h3>'+escaped(data.name)+'</h3><dl class="xtank-stats">'+Object.entries({場次:stats.matches_played||0,勝場:stats.wins||0,敗場:stats.losses||0,擊殺:stats.kills||0,死亡:stats.deaths||0,助攻:stats.assists||0,奪旗:stats.flag_scores||0}).map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+escaped(v)+'</dd></div>').join('')+'</dl><h3>坦克</h3>'+((data.vehicles||[]).map(v=>'<p>'+escaped(v.tank_id)+'-TANK · LV. '+escaped(v.level)+'</p>').join('')||'尚無坦克')+'<h3>最近 25 場</h3>'+((data.matches||[]).map(m=>'<p>'+escaped(m.mode_id)+' · '+escaped(m.map_id)+' · 擊殺 '+escaped(m.kills)+' / 死亡 '+escaped(m.deaths)+' · XP '+escaped(m.vehicle_xp??'—')+'</p>').join('')||'尚無戰績');}catch(e){body.textContent='讀取失敗：'+e.message;}};
  $('#battleStatsSearch').onsubmit=async e=>{e.preventDefault();try{const data=await rpcNamed('xtank_find_players',{p_query:e.currentTarget.elements.query.value.trim()});results.replaceChildren(...(data.players||[]).map(p=>{const b=document.createElement('button');b.textContent=p.name;b.onclick=()=>view(p.player_id);return b;}));if(!results.childElementCount)results.textContent='找不到玩家';}catch(err){results.textContent=err.message;}};
- view(dashboard.profile.player_id);
+ view(statsTarget||dashboard.profile.player_id);
  }
  if(tab==='ledger'){
   const ledger=$('#xtankLedgerContent');
@@ -644,7 +645,7 @@ function draw(){
   await reload();msg('設定已儲存');
  })});
  content.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>{const parts=b.dataset.action.split(':');
- if(parts[0]==='tab'){tab=parts[1];draw();return}
+ if(parts[0]==='tab'){tab=parts[1];if(tab==='battleStats')statsTarget=null;draw();return}
  if(parts[0]==='logout'){
   run(async()=>{
    let revoked=true;
@@ -692,7 +693,7 @@ else if(session?.access_token){
   msg('帳號資料暫時無法同步：'+(error?.message||'網路或伺服器異常')+'。請重新讀取，或改用其他帳號登入。');
  });
 }
-window.xtankAccount={show,hide,showBattleStats:()=>{tab='battleStats';show();},refresh:reload,getAccessToken:getToken,savePreferences,saveCloudBindings,getActiveVehicle:()=>activeVehicle,getNickname:()=>dashboard?.profile?.display_name,isQaGuest:()=>qaGuest,lobbyChat:body=>{if(!activeVehicle)throw Error('請先選擇坦克');return rpcNamed('xtank_lobby_chat',{p_vehicle_id:activeVehicle.vehicle_id,p_body:body??null});},
+window.xtankAccount={show,hide,showBattleStats:(id=null)=>{statsTarget=id;tab='battleStats';show();},refresh:reload,getAccessToken:getToken,savePreferences,saveCloudBindings,getActiveVehicle:()=>activeVehicle,getNickname:()=>dashboard?.profile?.display_name,isQaGuest:()=>qaGuest,lobbyChat:body=>{if(!activeVehicle)throw Error('請先選擇坦克');return rpcNamed('xtank_lobby_chat',{p_vehicle_id:activeVehicle.vehicle_id,p_body:body??null});},
  getMatchReceipt:matchId=>rpcNamed('xtank_player_match_receipt',{p_match_id:matchId}),
  getSignedInPlayerId:()=>dashboard?.profile?.player_id??null};
 
