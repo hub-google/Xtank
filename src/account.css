@@ -39,7 +39,7 @@
 
 .xtank-garage-preview{width:100%;margin:12px 0 18px;padding:10px;border:1px solid #456b82;border-radius:11px;background:#142d46;overflow:hidden}
 .xtank-garage-preview select{max-width:240px;margin:0 0 8px}
-.xtank-garage-preview canvas{display:block;width:100%;height:auto;max-height:none;touch-action:none;cursor:grab;border-radius:8px}
+.xtank-garage-preview canvas{display:block;width:100%;height:auto;max-height:none;touch-action:pan-y;cursor:grab;border-radius:8px}
 .xtank-garage-preview canvas:active{cursor:grabbing}
 
 .xtank-lobby-locked{visibility:hidden!important;pointer-events:none!important}.xtank-login-gate{background:radial-gradient(ellipse at 50% 20%,#1d3b53,#08121e 65%)}.xtank-login-gate header small{display:none}.xtank-login-gate #xtankAccountClose{display:none}.xtank-login-gate .xtank-account-dialog:has(.xtank-auth){max-width:480px}.xtank-login-gate .xtank-auth [hidden]{display:none!important}.vehicle-header,.vehicle-create{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.vehicle-header h2{margin-right:auto}.vehicle-create label{flex:1;min-width:125px}.vehicle-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:12px}.vehicle-card{background:#18334b;border:1px solid #456b88;border-radius:10px;padding:12px}.vehicle-card h3 small{color:#9fc0d5}.vehicle-upgrades,.vehicle-equip{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}.vehicle-upgrades button{font-size:12px}.vehicle-card button:disabled{opacity:.4}.vehicle-equip input{width:auto;margin:0 4px 0 0}.vehicle-enter{width:100%;margin-top:10px}
@@ -69,3 +69,9 @@
 #xtankGuestShop .xtank-guest-stock-heading{display:flex;align-items:center;gap:10px;min-width:0}
 #xtankGuestShop .xtank-guest-stock-heading h3{margin:0;overflow-wrap:anywhere}
 #xtankGuestShop .xtank-guest-stock-heading svg{width:40px;height:40px;flex:0 0 40px}
+
+.xtank-garage-fine{display:grid;grid-template-columns:minmax(0,1fr) 4ch auto;align-items:center;gap:8px;margin:6px 0 0}
+.xtank-account-dialog .xtank-garage-fine input[type=range]{min-width:0;max-width:100%;margin:0;padding:0;height:36px;accent-color:#e4b765;cursor:pointer}
+.xtank-garage-fine span{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:12px}
+.xtank-garage-fine button{min-height:36px;padding:4px 8px;font-size:12px}
+.xtank-garage-fine button[aria-pressed=true]{outline:2px solid #e4b765;outline-offset:-2px}
