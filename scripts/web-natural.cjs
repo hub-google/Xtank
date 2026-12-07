@@ -1,6 +1,7 @@
 const {spawn}=require('node:child_process');
 const fs=require('node:fs');
 const {chromium}=require('playwright');
+const {captureBattleScreenshot}=require('./battle-screenshot.cjs');
 (async()=>{
  const [mode,map]=process.argv.slice(2);
  if(!['FFA','TDM','FLAG_HOLD'].includes(mode)||!['desk','chess','circuit','seoul','railway'].includes(map))throw Error('Invalid case');
@@ -11,7 +12,7 @@ const {chromium}=require('playwright');
  try{
   const url='http://127.0.0.1:4173/Xtank/?qa_guest=1';
   for(let i=0;;i++){try{if((await fetch(url)).ok)break;}catch{}if(i===59)throw Error('Preview unavailable');await new Promise(r=>setTimeout(r,300))}
-  browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl','--disable-dev-shm-usage']});
+  browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--disable-gpu-compositing','--enable-unsafe-swiftshader','--enable-webgl','--disable-dev-shm-usage']});
   page=await browser.newPage({viewport:{width:1366,height:768}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
@@ -49,7 +50,7 @@ const {chromium}=require('playwright');
   }
   await page.keyboard.down('Control');
   try{await page.waitForFunction(()=>window.xtankDiagnostics()?.events.some(e=>e.type==='fire'&&e.owner==='player'),null,{timeout:45000})}finally{await page.keyboard.up('Control')}
-  await page.screenshot({path:prefix+'-battle.png'});
+  await captureBattleScreenshot(page,{path:prefix+'-battle.png',timeout:60000});
   // No modification of the game, simulation clock, HP, score or test-only match duration.
   // Do not change actual game time/HP/flags. A failure saves a read-only
   // snapshot to distinguish no flag captures from a stuck UI/game clock.
@@ -66,7 +67,7 @@ const {chromium}=require('playwright');
   result.match={tick:match.tick,time:match.time,ended:match.ended,scores:match.scores,player:match.tanks.find(t=>t.id==='player')};
   result.rewards=await page.locator('#resultRewards').textContent();
   if(!result.rewards.includes('單機練習不發放正式獎勵'))throw Error('Incorrect offline reward message');
-  await page.screenshot({path:prefix+'-result.png'});
+  await captureBattleScreenshot(page,{path:prefix+'-result.png',timeout:60000});
   await page.locator('#againButton').click();
   await page.waitForFunction(()=>{const d=window.xtankDiagnostics();return d.match&&!d.match.ended&&d.match.tick>.1},null,{timeout:30000});
   if(errors.length)throw Error(errors.join(' | '));
