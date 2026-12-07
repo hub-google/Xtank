@@ -40,6 +40,8 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
  const {Game,TANKS,MAPS,ITEMS,DEFAULT_ITEM_SLOTS,combatSnapshotForViewer}=engine;
  const rooms=new Map();
  const lobbyChat=new Set(),lobbyHistory=[];
+ const defaultTeamColors=['#ff514e','#4da8ff','#33d17a','#ffcb47','#bc82ff','#42d9e8','#ff79b7','#b1ce56'];
+ const normalizeTeamColors=colors=>defaultTeamColors.map((c,i)=>/^#[0-9a-f]{6}$/i.test(colors?.[i]||'')?colors[i].toLowerCase():c);
  const configOf=m=>({capacity:m.capacity??8,minutes:m.minutes??10,flagTarget:m.flagTarget??5,killTarget:m.killTarget??30,teamCount:Math.max(2,Math.min(m.capacity??8,m.teamCount??2))});
  const configOK=c=>Number.isInteger(c.capacity)&&c.capacity>=2&&c.capacity<=8&&Number.isInteger(c.minutes)&&c.minutes>=1&&c.minutes<=60&&Number.isInteger(c.flagTarget)&&c.flagTarget>=1&&c.flagTarget<=20&&Number.isInteger(c.killTarget)&&c.killTarget>=1&&c.killTarget<=200&&Number.isInteger(c.teamCount)&&c.teamCount>=2&&c.teamCount<=c.capacity;
  const teamLimit=(r,t)=>Math.floor((r.capacity-1-t)/(r.mode==='FLAG_HOLD'?2:r.teamCount??2))+1;
@@ -102,8 +104,8 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
  }
  function broadcast(r,msg){for(const p of members(r))send(p.ws,msg);}
  function broadcastSpectators(r,msg){for(const ws of r.spectators||[])send(ws,msg);}
- function lobby(r){broadcast(r,{type:'LOBBY',roomId:r.id,name:r.name||'未命名房間',mode:r.mode,mapId:r.mapId,ruleClass:r.ruleClass||'growth',region:serverRegion||null,phase:r.phase,hostId:r.hostId,capacity:r.capacity,minutes:r.minutes,flagTarget:r.flagTarget,killTarget:r.killTarget,teamCount:r.mode==='FLAG_HOLD'?2:r.teamCount,slowModeMs:r.slowModeMs||0,
-  people:members(r).map(p=>({id:p.id,name:p.name,tank:p.tank,team:p.team,connected:!!p.ws,ready:!!p.ready,host:p.id===r.hostId}))});}
+ function lobby(r){broadcast(r,{type:'LOBBY',roomId:r.id,name:r.name||'未命名房間',mode:r.mode,mapId:r.mapId,ruleClass:r.ruleClass||'growth',region:serverRegion||null,phase:r.phase,hostId:r.hostId,capacity:r.capacity,minutes:r.minutes,flagTarget:r.flagTarget,killTarget:r.killTarget,teamCount:r.mode==='FLAG_HOLD'?2:r.teamCount,teamColors:r.teamColors||defaultTeamColors,slowModeMs:r.slowModeMs||0,
+  people:members(r).map(p=>({id:p.id,name:p.name,accountUserId:p.accountUserId||null,tank:p.tank,team:p.team,connected:!!p.ws,ready:!!p.ready,host:p.id===r.hostId}))});}
  function selectTeam(r,requested){
    if(r.mode==='FFA')return 0;
    const count=r.mode==='FLAG_HOLD'?2:r.teamCount;
@@ -259,12 +261,12 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
   r.persistStarted=false;r.officialMatchId=null;
   for(const {player,slotId} of starts){
    player.slot=slotId;player.seq=-1;player.returned=false;
-   send(player.ws,{type:'START',mode:r.mode,mapId:r.mapId,slotId,
+   send(player.ws,{type:'START',mode:r.mode,mapId:r.mapId,teamColors:r.teamColors||defaultTeamColors,slotId,
     roundId,roomId:r.id,seed,rulesetCode,ruleClass:r.ruleClass,
     official:!!official,allowedWeapons:official?[...player.allowedWeapons]:null,itemSlots:[...(game.tanks.find(t=>t.id===slotId)?.itemSlots||DEFAULT_ITEM_SLOTS)]});
   }
   lobby(r);
-  broadcastSpectators(r,{type:'START',mode:r.mode,mapId:r.mapId,
+  broadcastSpectators(r,{type:'START',mode:r.mode,mapId:r.mapId,teamColors:r.teamColors||defaultTeamColors,
     slotId:game.tanks[0].id,roundId,roomId:r.id,seed,rulesetCode,
     ruleClass:r.ruleClass,official:!!official,spectator:true});
  }
@@ -349,7 +351,7 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
       observedRoom=target;target.spectators.add(ws);
       if(official)ws._xtankAccountUserId=m.accountUserId;
       send(ws,{type:'JOINED',roomId:target.id,playerId:null,token:null,host:false,spectator:true});
-      send(ws,{type:'START',mode:target.mode,mapId:target.mapId,
+      send(ws,{type:'START',mode:target.mode,mapId:target.mapId,teamColors:target.teamColors||defaultTeamColors,
         slotId:target.game?.tanks[0]?.id||null,roundId:target.roundId,roomId:target.id,seed:target.seed,rulesetCode:target.rulesetCode,ruleClass:target.ruleClass,
         official:!!official,spectator:true});
     }else if(m.type==='CREATE'&&!p){
@@ -358,7 +360,7 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
     const requestedName=typeof m.roomName==='string'?m.roomName.trim():'';
     if(requestedName.length>32||/[\u0000-\u001f\u007f]/.test(requestedName))return send(ws,{type:'ERROR',code:'INVALID_ROOM_NAME'});
     const config=configOf(m);if(!configOK(config))return send(ws,{type:'ERROR',code:'INVALID_ROOM_RULES'});
-     r={...config,id:code,name:requestedName||String(m.name||'Player').slice(0,20)+' 的房間',ruleClass:['growth','standard'].includes(m.ruleClass)?m.ruleClass:'growth',spectators:new Set(),slowModeMs:0,mode:['FFA','TDM','FLAG_HOLD'].includes(m.mode)?m.mode:'TDM',
+     r={...config,teamColors:normalizeTeamColors(m.teamColors),id:code,name:requestedName||String(m.name||'Player').slice(0,20)+' 的房間',ruleClass:['growth','standard'].includes(m.ruleClass)?m.ruleClass:'growth',spectators:new Set(),slowModeMs:0,mode:['FFA','TDM','FLAG_HOLD'].includes(m.mode)?m.mode:'TDM',
       mapId:typeof m.mapId==='string'&&Object.hasOwn(MAPS,m.mapId)?m.mapId:'desk',
       phase:'lobby',people:new Map(),hostId:null,game:null,inputs:null,roundId:null,events:[],snapCount:0,created:Date.now()};
     if(typeof m.password==='string'&&m.password.length>0){
@@ -431,7 +433,7 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
      send(ws,{type:'JOINED',roomId:r.id,playerId:p.id,token:p.token,host:p.id===r.hostId});
      lobby(r);
      if((r.phase==='live'||r.phase==='finished')&&r.game&&p.slot){
-       send(ws,{type:'START',mode:r.mode,mapId:r.mapId,slotId:p.slot,roundId:r.roundId,
+       send(ws,{type:'START',mode:r.mode,mapId:r.mapId,teamColors:r.teamColors||defaultTeamColors,slotId:p.slot,roundId:r.roundId,
          roomId:r.id,seed:r.seed,rulesetCode:r.rulesetCode,ruleClass:r.ruleClass,
          official:!!official,allowedWeapons:official?[...p.allowedWeapons]:null,itemSlots:[...(r.game.tanks.find(t=>t.id===p.slot)?.itemSlots||DEFAULT_ITEM_SLOTS)]});
        if(r.phase==='finished'){
@@ -462,7 +464,7 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
     const previousMode=r.mode;
     const config=configOf({capacity:m.capacity??r.capacity,minutes:m.minutes??r.minutes,flagTarget:m.flagTarget??r.flagTarget,killTarget:m.killTarget??r.killTarget,teamCount:m.teamCount??r.teamCount});if(!configOK(config)||config.capacity<r.people.size)return send(ws,{type:'ERROR',code:'INVALID_ROOM_RULES'});
      const changed=r.mode!==m.mode||r.mapId!==m.mapId||r.ruleClass!==m.ruleClass||r.capacity!==config.capacity||r.minutes!==config.minutes||r.flagTarget!==config.flagTarget||r.killTarget!==config.killTarget||r.teamCount!==config.teamCount;Object.assign(r,config);
-    r.name=m.name.trim();r.mode=m.mode;r.mapId=m.mapId;r.ruleClass=m.ruleClass;
+    r.teamColors=normalizeTeamColors(m.teamColors??r.teamColors);r.name=m.name.trim();r.mode=m.mode;r.mapId=m.mapId;r.ruleClass=m.ruleClass;
     if(changed){
       let nextTeam=0;
       for(const member of members(r)){
