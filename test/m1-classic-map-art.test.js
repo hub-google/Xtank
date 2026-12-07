@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {MAPS,WIDTH,DEPTH} from '../src/simulation.js';
+import {Game,MAPS,WIDTH,DEPTH} from '../src/simulation.js';
 import {createClassicObstacle,createClassicFloor,createClassicBackdrop} from '../src/classic-map-art.js';
 import {classicSolidLayers,hasSteppedRoof,intersectsClassicRoof} from '../src/classic-map-volumes.js';
 for(const id of ['seoul','railway']){
@@ -77,5 +77,19 @@ test('profiled roofs block real roof solids and let high rounds clear empty eave
   assert.equal(intersectsClassicRoof(o,o.x1+.1,y,o.z1+.1,.05),false,o.name+' empty upper corner');
   assert.equal(intersectsClassicRoof(o,o.x1+.1,1,o.z1+.1,.05),true,o.name+' ground solid');
   assert.equal(intersectsClassicRoof(o,cx,o.height+1,cz,.05),false,o.name+' clear above roof');
+ }
+});
+
+test('actual artillery clears empty roof eaves but detonates on the occupied ridge',()=>{
+ const o={type:'box',name:'profile-test',style:'hall',x1:90,x2:110,z1:90,z2:110,height:17};
+ for(const [z,expected] of [[90.1,'range'],[100,'obstacle']]){
+  const g=new Game({mapId:'seoul',mode:'TDM',size:2,selectedTank:'X',botKinds:['X']});
+  g.humanIds=new Set(g.tanks.map(t=>t.id));g.obstacles=[o];
+  const [p,e]=g.tanks;Object.assign(p,{x:45,z,aimYaw:-Math.PI/2,weapon:'napalm'});Object.assign(e,{x:200,z:200});
+  assert.ok(g.fire(p));let impact;
+  for(let i=0;i<100&&!impact;i++)impact=g.update(.05).find(v=>v.type==='explosion');
+  assert.ok(impact);assert.equal(impact.cause,expected);
+  if(expected==='obstacle')assert.ok(impact.y>14&&impact.x>=90&&impact.x<=110);
+  else assert.ok(impact.x>110);
  }
 });

@@ -27,6 +27,7 @@ const nearest=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 export function intersectsClassicRoof(o,x,y,z,r){
  if(!hasSteppedRoof(o))return false;
  const rr=r+.06;
+ if(x<o.x1-rr||x>o.x2+rr||z<o.z1-rr||z>o.z2+rr||y>o.height+rr||y< -rr)return false;
  return classicSolidLayers(o).some(v=>{
   const dx=x-nearest(x,v.x1,v.x2),dy=y-nearest(y,v.y0,v.y1),dz=z-nearest(z,v.z1,v.z2);
   return dx*dx+dy*dy+dz*dz<rr*rr;
