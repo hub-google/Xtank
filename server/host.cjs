@@ -188,7 +188,7 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
     // cannot be reused as the next round's authoritative quantity.
     const currentProfile=await official.currentLoadout(p.accountUserId,p.tank,p.vehicleId);
     p.allowedWeapons=currentProfile.allowedWeapons;
-    p.upgrades=currentProfile.upgrades;
+    p.upgrades=currentProfile.upgrades;p.level=currentProfile.level;p.totalXp=currentProfile.totalXp;
     p.itemsAvailable=currentProfile.itemsAvailable;p.itemSlots=currentProfile.itemSlots;
     await official.reserve(roundId,p.accountUserId,p.itemsAvailable);
    }
@@ -232,9 +232,9 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
    if(chosen.has(slot))throw Error('DUPLICATE_PLAYER_SLOT');
    chosen.add(slot);
    const tank=game.tanks[slot],cfg=TANKS[player.tank];
-   tank.kind=player.tank;tank.name=player.name;tank.hp=tank.maxHp=cfg.hp;
+   tank.kind=player.tank;tank.name=player.name;tank.level=official?(player.level||1):1;tank.totalXp=official?(player.totalXp||0):0;tank.hp=tank.maxHp=cfg.hp;
    tank.upgrades=official&&r.ruleClass==='growth'?{...player.upgrades}:undefined;
-   tank.maxShield=Math.round(cfg.shield*(1+.02*(tank.upgrades?.energy||0)));
+   tank.maxShield=Math.round(cfg.shield*(1+.02*engine.effectiveUpgrade(tank.upgrades?.energy||0)));
    tank.shield=tank.maxShield;tank.itemSlots=[...(player.itemSlots||DEFAULT_ITEM_SLOTS)];tank.ammo=Object.fromEntries(Object.entries(engine.WEAPONS).filter(([,w])=>w.ammo>=0).map(([id,w])=>[id,w.ammo]));
    if(official){
     if(!player.accountUserId)throw Error('OFFICIAL_PLAYER_NOT_AUTHENTICATED');
