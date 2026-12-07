@@ -702,30 +702,30 @@ function pulseRing(color,x,z,radius=.75){
 // Bounded transient debris: directional sparks rise and fall, instead of
 // spawning more stationary expanding spheres. Visual only; no damage or RNG
 // from the authoritative simulation is consumed.
-function burstDebris(color,x,z,count=8,power=1){
+function burstDebris(color,x,z,count=8,power=1,y=.55){
   const n=Math.min(count,Math.max(0,160-sparks.length));
   for(let i=0;i<n;i++){
     const a=i*2.39996323, speed=(1.4+(i%5)*.41)*power;
     const mesh=new THREE.Mesh(new THREE.BoxGeometry(.035,.035,.13),
       new THREE.MeshBasicMaterial({color,transparent:true,opacity:.95,depthWrite:false}));
-    mesh.position.set(x,.55,z);mesh.rotation.y=-a;scene.add(mesh);
+    mesh.position.set(x,y,z);mesh.rotation.y=-a;scene.add(mesh);
     const life=.32+(i%4)*.085;
     sparks.push({mesh,life,total:life,opacity:.95,velocity:new THREE.Vector3(Math.sin(a)*speed,(1.1+(i%3)*.5)*power,Math.cos(a)*speed)});
   }
 }
 // Layered smoke puffs persist after a real blast and drift upward.
-function explosionVolume(x,z,color,power=1){
+function explosionVolume(x,z,color,power=1,y=.44){
  if(sparks.length>217)return;
  for(const layer of createExplosionLayers(color,power)){
-  layer.mesh.position.set(x,.44,z);scene.add(layer.mesh);sparks.push(layer);
+  layer.mesh.position.set(x,y,z);scene.add(layer.mesh);sparks.push(layer);
  }
 }
-function blastCloud(x,z,power=1){
+function blastCloud(x,z,power=1,y=.45){
   for(let i=0;i<Math.min(5,Math.max(0,200-sparks.length));i++){
     const a=i*2.39996323;
     const mesh=new THREE.Mesh(new THREE.IcosahedronGeometry(.15*power,1),
       new THREE.MeshBasicMaterial({color:i%2?0x49474a:0x746b64,transparent:true,opacity:.24,depthWrite:false}));
-    mesh.position.set(x+Math.cos(a)*.12,.45,z+Math.sin(a)*.12);scene.add(mesh);
+    mesh.position.set(x+Math.cos(a)*.12,y,z+Math.sin(a)*.12);scene.add(mesh);
     const life=.9+i*.18;
     sparks.push({mesh,life,total:life,opacity:.24,smoke:true,coverageGuard:true,velocity:new THREE.Vector3(Math.cos(a)*.32,.45+i*.09,Math.sin(a)*.32)});
   }
@@ -770,10 +770,12 @@ function handleEvents(events){
       pulseRing(e.type==='radar'?0x72e8ed:e.type==='ability'?0xf9d65d:0x6ba8ff,e.x,e.z,e.type==='radar'?2.8:1.25);
     if(e.type==='explosion'){
       pulseRing(WEAPONS[e.weapon]?.color||0xff923d,e.x,e.z,WEAPONS[e.weapon]?.splash||1.25);
-      burstDebris(WEAPONS[e.weapon]?.color||0xffb35e,e.x,e.z,10,1.1);
+      // The impact height comes from the same authoritative projectile that was stopped.
+      const y=Number.isFinite(e.y)?Math.max(.13,e.y):.44;
+      burstDebris(WEAPONS[e.weapon]?.color||0xffb35e,e.x,e.z,10,1.1,y);
       const power=Math.min(3,1+(WEAPONS[e.weapon]?.splash||0)*.09);
-      explosionVolume(e.x,e.z,WEAPONS[e.weapon]?.color||0xff9838,power);
-      blastCloud(e.x,e.z,power);
+      explosionVolume(e.x,e.z,WEAPONS[e.weapon]?.color||0xff9838,power,y);
+      blastCloud(e.x,e.z,power,y);
     }
     if(e.type==='hit'){
       pulseRing(e.hpDamage>0?0xffa260:0x66d7ff,e.x,e.z,.62);

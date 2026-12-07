@@ -326,8 +326,8 @@ export class Game {
       this.events.push({type:'death',x:t.x,z:t.z,id:t.id,owner});
     }
   }
-  detonate(b){
-    const w=WEAPONS[b.kind];this.events.push({type:'explosion',x:b.x,z:b.z,weapon:b.kind});
+  detonate(b,cause='impact'){
+    const w=WEAPONS[b.kind];this.events.push({type:'explosion',x:b.x,y:b.y??.84,z:b.z,weapon:b.kind,cause});
     if(w.splash>0){
       for(const t of this.tanks){
         const d=Math.hypot(t.x-b.x,t.z-b.z);
@@ -579,7 +579,7 @@ export class Game {
         const inBounds=b.x>w.radius+.8&&b.x<WIDTH-w.radius-.8&&b.z>w.radius+.8&&b.z<DEPTH-w.radius-.8;
         const terrainBlocked=w.arc&&inBounds?blocked(b.x,b.z,w.radius,this.obstacles.filter(o=>o.height>=b.y-w.radius)):this.blocked(b.x,b.z,w.radius);
         if(terrainBlocked||b.travel>=flightRange){
-          b.alive=false;this.detonate(b);break;
+          b.alive=false;this.detonate(b,terrainBlocked?'obstacle':'range');break;
         }
         if(w.proximity&&this.tanks.some(t=>t.alive&&t.id!==b.owner&&(this.mode==='FFA'||t.team!==b.team)&&Math.hypot(t.x-b.x,t.z-b.z)<=w.proximity&&this.lineClear(b.x,b.z,t.x,t.z))){b.alive=false;this.detonate(b);break;}
          const hit=b.y>1.5+w.radius?undefined:this.tanks.find(t=>t.alive&&t.id!==b.owner&&(this.mode==='FFA'||t.team!==b.team)&&tankHit(b.x,b.z,t,w.radius));
