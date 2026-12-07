@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Game} from '../src/simulation.js';
+import {killXp,xpProgress,levelThreshold,MAX_XP,FLAG_XP,effectiveUpgrade} from '../src/progression.js';
+test('all level thresholds from 1 to 999 are exact',()=>{for(let level=1;level<=999;level++){const threshold=levelThreshold(level);assert.equal(xpProgress(threshold).level,level);if(level>1)assert.equal(xpProgress(threshold-1).level,level-1);}assert.equal(levelThreshold(999),MAX_XP);assert.equal(xpProgress(MAX_XP+1e9).level,999);});
+test('higher enemy levels reward more; low-level kills against a 999 tank grant huge XP',()=>{assert.equal(killXp(1,1),100);assert.equal(killXp(1,999),259081);assert.ok(killXp(999,1)<killXp(1,1));assert.equal(FLAG_XP,200);});
+test('tank kills grant experience once and flag mode grants no kill XP',()=>{for(const mode of ['TDM','FLAG_HOLD']){const g=new Game({mode,size:2,seed:42});const [p,e]=g.tanks;p.level=1;e.level=999;g.hit(e,10000,p.id,'battlefield');assert.equal(p.earnedXp,mode==='TDM'?259081:0);g.hit(e,10000,p.id,'battlefield');assert.equal(p.earnedXp,mode==='TDM'?259081:0);}});
+test('special ability has no upfront HP cost and drains 4 HP every 2 seconds; second press switches off',()=>{const g=new Game({mode:'TDM',size:2});const p=g.tanks[0];g.humanIds=new Set(g.tanks.map(t=>t.id));const initial=p.hp;assert.equal(g.useAbility(p),true);assert.equal(p.hp,initial);for(let i=0;i<39;i++)g.update(.05,{},{});assert.equal(p.hp,initial);g.update(.05,{},{});assert.equal(p.hp,initial-4);assert.equal(g.useAbility(p),true);assert.equal(p.abilityTime,0);for(let i=0;i<40;i++)g.update(.05,{},{});assert.equal(p.hp,initial-4);});
+test('every point can increase an attribute without changing previous first-ten-point effects',()=>{assert.equal(effectiveUpgrade(10),10);assert.ok(effectiveUpgrade(11)>10);assert.ok(effectiveUpgrade(998)>effectiveUpgrade(997));});
