@@ -24,7 +24,7 @@ export function createArenaBackdrop(mapId,width,depth){
  // Batch similar exterior props into four InstancedMeshes. Hundreds of
  // separate WebGL draw calls on software GPUs would hurt first-person aiming.
  const batches=new Map([[solid,[]],[trim,[]],[shadow,[]],[glow,[]]]);
- const put=(w,h,d,m,x,y,z,tint=0xffffff)=>{batches.get(m).push({w,h,d,x,y,z,tint});};
+ const put=(w,h,d,m,x,y,z,tint=0xffffff,roll=0)=>{batches.get(m).push({w,h,d,x,y,z,tint,roll});};
  // Four distant high walls turn a floating tabletop into an actual room.
  // Every mesh occupies only the outside of the arena's gameplay hitbox.
  const inset=5.2,wallHeight=Math.max(58,Math.min(160,Math.max(width,depth)*.56));
@@ -244,6 +244,35 @@ export function createArenaBackdrop(mapId,width,depth){
   }
  };
  if(mapId==='desk'){
+  // One orientation landmark on the positive-X wall. Its nearest layer is
+  // wholly behind the playable edge. Reuse the four static backdrop batches.
+  const cx=width+2.56,cy=wallHeight*.265,cz=depth*.5,r=Math.min(width,depth)*.040;
+  const disk=(radius,x,thickness,material,tint)=>{
+   const rows=25,h=2*radius/rows;
+   for(let k=0;k<rows;k++){
+    const y=(k+.5)*h-radius;
+    const z=2*Math.sqrt(radius*radius-y*y);
+    put(thickness,h,z,material,x,cy+y,cz,tint);
+   }
+  };
+  // Wood case and dark bevel sit against the existing exterior wall.
+  disk(r*1.075,cx+.45,.86,shadow,0xd6b294);
+  disk(r,cx,.26,trim,0xc69265);
+  // Give the visible planes real depth separation at the distant spawn
+  // camera; near-coplanar layers shimmer on mobile's depth buffer.
+  disk(r*.82,cx-.18,.44,glow,0xf2ebe0);
+  const stroke=(angle,radius,length,thickness,tint)=>{
+   put(.19,length,thickness,shadow,cx-.49,cy+Math.cos(angle)*radius,
+     cz+Math.sin(angle)*radius,tint,angle);
+  };
+  for(let hour=0;hour<12;hour++){
+   const major=hour%3===0;
+   stroke(hour*Math.PI/6,r*.689,r*(major?.165:.102),r*(major?.073:.052),0xe7dbb7);
+  }
+  // Static asymmetry reads as a clock, not another circular wall panel.
+  stroke(-Math.PI*.307,r*.23,r*.52,r*.093,0xd3c4ac);
+  stroke(Math.PI*4/15,r*.295,r*.65,r*.061,0xf2e6d3);
+  put(.12,r*.13,r*.13,trim,cx-.63,cy,cz,0xd9d0a7);
   // A miniature wooden office is identifiable by visible book stacks and
   // shelving, not the same neon scaffolding reused for every environment.
   for(const x of [width*.24,width*.5,width*.76]){
@@ -292,7 +321,7 @@ export function createArenaBackdrop(mapId,width,depth){
    const v=instances[i];
    temporary.position.set(v.x,v.y,v.z);
    temporary.scale.set(v.w,v.h,v.d);
-   temporary.rotation.set(0,0,0);
+   temporary.rotation.set(v.roll,0,0);
    temporary.updateMatrix();
    mesh.setMatrixAt(i,temporary.matrix);
    mesh.setColorAt(i,new THREE.Color(v.tint));
