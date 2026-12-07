@@ -121,7 +121,10 @@ camera.lookAt(WIDTH/2,0,DEPTH/2);
 let renderer;
 try{renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});}
 catch(error){
- const warning=el('startupWarning');warning.hidden=false;
+ const warning=el('startupWarning');
+ // The unavailable-graphics lobby stays usable for reading and map selection.
+ el('lobbyStartupNotice')?.append(warning);
+ warning.hidden=false;
  warning.textContent='此裝置無法啟動 3D 圖形引擎，暫時不能開始對戰。請開啟瀏覽器硬體加速，或改用支援 WebGL 的瀏覽器。';
  warning.setAttribute('role','alert');
  for(const id of ['startButton','startLocalRoomButton','makeRoomButton','joinRoomButton','quickMatchButton','spectateRoomButton']){
