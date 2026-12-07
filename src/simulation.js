@@ -76,6 +76,26 @@ export const WEAPONS = Object.freeze({
   nitromethane: {"name":"硝基甲烷彈","cooldown":1.45,"speed":85,"damage":38,"radius":0.28,"range":105,"splash":4.5,"ammo":18,"arc":10,"shieldShare":0.45,"color":16766556},
   mine: {name:'接觸地雷',cooldown:1.3,speed:0,damage:45,radius:.25,range:0,splash:2.6,ammo:5,mine:true},
 });
+// Hidden-mine visibility is a shared authority/UI rule. Radar can detect
+// hostile hidden mines within its ordinary 60-unit local detection radius.
+// Spectators have no private owner/team/radar privileges.
+export function projectileVisibleTo(projectile,viewer,mode){
+ if(!WEAPONS[projectile.kind]?.hidden)return true;
+ if(!viewer)return false;
+ if(projectile.owner===viewer.id||(mode!=='FFA'&&projectile.team===viewer.team))return true;
+ return viewer.alive&&(viewer.radarTime>0||(viewer.kind==='A'&&viewer.abilityTime>0))
+   &&Math.hypot(projectile.x-viewer.x,projectile.z-viewer.z)<=60;
+}
+export function combatSnapshotForViewer(snapshot,viewer){
+ const ownerOf=id=>snapshot.tanks.find(t=>t.id===id);
+ return {...snapshot,
+  projectiles:snapshot.projectiles.filter(p=>projectileVisibleTo(p,viewer,snapshot.mode)),
+  // A hostile placement event is itself a position leak. Keep explosions
+  // public after detonation, but do not broadcast the placement to enemies.
+  events:(snapshot.events||[]).filter(e=>e.type!=='fire'||!WEAPONS[e.weapon]?.hidden||
+   projectileVisibleTo({kind:e.weapon,owner:e.owner,team:ownerOf(e.owner)?.team,x:e.x,z:e.z},viewer,snapshot.mode))
+ };
+}
 export const ITEMS=Object.freeze({
  repair:{name:'自己回血',cooldown:25},speed_boost:{name:'加速',cooldown:30},
  shield_cell:{name:'護盾',cooldown:25},radar_ping:{name:'雷達',cooldown:35},
