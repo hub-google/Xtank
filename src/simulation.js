@@ -1,3 +1,5 @@
+import {killXp,FLAG_XP,effectiveUpgrade} from './progression.js';
+export {effectiveUpgrade} from './progression.js';
 // Headless, deterministic rules core. All numbers are prototype proposals, not original game data.
 import {planGroundRoute,walkableSegment} from './navigation.js';
 import {itemAvailability} from './item-availability.js';
@@ -145,7 +147,7 @@ function seeded(seed){let a=seed>>>0;return ()=>{a=(Math.imul(a,1664525)+1013904
 function tank(id,kind,team,x,z){
   const cfg=TANKS[kind];
   return {id,kind,team,x,z,yaw:0,aimYaw:0,hp:cfg.hp,shield:cfg.shield,maxHp:cfg.hp,maxShield:cfg.shield,
-    alive:true,respawn:0,kills:0,deaths:0,assists:0,score:0,damage:0,cooldown:0,weapon:BASIC_WEAPON[kind],
+    level:1,totalXp:0,earnedXp:0,alive:true,respawn:0,kills:0,deaths:0,assists:0,score:0,damage:0,cooldown:0,weapon:BASIC_WEAPON[kind],
     ammo:initialAmmo(),itemSlots:[...DEFAULT_ITEM_SLOTS],itemCooldowns:{},vampireTime:0,stunTime:0,slowTime:0, repair:2,repairCooldown:0,boostCooldown:0,boostTime:0,shieldCells:2,shieldCooldown:0,radarCooldown:0,radarTime:0,smokeCooldown:0,teamRepairCooldown:0,abilityCooldown:0,abilityTime:0,abilityDrain:0,
     lastDamage:0,aiDir:0,aiThink:0,aiStrafe:1,vx:0,vz:0};
 }
@@ -249,7 +251,7 @@ export class Game {
     let [vx,vz]=norm(ax,az);
     if(Math.abs(ax)+Math.abs(az)<.001){vx=0;vz=0;}
     // Progression bonuses are server-provided, never accepted in client INPUT packets.
-    let speed=TANKS[t.kind].speed*(1+.015*(t.upgrades?.speed||0))*(t.boostTime>0?1.25:1)*(t.slowTime>0?.5:1);
+    let speed=TANKS[t.kind].speed*(1+.015*(effectiveUpgrade(t.upgrades?.speed||0)))*(t.boostTime>0?1.25:1)*(t.slowTime>0?.5:1);
     if(t.abilityTime>0&&TANKS[t.kind].ability==='accel')speed*=1.3;
     // The flag speed reduction is a prototype rule, not original historical data.
     if(this.mode==='FLAG_HOLD'&&this.flag.holder===t.id)speed*=.9;
@@ -280,8 +282,8 @@ export class Game {
       this.collisionTimes.set(key,this.tick);
       this.events.push({type:'ram',x:(a.x+b.x)/2,z:(a.z+b.z)/2});
       if(this.mode==='FFA'||a.team!==b.team){
-        const damageA=Math.min(120,(speed-2)*2*TANKS[b.kind].collision*(1+.12*(b.upgrades?.collision||0)));
-        const damageB=Math.min(120,(speed-2)*2*TANKS[a.kind].collision*(1+.12*(a.upgrades?.collision||0)));
+        const damageA=Math.min(120,(speed-2)*2*TANKS[b.kind].collision*(1+.12*(effectiveUpgrade(b.upgrades?.collision||0))));
+        const damageB=Math.min(120,(speed-2)*2*TANKS[a.kind].collision*(1+.12*(effectiveUpgrade(a.upgrades?.collision||0))));
         this.hit(a,damageA,b.id,'collision');this.hit(b,damageB,a.id,'collision');
       }
     }
@@ -332,11 +334,11 @@ export class Game {
     if(!t.alive||this.ended||damage<=0)return;
     const source=this.tanks.find(x=>x.id===owner);
     if(this.mode!=='FFA'&&source&&source.team===t.team)return;
-    if(source&&weapon&&weapon!=='collision')damage*=1+.02*(source.upgrades?.attack||0);
+    if(source&&weapon&&weapon!=='collision')damage*=1+.02*(effectiveUpgrade(source.upgrades?.attack||0));
     // 大戰場是必定擊毀的範圍道具：一般技能和升級減傷不得留下存活敵人。
     if(weapon!=='battlefield'){
       if(t.abilityTime>0&&TANKS[t.kind].ability==='defense')damage*=.75;
-      damage*=Math.max(.5,1-.015*(t.upgrades?.defense||0));
+      damage*=Math.max(.5,1-.015*(effectiveUpgrade(t.upgrades?.defense||0)));
     }
     const hpBefore=t.hp;
     if(t.kind==='H'&&(WEAPONS[weapon]?.beam||weapon==='plasma'))damage*=.5;
@@ -357,7 +359,7 @@ export class Game {
       }
       this.damageContributors.delete(t.id);
       for(const b of this.projectiles)if(b.owner===t.id&&WEAPONS[b.kind]?.mine)b.expireAt=Math.min(b.expireAt??Infinity,this.tick+5);
-      if(source&&source.id!==t.id){source.kills++;if(this.mode!=='FLAG_HOLD')source.score++;if(this.mode==='FFA'){/* timed legacy mode: hidden from new room creation */}
+      if(source&&source.id!==t.id){source.kills++;if(this.mode!=='FLAG_HOLD'){source.score++;source.earnedXp=(source.earnedXp||0)+killXp(source.level,t.level);}if(this.mode==='FFA'){/* timed legacy mode: hidden from new room creation */}
         else if(this.mode==='TDM'){this.scores[source.team]++;if(this.scores[source.team]>=this.target&&!this.deferVictory)this.ended=true;}}
       if(this.flag.holder===t.id){this.flag.holder=null;this.flag.respawn=0;this.flag.holdTime=0;this.flag.x=t.x;this.flag.z=t.z;}
       this.events.push({type:'death',x:t.x,z:t.z,id:t.id,owner});
@@ -642,7 +644,7 @@ export class Game {
           // Earn a flag point only after taking the neutral flag back to your base.
           const homeX=(h.team===RED?4:44)*MAP_SCALE,homeZ=13*MAP_SCALE_Z;
           if(Math.hypot(h.x-homeX,h.z-homeZ)<=9){
-            this.scores[h.team]++;h.score++;this.events.push({type:'flagScore',team:h.team,id:h.id});
+            this.scores[h.team]++;h.score++;for(const teammate of this.tanks)if(teammate.team===h.team)teammate.earnedXp=(teammate.earnedXp||0)+FLAG_XP;this.events.push({type:'flagScore',team:h.team,id:h.id});
             if(this.scores[h.team]>=this.target)this.ended=true;
             this.flag.respawn=2;this.flag.holder=null;this.flag.holdTime=0;
           }}
