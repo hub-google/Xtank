@@ -553,7 +553,7 @@ export class Game {
       if(w.mine){
         if(b.age>15||(b.expireAt!==undefined&&this.tick>=b.expireAt)){b.alive=false;continue;}
         if(b.age>.8&&this.tanks.some(t=>t.alive&&t.id!==b.owner&&(this.mode==='FFA'||t.team!==b.team)
-          &&Math.hypot(t.x-b.x,t.z-b.z)<=RADIUS*2+w.radius)){
+          &&tankHit(b.x,b.z,t,w.radius))){
           b.alive=false;this.detonate(b);
         }
         continue;
@@ -562,9 +562,11 @@ export class Game {
         const enemies=this.tanks.filter(t=>t.alive&&t.id!==b.owner&&(this.mode==='FFA'||t.team!==b.team));
         enemies.sort((a,c)=>Math.hypot(a.x-b.x,a.z-b.z)-Math.hypot(c.x-b.x,c.z-b.z));
         const valid=t=>!(t.kind==='S'&&t.abilityTime>0)&&this.lineClear(b.x,b.z,t.x,t.z)&&!this.smokes.some(z=>Math.hypot(t.x-z.x,t.z-z.z)<z.radius)&&Math.hypot(t.x-b.x,t.z-b.z)<(w.lockRange||75);
-         const target=b.kind!=='ion_missile'&&b.targetId?enemies.find(t=>t.id===b.targetId&&valid(t)):enemies.find(valid);
+         // Keep a valid sticky lock; drop an invalid lock and acquire another visible enemy.
+         const locked=b.kind!=='ion_missile'&&b.targetId?enemies.find(t=>t.id===b.targetId&&valid(t)):null;
+         const target=locked||enemies.find(valid);
+         b.targetId=target?.id??null;
          if(target){
-           if(b.kind!=='ion_missile')b.targetId=target.id;
            const wanted=Math.atan2(target.z-b.z,target.x-b.x);
            const current=Math.atan2(b.vz,b.vx);
            const difference=Math.atan2(Math.sin(wanted-current),Math.cos(wanted-current));
