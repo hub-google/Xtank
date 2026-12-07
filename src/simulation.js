@@ -115,6 +115,8 @@ export function flagSpawnCandidates(obstacles=OBSTACLES){
   return FLAG_SPAWNS.filter(([x,z])=>isWalkable(x,z,.8,obstacles)).map(([x,z])=>[x,z]);
 }
 export function tankHit(x,z,t,r=0){const dx=x-t.x,dz=z-t.z,c=Math.cos(t.yaw||0),s=Math.sin(t.yaw||0);return Math.hypot(Math.max(0,Math.abs(c*dx-s*dz)-RADIUS),Math.max(0,Math.abs(s*dx+c*dz)-RADIUS))<=r;}
+// Vertical distance to the same 1.5-unit hull envelope used for direct impacts.
+function blastDistance(b,t){return Math.hypot(t.x-b.x,t.z-b.z,Math.max(0,(b.y??.84)-1.5));}
 function seeded(seed){let a=seed>>>0;return ()=>{a=(Math.imul(a,1664525)+1013904223)>>>0;return a/4294967296;};}
 function tank(id,kind,team,x,z){
   const cfg=TANKS[kind];
@@ -330,7 +332,7 @@ export class Game {
     const w=WEAPONS[b.kind];this.events.push({type:'explosion',x:b.x,y:b.y??.84,z:b.z,weapon:b.kind,cause});
     if(w.splash>0){
       for(const t of this.tanks){
-        const d=Math.hypot(t.x-b.x,t.z-b.z);
+        const d=blastDistance(b,t);
         if(t.alive&&t.id!==b.directHit&&d<w.splash+RADIUS&&this.lineClear(b.x,b.z,t.x,t.z,{allowImpactOrigin:true}))this.hit(t,w.damage*clamp(1-d/(w.splash+RADIUS),.2,1)*this.shotPower(b),b.owner,b.kind);
       }
     }
@@ -581,7 +583,7 @@ export class Game {
         if(terrainBlocked||b.travel>=flightRange){
           b.alive=false;this.detonate(b,terrainBlocked?'obstacle':'range');break;
         }
-        if(w.proximity&&this.tanks.some(t=>t.alive&&t.id!==b.owner&&(this.mode==='FFA'||t.team!==b.team)&&Math.hypot(t.x-b.x,t.z-b.z)<=w.proximity&&this.lineClear(b.x,b.z,t.x,t.z))){b.alive=false;this.detonate(b);break;}
+        if(w.proximity&&this.tanks.some(t=>t.alive&&t.id!==b.owner&&(this.mode==='FFA'||t.team!==b.team)&&blastDistance(b,t)<=w.proximity&&this.lineClear(b.x,b.z,t.x,t.z))){b.alive=false;this.detonate(b);break;}
          const hit=b.y>1.5+w.radius?undefined:this.tanks.find(t=>t.alive&&t.id!==b.owner&&(this.mode==='FFA'||t.team!==b.team)&&tankHit(b.x,b.z,t,w.radius));
         if(hit){b.directHit=hit.id;this.hit(hit,w.damage*this.shotPower(b),b.owner,b.kind);
           b.alive=false;this.detonate(b);break;}
