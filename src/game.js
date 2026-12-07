@@ -38,6 +38,12 @@ import {Game, TANKS, WEAPONS, ITEMS, DEFAULT_ITEM_SLOTS, OBSTACLES, MAPS, WIDTH,
 
 const el = id => document.getElementById(id);
 el('gameVersion').textContent='ALPHA '+appVersion+' / 單機・LAN・官方 WSS（需部署）';
+// Lobby schematic colors only: the two classic maps must not fall back
+// to the same wood palette. Preserve the world rectangles and preview scale.
+const classicLobbyMapPalette={
+ seoul:{ground:'#422d37',structure:'#dfa883',grid:'#ecd0b748'},
+ railway:{ground:'#243948',structure:'#abc6d8',grid:'#c1d7ed40'},
+};
 function drawMapPreview(){
  const room=document.querySelector('.lobby-local-room'),local=room&&!room.hidden?getLocalRoomSettings(room):null;
  const canvas=el('mapPreview'),id=local?.mapId??el('mapSelect')?.value??'desk';
@@ -50,16 +56,17 @@ function drawMapPreview(){
  ctx.save();
  ctx.translate(left,top);
  ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();
- ctx.fillStyle=id==='chess'?'#e1d5bc':id==='circuit'?'#183b3c':'#735844';
+ const palette=classicLobbyMapPalette[id];
+ ctx.fillStyle=palette?.ground??(id==='chess'?'#e1d5bc':id==='circuit'?'#183b3c':'#735844');
  ctx.fillRect(0,0,w,h);
  if(id==='chess')for(const tile of chessBoardTiles(WIDTH,DEPTH)){
   ctx.fillStyle=tile.dark?'#45576b':'#ecdfc7';
   ctx.fillRect((tile.x-tile.size/2)*scale,(tile.z-tile.size/2)*scale,tile.size*scale,tile.size*scale);
  }
- ctx.strokeStyle='#f2e5d955';ctx.lineWidth=.5;
+ ctx.strokeStyle=palette?.grid??'#f2e5d955';ctx.lineWidth=.5;
  for(let x=0;x<=WIDTH;x+=8){ctx.beginPath();ctx.moveTo(x*scale,0);ctx.lineTo(x*scale,h);ctx.stroke();}
  for(let z=0;z<=DEPTH;z+=8){ctx.beginPath();ctx.moveTo(0,z*scale);ctx.lineTo(w,z*scale);ctx.stroke();}
- ctx.fillStyle=id==='circuit'?'#74d4bb':'#293d50';
+ ctx.fillStyle=palette?.structure??(id==='circuit'?'#74d4bb':'#293d50');
  for(const obstacle of MAPS[id].obstacles){
   ctx.beginPath();
   if(obstacle.type==='circle')ctx.ellipse(obstacle.x*scale,obstacle.z*scale,obstacle.r*scale,obstacle.r*scale,0,0,Math.PI*2);
