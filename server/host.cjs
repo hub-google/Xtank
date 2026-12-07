@@ -37,7 +37,7 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
  try{engine=require('./engine.cjs');}
  catch(e){if(e.code!=='MODULE_NOT_FOUND')throw e;
   engine=await import(pathToFileURL(path.join(__dirname,'../src/simulation.js')).href);}
- const {Game,TANKS,MAPS,ITEMS,DEFAULT_ITEM_SLOTS}=engine;
+ const {Game,TANKS,MAPS,ITEMS,DEFAULT_ITEM_SLOTS,combatSnapshotForViewer}=engine;
  const rooms=new Map();
  const lobbyChat=new Set(),lobbyHistory=[];
  const configOf=m=>({capacity:m.capacity??8,minutes:m.minutes??10,flagTarget:m.flagTarget??5,killTarget:m.killTarget??30,teamCount:Math.max(2,Math.min(m.capacity??8,m.teamCount??2))});
@@ -436,12 +436,12 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
          official:!!official,allowedWeapons:official?[...p.allowedWeapons]:null,itemSlots:[...(r.game.tanks.find(t=>t.id===p.slot)?.itemSlots||DEFAULT_ITEM_SLOTS)]});
        if(r.phase==='finished'){
          const g=r.game;
-         send(ws,{type:'SNAPSHOT',mode:g.mode,mapId:g.mapId,roundId:r.roundId,
+         send(ws,combatSnapshotForViewer({type:'SNAPSHOT',mode:g.mode,mapId:g.mapId,roundId:r.roundId,
            time:g.time,tick:g.tick,ended:true,score:[...g.scores],target:g.target,
            flag:{...g.flag},tanks:g.tanks.map(t=>({...t,ammo:{...t.ammo}})),
            projectiles:g.projectiles.map(projectile=>({...projectile})),
            smokes:g.smokes.map(effect=>({...effect})),
-           repairFields:g.repairFields.map(effect=>({...effect})),events:[]});
+           repairFields:g.repairFields.map(effect=>({...effect})),events:[]},g.tanks.find(t=>t.id===p.slot)));
          if(official&&r.officialMatchId)
            send(ws,{type:'MATCH_SAVED',matchId:r.officialMatchId});
        }
@@ -640,7 +640,8 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
        tanks:g.tanks.map(x=>({...x,ammo:{...x.ammo}})),
        projectiles:g.projectiles.map(x=>({...x})),smokes:g.smokes.map(x=>({...x})),
        repairFields:g.repairFields.map(x=>({...x})),events:r.events.splice(0)};
-     broadcast(r,snapshot);broadcastSpectators(r,snapshot);
+     for(const player of members(r))send(player.ws,combatSnapshotForViewer(snapshot,g.tanks.find(t=>t.id===player.slot)));
+     broadcastSpectators(r,combatSnapshotForViewer(snapshot,null));
 
      if(r.phase==='finished')lobby(r);
     }

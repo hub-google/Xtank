@@ -32,7 +32,7 @@ import {createStudioReflection} from './tank-surface.js';
 import {placeFirstPersonModel} from './cockpit-framing.js';
 import {OnlineConnection} from './online.js';
 import {battleWeaponKeys,LEGACY_WEAPON_KEYS} from './weapon-loadout.js';
-import {Game, TANKS, WEAPONS, ITEMS, DEFAULT_ITEM_SLOTS, OBSTACLES, MAPS, WIDTH, DEPTH, MAP_SCALE, MAP_SCALE_Z, flagSpawnCandidates, initialTankLayout} from './simulation.js';
+import {Game, TANKS, WEAPONS, ITEMS, DEFAULT_ITEM_SLOTS, OBSTACLES, MAPS, WIDTH, DEPTH, MAP_SCALE, MAP_SCALE_Z, flagSpawnCandidates, initialTankLayout, projectileVisibleTo} from './simulation.js';
 
 const el = id => document.getElementById(id);
 el('gameVersion').textContent='ALPHA '+appVersion+' / 單機・LAN・官方 WSS（需部署）';
@@ -376,7 +376,7 @@ function sampleProjectilePaths(now){
  const own=match.tanks[0];
  for(const p of match.projectiles){
   const w=WEAPONS[p.kind],style=trailStyle(p.kind,w);
-  if(!style||w.hidden&&p.owner!=='player'&&!(match.mode!=='FFA'&&p.team===own.team))continue;
+  if(!style||!projectileVisibleTo(p,spectating?null:own,match.mode))continue;
   active.add(p.id);
   let history=projectileSamples.get(p.id);if(!history){history=[];projectileSamples.set(p.id,history);}
   recordTrailPoint(history,style,new THREE.Vector3(p.x,p.y??.84,p.z),now);
@@ -737,9 +737,10 @@ function handleEvents(events){
     const own=e.id==='player'||e.owner==='player';
     const player=match?.tanks.find(t=>t.id==='player'),source=match?.tanks.find(t=>t.id===(e.owner||e.id));
     // Both local and remote cues use the tank in the current engine snapshot.
-    if(!document.hidden&&!contextLost)battleAudio.event(e,own,eventAudibility(e,player,source,own),
+    const concealedPlacement=e.type==='fire'&&WEAPONS[e.weapon]?.hidden&&!projectileVisibleTo({kind:e.weapon,owner:e.owner,team:source?.team,x:e.x,z:e.z},spectating?null:player,match?.mode);
+    if(!concealedPlacement&&!document.hidden&&!contextLost)battleAudio.event(e,own,eventAudibility(e,player,source,own),
       e.type==='ability'?TANKS[source?.kind]?.ability:undefined);
-    if(e.type==='fire'){
+    if(e.type==='fire'&&!WEAPONS[e.weapon]?.mine){
       const colors={hurricane:0xffb45b,death_knight:0xff526e,vulcan:0xfff2cc,plasma:0x769cff,chemical:0x56ffc7,ion_missile:0x58eaff,mine:0xf0d44e,flak:0xffb24c,tomahawk:0xff7357};
       const t=match?.tanks.find(t=>t.id===e.owner);
       const x=e.x-(t?Math.sin(t.aimYaw)*1.0:0),z=e.z-(t?Math.cos(t.aimYaw)*1.0:0);
@@ -893,7 +894,7 @@ function viewUpdate(dt){
     if(!mesh){mesh=bulletModel(b);bulletModels.set(b.id,mesh);}
     const w=WEAPONS[b.kind];
     const own=match.tanks[0];
-    mesh.visible=!w.hidden||b.owner==='player'||(match.mode!=='FFA'&&b.team===own.team);
+    mesh.visible=projectileVisibleTo(b,spectating?null:own,match.mode);
     mesh.position.set(b.x,b.y??(w.mine?.13:.84),b.z);
     if(!w.mine&&Number.isFinite(b.vx)&&Number.isFinite(b.vz)){
       const flightRange=Math.max(.01,b.arcRange??w.range??1);
@@ -1101,6 +1102,12 @@ function drawMap(){
     if(!symbol)continue;
     const color=symbol==='self'?'#ffe46a':match.mode==='FFA'?'#ff7b70':'#'+TEAM_COLORS[t.team%TEAM_COLORS.length].toString(16).padStart(6,'0');
     drawRadarSymbol(ctx,symbol,t.x*scale,t.z*scale,color);
+  }
+  // Small amber X marks a mine only when the shared visibility rule permits it.
+  for(const b of match.projectiles){
+    if(!WEAPONS[b.kind]?.mine||!projectileVisibleTo(b,spectating?null:own,match.mode))continue;
+    if(b.owner!=='player'&&!(match.mode!=='FFA'&&b.team===own.team)&&!(own.radarTime>0||(own.kind==='A'&&own.abilityTime>0)))continue;
+    const x=b.x*scale,y=b.z*scale;ctx.beginPath();ctx.moveTo(x-2.5,y-2.5);ctx.lineTo(x+2.5,y+2.5);ctx.moveTo(x+2.5,y-2.5);ctx.lineTo(x-2.5,y+2.5);ctx.strokeStyle='#ffbd63';ctx.lineWidth=1.5;ctx.stroke();
   }
   ctx.restore();
   drawRadarLegend(ctx,w,h-16);
