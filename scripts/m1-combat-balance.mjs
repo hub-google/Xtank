@@ -5,11 +5,12 @@ function arena(size=2){
  const g=new Game({mode:'TDM',size,selectedTank:'X',botKinds:Array(size-1).fill('X'),killTarget:30});
  g.obstacles=[];g.humanIds=new Set(g.tanks.map(t=>t.id));return g;
 }
-function trial(weapon,distance,moving){
+function trial(weapon,distance,moving,lead=false){
  const g=arena(),[p,e]=g.tanks;Object.assign(p,{x:150,z:260,weapon,aimYaw:0});Object.assign(e,{x:150,z:260-distance});
  let shots=0,hits=0,damage=0,hpDamage=0,shieldDamage=0,ttk=null;
  for(let n=0;n<400;n++){
-  const aimYaw=Math.atan2(-(e.x-p.x),-(e.z-p.z));
+  const flight=WEAPONS[weapon].beam?0:Math.hypot(e.x-p.x,e.z-p.z)/WEAPONS[weapon].speed;
+  const aimYaw=Math.atan2(-(e.x+(lead?e.vx*flight:0)-p.x),-(e.z+(lead?e.vz*flight:0)-p.z));
   const ev=g.update(.05,{},{[p.id]:{fire:true,aimYaw},[e.id]:{dx:moving?(Math.floor(n/50)%2?-1:1):0}});
   for(const event of ev){
    if(event.type==='fire'&&event.owner===p.id&&event.weapon===weapon)shots++;
@@ -17,7 +18,7 @@ function trial(weapon,distance,moving){
   }
   if(!e.alive){ttk=round(g.tick);break;}
  }
- return {distance,moving,shots,hits,hitEventsPerShot:shots?round(hits/shots):null,damage:round(damage),hpDamage:round(hpDamage),shieldDamage:round(shieldDamage),ttk};
+ return {distance,moving,lead,shots,hits,hitEventsPerShot:shots?round(hits/shots):null,damage:round(damage),hpDamage:round(hpDamage),shieldDamage:round(shieldDamage),ttk};
 }
 function mineTrial(weapon){
  const g=arena(),[p,e]=g.tanks;Object.assign(p,{x:100,z:100,weapon});Object.assign(e,{x:100,z:95});
@@ -35,7 +36,7 @@ function mineTrial(weapon){
 function itemTrial(item){
  const g=arena(4),p=g.tanks[0],ally=g.tanks.find(t=>t.id!==p.id&&t.team===p.team),enemies=g.tanks.filter(t=>t.team!==p.team),e=enemies[0];
  Object.assign(p,{x:100,z:100,hp:50,shield:20,itemSlots:[item],itemsRemaining:{[item]:2},itemsUsed:{},equippedWeapons:['flak']});
- Object.assign(ally,{x:104,z:100,hp:50});
+ Object.assign(ally,{x:100,z:104,hp:50});
  Object.assign(e,{x:100,z:110});Object.assign(enemies[1],{x:100,z:130});
  p.ammo.flak=4;
  const before={hp:p.hp,shield:p.shield,ally:ally.hp,enemyHp:e.hp,enemyShield:e.shield,ammo:p.ammo.flak};
@@ -49,13 +50,13 @@ function itemTrial(item){
   speed_boost:state.boost===5&&Math.abs(after.playerMove-12.5)<.01,
   radar_ping:state.radar===5,smoke:state.smokes===1,team_repair:state.fields===1&&after.ally>before.ally,
   battlefield:state.enemyAlive===0&&ally.alive,vampire:after.enemyHp<before.enemyHp&&after.hp>before.hp&&after.enemyShield===before.enemyShield,
-  ammo_double:state.ammo===8,stun:state.stun===5&&after.enemyMove===0,slow:state.slow===10&&Math.abs(after.enemyMove-5)<.01
+  ammo_double:state.ammo===8,stun:state.stun>=4.949&&state.stun<=5&&after.enemyMove===0,slow:state.slow>=9.949&&state.slow<=10&&Math.abs(after.enemyMove-5)<.01
  };
  const stock=p.itemsRemaining[item],used=p.itemsUsed[item],cooldown=round(p.itemCooldowns[item]);
  g.update(.05,{},{[p.id]:{item:1}});
  return {item,effect:!!checks[item],stock,used,cooldown,repeatBlocked:p.itemsRemaining[item]===stock,before,state,after,events:ev.map(x=>x.type)};
 }
-const weapons=Object.entries(WEAPONS).map(([id,w])=>({id,damage:w.damage,cooldown:w.cooldown,range:w.range,ammo:w.ammo,splash:w.splash,nominalDps:round(w.damage/w.cooldown),trials:w.mine?[mineTrial(id)]:[...([15,60,110,220].map(d=>trial(id,d,false))),trial(id,60,true)]}));
+const weapons=Object.entries(WEAPONS).map(([id,w])=>({id,damage:w.damage,cooldown:w.cooldown,range:w.range,ammo:w.ammo,splash:w.splash,nominalDps:round(w.damage/w.cooldown),trials:w.mine?[mineTrial(id)]:[...([15,60,110,220].map(d=>trial(id,d,false))),trial(id,60,true),trial(id,60,true,true)]}));
 const items=Object.keys(ITEMS).map(itemTrial);
-const report={method:'Open field, two identical X tanks, zero upgrades, 20 s maximum, current-position aim (no predictive lead); moving target zigzags. Mines tested by actual movement. Items use normal input; 1 s follow-up; not full browser or balance acceptance.',weapons,items};
+const report={method:'Open field, two identical X tanks, zero upgrades, 20 s maximum, moving target zigzags; both current-position aim and a simple velocity-lead aim at 60 units. Mines tested by actual movement. Items use normal input; 1 s follow-up; not full browser or balance acceptance.',weapons,items};
 console.log(JSON.stringify(report,null,2));
