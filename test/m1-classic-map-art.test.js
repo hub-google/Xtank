@@ -1,20 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {MAPS,WIDTH,DEPTH} from '../src/simulation.js';
+import {Game,MAPS,WIDTH,DEPTH} from '../src/simulation.js';
 import {createClassicObstacle,createClassicFloor,createClassicBackdrop} from '../src/classic-map-art.js';
+import {classicSolidLayers,hasSteppedRoof,intersectsClassicRoof} from '../src/classic-map-volumes.js';
 for(const id of ['seoul','railway']){
- test(id+' every solid visual fills exact authoritative box',()=>{
+ test(id+' every solid visual matches authoritative layer geometry',()=>{
   for(const o of MAPS[id].obstacles){
    const model=createClassicObstacle(id,o),bb=new THREE.Box3().setFromObject(model);
    assert.equal(model.userData.collidable,true);assert.equal(model.userData.obstacleName,o.name);
    assert.ok(Math.abs(bb.min.x-o.x1)<.01&&Math.abs(bb.max.x-o.x2)<.01);
    assert.ok(Math.abs(bb.min.z-o.z1)<.01&&Math.abs(bb.max.z-o.z2)<.01);
    assert.ok(Math.abs(bb.min.y)<.01&&Math.abs(bb.max.y-o.height)<.01);
-   const solid=model.children.filter(m=>m.geometry.type==='BoxGeometry');
-   assert.equal(solid.length,3);
-   let height=0;for(const m of solid){assert.equal(m.geometry.parameters.width,o.x2-o.x1);assert.equal(m.geometry.parameters.depth,o.z2-o.z1);height+=m.geometry.parameters.height;}
-   assert.ok(Math.abs(height-o.height)<.001);
+   const solid=model.children.filter(m=>m.userData.solidLayer),layers=classicSolidLayers(o);
+   assert.equal(solid.length,layers.length);
+   for(let i=0;i<layers.length;i++){
+    const m=solid[i],l=layers[i],p=m.geometry.parameters;
+    assert.equal(p.width,l.w);assert.equal(p.depth,l.d);assert.ok(Math.abs(p.height-(l.y1-l.y0))<.001);
+    assert.ok(Math.abs(m.position.y-(l.y1+l.y0)/2)<.001);
+   }
   }
  });
  test(id+' floor details are flat and background outside arena',()=>{
@@ -46,6 +50,8 @@ test('classic facade inlays have separated depth bands and stay on collision sur
    mesh.getMatrixAt(i,matrix);matrix.decompose(p,q,scale);normal.set(0,0,1).applyQuaternion(q);
    const gap=Math.abs(normal.y)>.9?p.y-o.height:Math.abs(normal.x)>.9?Math.abs(p.x)-(o.x2-o.x1)/2:Math.abs(p.z)-(o.z2-o.z1)/2;
    assert.ok(gap>.0005&&gap<.009,'surface inlay outside valid layer '+o.name+' '+gap);
+   if(Math.abs(normal.y)>.9){const ridge=classicSolidLayers(o).at(-1);assert.ok(Math.abs(p.x)+scale.x/2<=ridge.w/2+.01);assert.ok(Math.abs(p.z)+scale.y/2<=ridge.d/2+.01);}
+   else if(hasSteppedRoof(o))assert.ok(p.y+scale.y/2<=classicSolidLayers(o)[1].y1+.01,'facade must not float above wall');
    layers.add(Math.round(gap*10000));
   }
   assert.ok(layers.size>=2,'layered artwork '+o.name);
@@ -60,5 +66,30 @@ test('exterior skyline uses genuine pitched roof geometry, still outside the are
   const pos=roof.geometry.getAttribute('position'),ridge=new Set();
   for(let i=0;i<pos.count;i++)if(pos.getY(i)>.49)ridge.add(pos.getZ(i));
   assert.equal(ridge.size,1,'roof has a narrow ridge rather than a flat slab');
+ }
+});
+
+test('profiled roofs block real roof solids and let high rounds clear empty eave space',()=>{
+ for(const id of ['seoul','railway'])for(const o of MAPS[id].obstacles.filter(hasSteppedRoof)){
+  const layers=classicSolidLayers(o),last=layers.at(-1),cx=(o.x1+o.x2)/2,cz=(o.z1+o.z2)/2,y=(last.y0+last.y1)/2;
+  assert.ok(layers.length>3);assert.ok(last.w<layers[0].w&&last.d<layers[0].d);
+  assert.equal(intersectsClassicRoof(o,cx,y,cz,.05),true,o.name+' ridge');
+  assert.equal(intersectsClassicRoof(o,o.x1+.1,y,o.z1+.1,.05),false,o.name+' empty upper corner');
+  assert.equal(intersectsClassicRoof(o,o.x1+.1,1,o.z1+.1,.05),true,o.name+' ground solid');
+  assert.equal(intersectsClassicRoof(o,cx,o.height+1,cz,.05),false,o.name+' clear above roof');
+ }
+});
+
+test('actual artillery clears empty roof eaves but detonates on the occupied ridge',()=>{
+ const o={type:'box',name:'profile-test',style:'hall',x1:90,x2:110,z1:90,z2:110,height:17};
+ for(const [z,expected] of [[90.1,'range'],[100,'obstacle']]){
+  const g=new Game({mapId:'seoul',mode:'TDM',size:2,selectedTank:'X',botKinds:['X']});
+  g.humanIds=new Set(g.tanks.map(t=>t.id));g.obstacles=[o];
+  const [p,e]=g.tanks;Object.assign(p,{x:45,z,aimYaw:-Math.PI/2,weapon:'napalm'});Object.assign(e,{x:200,z:200});
+  assert.ok(g.fire(p));let impact;
+  for(let i=0;i<100&&!impact;i++)impact=g.update(.05).find(v=>v.type==='explosion');
+  assert.ok(impact);assert.equal(impact.cause,expected);
+  if(expected==='obstacle')assert.ok(impact.y>14&&impact.x>=90&&impact.x<=110);
+  else assert.ok(impact.x>110);
  }
 });
