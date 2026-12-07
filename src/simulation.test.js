@@ -72,14 +72,14 @@ test('eight-person FFA allocates eight unique player slots',()=>{
  assert.equal(new Set(g.tanks.map(t=>t.id)).size,8);
 });
 
-test('mine requires arming, damages nearby enemy and spends limited ammo',()=>{
+test('mine requires arming, physical contact and spends limited ammo',()=>{
  const g=new Game({mode:'FFA'}),p=g.tanks[0],enemy=g.tanks[1];
  p.weapon='mine';p.x=17;p.z=15;enemy.x=17;enemy.z=18;
  assert.equal(g.fire(p),true);assert.equal(p.ammo.mine,4);
  const mine=g.projectiles[0];assert.equal(mine.kind,'mine');
  g.humanIds=new Set(g.tanks.map(t=>t.id));
- for(let i=0;i<20;i++)g.update(.05,{},{}); // arm the mine
- enemy.x=17;enemy.z=15.8;
+ for(let i=0;i<20;i++)g.update(.05,{},{[p.id]:{dx:1}}); // leave the mine and arm it
+ enemy.x=17;enemy.z=15.8; // actual overlap with mine, not blocked by the owner
  const oldShield=enemy.shield;
  g.update(.05,{},{});
  assert.ok(enemy.shield<oldShield||enemy.hp<enemy.maxHp,'armed mine should hit enemy');
