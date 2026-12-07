@@ -8,17 +8,20 @@ const mirrored=(prefix,entries)=>entries.flatMap(([name,x1,z1,x2,z2,h,style])=>[
 ]);
 export const CLASSIC_MAPS=Object.freeze({
  seoul:Object.freeze({name:'韓國京城',obstacles:Object.freeze(mirrored('seoul',[
-  ['palace-west',60,55,110,85,14,'palace'],
-  ['palace-east',190,55,240,85,14,'palace'],
-  ['side-wall',65,115,82,185,6,'wall'],
-  ['court-wall',119,88,181,100,6,'wall'],
-  ['pavilion',104,116,130,137,11,'palace']
+  // Gyeongbokgung-inspired ceremonial axis: main hall, gate wings,
+  // courtyard enclosure and pavilion. Opposite side is rotated for fairness.
+  ['geunjeong-main-hall',119,52,181,81,22,'hall'],
+  ['gwanghwamun-west-wing',70,88,106,106,12,'gate'],
+  ['gwanghwamun-east-wing',194,88,230,106,12,'gate'],
+  ['courtyard-wall',64,120,76,185,6,'wall'],
+  ['side-pavilion',98,118,120,137,11,'palace']
  ]))}),
  railway:Object.freeze({name:'鐵路迷宮',obstacles:Object.freeze(mirrored('rail',[
-  ['wagon-a',80,55,100,100,8,'wagon'],
-  ['wagon-b',80,115,100,140,7,'wagon'],
-  ['wagon-c',80,160,100,185,7,'wagon'],
-  ['wagon-d',80,200,100,245,8,'wagon'],
+  // Standing rolling stock with deliberate walkable gaps between cars.
+  ['locomotive',80,55,100,96,11,'locomotive'],
+  ['boxcar',80,113,100,142,8,'wagon'],
+  ['passenger-coach',80,159,100,188,9,'coach'],
+  ['freight-car',80,205,100,245,8,'freight'],
   ['station',125,52,175,70,10,'station'],
   ['service',55,142,70,158,6,'station']
  ]))})
