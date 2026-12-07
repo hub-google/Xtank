@@ -27,10 +27,10 @@
         <div class="classic-hud-icon"><span id="hudItemIcon"></span><strong id="hudItemCount">—</strong></div>
         <span class="classic-hud-name"><span id="hudItemName">道具</span><small id="hudItemStatus" hidden></small></span>
       </div>
-      <div class="stats" role="status"><div id="statusText" class="status">就緒</div><div id="hudLatency" class="status" aria-label="線上連線延遲"></div><span id="hudCollisionUpgrade" class="status" hidden></span><div><span id="hudExperience" class="status"></span><progress id="hudExperienceBar" value="0" max="100" aria-label="坦克經驗值"></progress></div></div>
+      <div class="stats" role="status"><div id="statusText" class="status">就緒</div><button id="hudAbilityButton" type="button" class="secondary">特殊技能 [E]</button><div id="hudLatency" class="status" aria-label="線上連線延遲"></div><span id="hudCollisionUpgrade" class="status" hidden></span><div><span id="hudExperience" class="status"></span><progress id="hudExperienceBar" value="0" max="100" aria-label="坦克經驗值"></progress></div></div>
       <div class="score" id="scoreText" role="group" aria-label="對戰比分"><div id="scoreEntries" class="score-entries"></div><div class="score-details"><span id="scoreTarget" hidden></span><span id="scoreClock"></span></div></div>
       <div class="classic-radar-frame"><canvas id="minimap" width="192" height="144" role="img" aria-label="戰場雷達：三角形是自己、圓形是隊友、菱形是敵方、旗形是旗幟"></canvas></div>
-      <div class="weapons classic-weapon-console"><div class="classic-bank-title">武器 <small>1—7</small></div><div id="weaponList"></div><div class="classic-item-bank-title">選取道具 <small>F1—F7</small></div><div id="itemList" aria-label="道具與冷卻"></div><div class="controls" id="controlHint">WASD 移動 · Ctrl／左鍵射擊 · 1–7 選武器 · F1–F7 選道具 · Space／右鍵使用道具 · E 技能 · C 視角 · Esc 選單</div></div>
+      <div class="weapons classic-weapon-console"><div class="classic-bank-title">武器 <small>1—7</small></div><div id="weaponList"></div><div class="classic-item-bank-title">選取道具 <small>F1—F7</small></div><div id="itemList" aria-label="道具與冷卻"></div><div class="controls" id="controlHint">WASD 移動 · 空白鍵／左鍵射擊 · 1–7 選武器 · F1–F7 選道具 · Q／右鍵使用道具 · E 技能 · C 視角 · Esc 選單</div></div>
       <div id="touchControls" aria-label="手機觸控控制">
         <div class="touch-pad" aria-label="方向操作">
           <button data-touch="forward" class="touch-up" type="button" aria-label="前進">▲</button>
@@ -189,7 +189,7 @@
               <label>人頭數分隊 <select name="teamCount"><option value="2">2 隊</option><option value="3">3 隊</option><option value="4">4 隊</option><option value="5">5 隊</option><option value="6">6 隊</option><option value="7">7 隊</option><option value="8">8 隊（每人一隊）</option></select></label>
 <label>房間規則 <select name="ruleClass"><option value="growth">經典成長房</option><option value="standard">標準競技房</option></select></label>
               <label>地圖 <select name="mapId"><option value="desk">書桌</option><option value="chess">棋盤</option><option value="circuit">電路板</option><option value="seoul">韓國京城</option><option value="railway">鐵路迷宮</option></select></label>
-              <button type="submit" class="secondary">儲存房間設定（取消原準備）</button>
+              <div id="networkTeamColors" class="local-team-colors" aria-label="隊伍顏色"></div><button type="submit" class="secondary">儲存房間設定（取消原準備）</button>
             </form>
             <div id="roomModeration" hidden>
               <strong>房主聊天室管理</strong>
