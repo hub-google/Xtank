@@ -146,7 +146,7 @@ function tank(id,kind,team,x,z){
   const cfg=TANKS[kind];
   return {id,kind,team,x,z,yaw:0,aimYaw:0,hp:cfg.hp,shield:cfg.shield,maxHp:cfg.hp,maxShield:cfg.shield,
     alive:true,respawn:0,kills:0,deaths:0,assists:0,score:0,damage:0,cooldown:0,weapon:BASIC_WEAPON[kind],
-    ammo:initialAmmo(),itemSlots:[...DEFAULT_ITEM_SLOTS],itemCooldowns:{},vampireTime:0,stunTime:0,slowTime:0, repair:2,repairCooldown:0,boostCooldown:0,boostTime:0,shieldCells:2,shieldCooldown:0,radarCooldown:0,radarTime:0,smokeCooldown:0,teamRepairCooldown:0,abilityCooldown:0,abilityTime:0,
+    ammo:initialAmmo(),itemSlots:[...DEFAULT_ITEM_SLOTS],itemCooldowns:{},vampireTime:0,stunTime:0,slowTime:0, repair:2,repairCooldown:0,boostCooldown:0,boostTime:0,shieldCells:2,shieldCooldown:0,radarCooldown:0,radarTime:0,smokeCooldown:0,teamRepairCooldown:0,abilityCooldown:0,abilityTime:0,abilityDrain:0,
     lastDamage:0,aiDir:0,aiThink:0,aiStrafe:1,vx:0,vz:0};
 }
 // Deterministic initial seat geometry, not tank selection or respawn.
@@ -382,7 +382,7 @@ export class Game {
     if(!spots.length){t.respawn=.25;return;}
     [t.x,t.z]=spots[0];
     this.damageContributors.delete(t.id);t.vx=0;t.vz=0;t.aiRoute=null;t.aiGoalX=null;t.aiGoalZ=null;
-    t.hp=t.maxHp;t.shield=t.maxShield;t.alive=true;t.respawn=0;t.cooldown=.8;t.boostTime=0;t.abilityTime=0;t.vampireTime=0;t.stunTime=0;t.slowTime=0;t.ammo=initialAmmo();
+    t.hp=t.maxHp;t.shield=t.maxShield;t.alive=true;t.respawn=0;t.cooldown=.8;t.boostTime=0;t.abilityTime=0;t.abilityDrain=0;t.vampireTime=0;t.stunTime=0;t.slowTime=0;t.ammo=initialAmmo();
     // Repair/shield charges are per-life caps. Official matches additionally
     // obey the actual reserved inventory left from all previous lives.
     t.repair=Math.min(2,t.itemsRemaining?.repair??2);
@@ -455,8 +455,10 @@ export class Game {
     return true;
   }
   useAbility(t){
-    if(!t||!t.alive||t.abilityCooldown>0||t.hp<=14)return false;
-    t.abilityTime=6;t.abilityCooldown=20;t.hp-=12;
+    if(!t||!t.alive)return false;
+     if(t.abilityTime>0){t.abilityTime=0;t.abilityDrain=0;return true;}
+     if(t.abilityCooldown>0||t.hp<=10)return false;
+    t.abilityTime=6;t.abilityCooldown=20;t.abilityDrain=0;
     this.events.push({type:'ability',id:t.id,x:t.x,z:t.z});return true;
   }
   ai(t,dt){
@@ -534,7 +536,7 @@ export class Game {
       if(!t.alive){t.respawn-=dt;if(t.respawn<=0)this.respawnTank(t);continue;}
       // Shield recovery after the last 6s with no damage (prototype).
       if(this.tick-t.lastDamage>6)t.shield=Math.min(t.maxShield,t.shield+4*dt);
-      if(t.abilityTime>0){t.hp=Math.max(1,t.hp-2*dt);}
+      if(activeAbilityDt>0){t.abilityDrain=(t.abilityDrain||0)+activeAbilityDt;while(t.abilityDrain>=2-1e-8){t.abilityDrain-=2;t.hp=Math.max(1,t.hp-4);if(t.hp<=1){t.abilityTime=0;t.abilityDrain=0;break;}}}
       if(this.humanIds?this.humanIds.has(t.id):t.id==='player'){
         const cmd=this.humanIds ? inputsById[t.id]||{} : input;
         if(t.stunTime<=0)this.move(t,cmd.dx||0,cmd.dz||0,dt);else {t.vx=0;t.vz=0;}
