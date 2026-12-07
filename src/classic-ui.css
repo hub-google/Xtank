@@ -335,3 +335,5 @@
 .classic-roster-screen #rosterEnter:disabled{opacity:.55;cursor:not-allowed}
 .classic-roster-screen .vehicle-create{grid-template-columns:minmax(0,1fr) auto}
 @media(max-width:560px){.classic-roster-screen .roster-login-actions{flex-basis:100%;order:3}.classic-roster-screen #rosterEnterSlot{flex-basis:100%}.classic-roster-screen .vehicle-create{grid-template-columns:1fr}}
+
+.classic-roster-screen .vehicle-header{position:sticky;top:0;z-index:12}

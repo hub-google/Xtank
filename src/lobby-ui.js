@@ -174,7 +174,7 @@ if(!qa){
  new MutationObserver(()=>{if(!room.hidden){create.hidden=true;leaveLocalRoom();room.scrollIntoView({block:'nearest'});}}).observe(room,{attributes:true,attributeFilter:['hidden']});
  const syncIdentity=()=>{
   const v=window.xtankAccount?.getActiveVehicle?.();
-  if(v){$('#lobbyVehicleName').textContent=v.name+' / '+v.tank_id+'-TANK';$('#lobbyIdentity').textContent=v.name;}
+  if(v){const nickname=window.xtankAccount.getNickname();$('#lobbyVehicleName').textContent=nickname+' / '+v.tank_id+'-TANK';$('#lobbyIdentity').textContent=nickname;}
   else if(window.xtankAccount?.isQaGuest?.()){
    $('#lobbyVehicleName').textContent=($('#tankSelect').value||'X')+'-TANK · 遊客練習';
    $('#lobbyIdentity').textContent='遊客（正式進度不保存）';
