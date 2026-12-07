@@ -40,7 +40,7 @@ async function main(){
    const initial=await charge();
    if(touch)assert.equal(await use.isDisabled(),true);
    else{
-    await page.keyboard.press('Space');
+    await page.keyboard.press('q');
     await waitState(1,'生命已滿');
     assert.equal(await charge(),initial);
    }
@@ -58,7 +58,7 @@ async function main(){
     await waitState(1,'就緒');assert.equal(await use.isEnabled(),true);await use.tap();
    }else{
     await state.waitFor({state:'hidden'});
-    await page.keyboard.press('Space');
+    await page.keyboard.press('q');
    }
    await waitState(1,'冷卻');
    assert.equal(await charge(),initial-1);

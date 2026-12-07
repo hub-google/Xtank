@@ -531,7 +531,7 @@ const TEAM_COLORS=Object.freeze([0xff8b7b,0x77b3fa,0x6cd8ad,0xf4c36a,0xc39dff,0x
 let activeTeamColors=TEAM_COLORS;
 const normalizeTeamColors=colors=>TEAM_COLORS.map((c,i)=>/^#[0-9a-f]{6}$/i.test(colors?.[i]||'')?parseInt(colors[i].slice(1),16):c);
 function tankTeamColor(t){return match?.mode==='FFA'?(t.id==='player'?0xffde69:0xff7b70):activeTeamColors[t.team%activeTeamColors.length]??TEAM_COLORS[0];}
-function updateNameplate(sprite,t){const name=String(t.name||(t.id==='player'?el('playerName').value:('AI '+t.id))).slice(0,32);const color='#'+tankTeamColor(t).toString(16).padStart(6,'0');const key=name+'|'+color;if(sprite.userData.key===key)return;sprite.userData.key=key;const canvas=sprite.material.map.image,ctx=canvas.getContext('2d');ctx.clearRect(0,0,512,96);ctx.fillStyle='rgba(0,0,0,.85)';ctx.fillRect(0,0,512,96);ctx.fillStyle=color;ctx.fillRect(0,0,512,13);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 38px sans-serif';ctx.fillText(name,256,55,490);sprite.material.map.needsUpdate=true;}
+function updateNameplate(sprite,t){const name=String(t.name||(t.id==='player'?el('playerName').value:('AI '+t.id))).slice(0,32);const color='#'+tankTeamColor(t).toString(16).padStart(6,'0');const level=Number(t.level)||1;const key=name+'|'+color+'|'+level;if(sprite.userData.key===key)return;sprite.userData.key=key;const canvas=sprite.material.map.image,ctx=canvas.getContext('2d');ctx.clearRect(0,0,512,96);ctx.fillStyle='rgba(0,0,0,.85)';ctx.fillRect(0,0,512,96);ctx.fillStyle=color;ctx.fillRect(0,0,512,13);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 38px sans-serif';ctx.fillText('Lv.'+level+' '+name,256,55,490);sprite.material.map.needsUpdate=true;}
 let weaponKeys=[...LEGACY_WEAPON_KEYS];
 function tankModel(t){
   const group=createTankVisual(t.kind);
@@ -562,7 +562,7 @@ function tankModel(t){
    shieldFill.position.set(0,-.075,.012);bar.add(shieldFill);
    group.add(bar);group.userData.statusBillboard={bar,hpFill,shieldFill};
   }
-  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=96;const tex=new THREE.CanvasTexture(canvas);const plate=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));plate.position.set(0,2.65,0);plate.scale.set(3.0,.5625,1);group.add(plate);group.userData.nameplate=plate;updateNameplate(plate,t);
+  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=96;const tex=new THREE.CanvasTexture(canvas);const plate=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false}));plate.position.set(0,2.65,0);plate.scale.set(3.0,.5625,1);group.add(plate);group.userData.nameplate=plate;updateNameplate(plate,t);
   group.userData.teamRing=teamRing;scene.add(group);return group;
 }
 function releaseBulletModel(model){
@@ -615,7 +615,7 @@ function start(){
   const vehicle=window.xtankAccount?.getActiveVehicle?.();if(!vehicle&&!window.xtankAccount?.isQaGuest?.())return window.xtankAccount?.show?.();
   el('battleChat').hidden=true;
   paused=true;qaEvents.length=0;qaEffectFrames.clear();
-  spectating=false;
+  spectating=false;officialRound=false;roundSettlementSaved=false;
   online?.close();online=null;networkSlot=null;
   try {
     clearModels();
@@ -888,6 +888,7 @@ function viewUpdate(dt){
     animateTankVisual(m,t,dt,performance.now()/1000);
     m.userData.teamRing.material.color.setHex(tankTeamColor(t));
     updateNameplate(m.userData.nameplate,t);
+    const distance=camera.position.distanceTo(m.position);const plateWidth=Math.max(3,Math.min(10,distance*.12));m.userData.nameplate.scale.set(plateWidth,plateWidth*.1875,1);
     const billboard=m.userData.statusBillboard;
     if(billboard){
       const h=Math.max(0,Math.min(1,t.hp/Math.max(1,t.maxHp)));
@@ -1845,7 +1846,7 @@ const globalStatus=t=>{el('globalChatStatus').textContent=t;};
 function stopGlobalChat(){clearInterval(lobbyChatTimer);lobbyChatTimer=null;chatGeneration++;el('globalChatSend').disabled=true;el('globalChatLog').replaceChildren();}
 async function syncGlobalChat(body=null){
  const account=window.xtankAccount;if(!account?.getActiveVehicle?.()||lobbyChatBusy)return false;
- const gen=chatGeneration;lobbyChatBusy=true;try{const messages=await account.lobbyChat(body);if(gen!==chatGeneration)return false;const log=el('globalChatLog'),atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<40;log.replaceChildren(...messages.map(m=>{const p=document.createElement('p');p.textContent=m.name+'：'+m.text;return p;}));if(atBottom||body)log.scrollTop=log.scrollHeight;globalStatus('聊天室已連線');el('globalChatSend').disabled=false;return true;}catch(e){if(gen===chatGeneration)globalStatus(({GLOBAL_CHAT_MUTED:'目前禁言中',CHAT_RATE_LIMIT:'發言太快，請稍後再試',VEHICLE_NOT_SELECTED:'請重新選擇坦克'})[e.message]||'聊天室連線異常：'+e.message);return false;}finally{lobbyChatBusy=false;}
+ const gen=chatGeneration;lobbyChatBusy=true;try{const messages=await account.lobbyChat(body);if(gen!==chatGeneration)return false;const log=el('globalChatLog'),atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<40;log.replaceChildren(...messages.map(m=>{const p=document.createElement('p');if(m.player_id){const name=document.createElement('button');name.type='button';name.className='player-stats-link';name.textContent=m.name;name.onclick=()=>account.showBattleStats(m.player_id);p.append(name,document.createTextNode('：'+m.text));}else p.textContent=m.name+'：'+m.text;return p;}));if(atBottom||body)log.scrollTop=log.scrollHeight;globalStatus('聊天室已連線');el('globalChatSend').disabled=false;return true;}catch(e){if(gen===chatGeneration)globalStatus(({GLOBAL_CHAT_MUTED:'目前禁言中',CHAT_RATE_LIMIT:'發言太快，請稍後再試',VEHICLE_NOT_SELECTED:'請重新選擇坦克'})[e.message]||'聊天室連線異常：'+e.message);return false;}finally{lobbyChatBusy=false;}
 }
 function connectGlobalChat(){stopGlobalChat();if(!window.xtankAccount?.getActiveVehicle?.())return;globalStatus('連線中');void syncGlobalChat();lobbyChatTimer=setInterval(()=>{if(!document.hidden&&!el('startMenu').hidden)void syncGlobalChat();},3000);}
 el('globalChatConnect').addEventListener('click',connectGlobalChat);

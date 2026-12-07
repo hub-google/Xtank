@@ -68,7 +68,7 @@ async function main(){
   for(const [key,event] of [['F2','boost'],['F4','radar'],['F5','smoke'],['F6','teamRepair']]){
    await check('item-'+event,async()=>{
     await start();
-    await page.keyboard.press(key);await page.keyboard.press('Space');
+    await page.keyboard.press(key);await page.keyboard.press('q');
     await wait(type=>window.xtankDiagnostics().events.some(e=>e.type===type&&e.id==='player'),event);
     await evidence('item-'+event);
    });
@@ -94,7 +94,7 @@ async function main(){
     const item=field==='shield'?'shield_cell':'repair';
     const stock=await page.evaluate(id=>window.xtankDiagnostics().match.tanks[0].itemsRemaining[id],item);
     if(!Number.isInteger(stock)||stock<1)throw Error('Expected available '+item+' before use');
-    await page.keyboard.press(key);await page.keyboard.press('Space');
+    await page.keyboard.press(key);await page.keyboard.press('q');
     await wait(type=>window.xtankDiagnostics().events.some(e=>e.type===type&&e.id==='player'),event);
     // A fast screenshot can otherwise precede the HUD paint for the real use.
     await wait(({item,stock,field,max})=>{
@@ -124,6 +124,9 @@ async function main(){
     if(item==='vampire'){
      await page.keyboard.press('e');
      await wait(()=>window.xtankDiagnostics().events.some(e=>e.type==='ability'&&e.id==='player'));
+     await wait(()=>{const t=window.xtankDiagnostics().match.tanks[0];return t.hp<t.maxHp&&t.abilityTime>0;});
+     await page.keyboard.press('e');
+     await wait(()=>window.xtankDiagnostics().match.tanks[0].abilityTime===0);
      startingHp=await page.evaluate(()=>window.xtankDiagnostics().match.tanks[0].hp);
     }
     if(item==='ammo_double'){
@@ -134,7 +137,7 @@ async function main(){
      if(!(startingAmmo>0&&startingAmmo<16))throw Error('A real finite-ammo flak shot was not consumed');
     }
 
-    await page.keyboard.press('F1');await page.keyboard.press('Space');
+    await page.keyboard.press('F1');await page.keyboard.press('q');
     await wait(item=>window.xtankDiagnostics().events.some(e=>e.type==='itemEffect'&&e.item===item&&e.id==='player'),item);
     await wait(({item,startingHp,startingAmmo})=>{
      const match=window.xtankDiagnostics().match,p=match.tanks[0];
@@ -155,6 +158,7 @@ async function main(){
    await check('ability-'+ability,async()=>{
     await start(tank);await page.keyboard.press('e');
     await wait(()=>window.xtankDiagnostics().events.some(e=>e.type==='ability'&&e.id==='player'));
+    await wait(()=>{const t=window.xtankDiagnostics().match.tanks[0];return t.hp<t.maxHp&&t.abilityTime>0;});
     const p=await page.evaluate(()=>window.xtankDiagnostics().match.tanks[0]);
     if(p.abilityTime<=0||p.abilityCooldown<=0||p.hp>=p.maxHp)throw Error('Ability state not applied');
     await evidence('ability-'+ability);
@@ -172,7 +176,7 @@ async function main(){
    };
    let firstHit=false,death=false;const until=Date.now()+180000;
    await page.keyboard.down('Control');
-   try{while(Date.now()<until){const a=await aim();if(a&&a.hp<65){await page.keyboard.press('F1');await page.keyboard.press('Space');}
+   try{while(Date.now()<until){const a=await aim();if(a&&a.hp<65){await page.keyboard.press('F1');await page.keyboard.press('q');}
     const result=await page.evaluate(()=>{const d=window.xtankDiagnostics();return {hit:d.events.some(e=>e.type==='hit'&&e.owner==='player'&&e.id!=='player'&&e.hpDamage>0),death:d.events.some(e=>e.type==='death'&&e.owner==='player'&&e.id!=='player'),kills:d.match.tanks[0].kills};});
     if(result.hit&&!firstHit){firstHit=true;await evidence('npc-hit');}
     if(result.death&&result.kills>0){death=true;break;}await page.waitForTimeout(50);

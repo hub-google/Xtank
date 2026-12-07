@@ -539,6 +539,7 @@ export class Game {
       if(!t.alive){t.respawn-=dt;if(t.respawn<=0)this.respawnTank(t);continue;}
       // Shield recovery after the last 6s with no damage (prototype).
       if(this.tick-t.lastDamage>6)t.shield=Math.min(t.maxShield,t.shield+4*dt);
+      if(t.abilityTime<1e-8)t.abilityTime=0;
       if(activeAbilityDt>0){t.abilityDrain=(t.abilityDrain||0)+activeAbilityDt;while(t.abilityDrain>=2-1e-8){t.abilityDrain-=2;t.hp=Math.max(1,t.hp-4);if(t.hp<=1){t.abilityTime=0;t.abilityDrain=0;break;}}}
       if(this.humanIds?this.humanIds.has(t.id):t.id==='player'){
         const cmd=this.humanIds ? inputsById[t.id]||{} : input;

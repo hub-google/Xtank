@@ -608,7 +608,8 @@ function draw(){
      try{
        const data=await rpcNamed('xtank_season_leaderboard',{p_mode_id:rankMode});
        const root=$('#xtankRankContent');if(!root)return;
-       root.innerHTML=`<p>${escaped(data.season?.name||'尚無當前賽季')}</p><ol>${(data.players||[]).map(x=>`<li>第 ${x.rank} 名　${escaped(x.display_name)}　積分 ${x.rating}　MMR ${x.mmr}　勝場 ${x.wins}</li>`).join('')}</ol>`;
+       root.innerHTML=`<p>${escaped(data.season?.name||'尚無當前賽季')}</p><ol>${(data.players||[]).map(x=>`<li>第 ${x.rank} 名　${x.player_id?`<button type="button" class="player-stats-link" data-stats-player="${escaped(x.player_id)}">${escaped(x.display_name)}</button>`:escaped(x.display_name)}　積分 ${x.rating}　MMR ${x.mmr}　勝場 ${x.wins}</li>`).join('')}</ol>`;
+       root.querySelectorAll('[data-stats-player]').forEach(b=>b.onclick=()=>window.xtankAccount.showBattleStats(b.dataset.statsPlayer));
      }catch(e){msg(e.message)}
    }
    select.onchange=loadRank;
