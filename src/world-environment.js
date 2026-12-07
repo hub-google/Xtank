@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import {isClassicMap} from './classic-maps.js';
+import {createClassicBackdrop} from './classic-map-art.js';
 
 // Self-authored, non-colliding scenery OUTSIDE the playable border. These are
 // P-style background props, not claimed as original X-TANK game assets.
@@ -8,6 +10,7 @@ const THEMES={
  circuit:{wall:0x15373b,trim:0x558282,accent:0x64efc2,shadow:0x10262a}
 };
 export function createArenaBackdrop(mapId,width,depth){
+ if(isClassicMap(mapId))return createClassicBackdrop(mapId,width,depth);
  if(!Object.hasOwn(THEMES,mapId)||![width,depth].every(v=>Number.isFinite(v)&&v>0))
   throw Error('INVALID_BACKDROP_MAP');
  const p=THEMES[mapId],group=new THREE.Group();

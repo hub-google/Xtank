@@ -9,7 +9,7 @@ const args=Object.fromEntries(process.argv.slice(2).filter(x=>x.startsWith('--')
 const maps=args.map?[args.map]:Object.keys(MAPS);
 const seeds=Number(args.seeds||4);
 if(!Number.isInteger(seeds)||seeds<1||seeds>100||maps.some(m=>!MAPS[m]))
- throw Error('Expected --seeds=1..100 and an existing --map=desk|chess|circuit');
+ throw Error('Expected --seeds=1..100 and an existing --map=desk|chess|circuit|seoul|railway');
 const matches=[];
 for(const mapId of maps){
  for(let pair=0;pair<seeds;pair++){

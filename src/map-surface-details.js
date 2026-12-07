@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import {chessBoardTiles} from './map-geometry.js';
+import {isClassicMap} from './classic-maps.js';
+import {createClassicFloor} from './classic-map-art.js';
 
 // Decorative floor microgeometry with no collision or gameplay effects.
 // All details are original procedural art and are not represented as original
@@ -30,6 +32,7 @@ function batch(group,specs,color,{metalness=.25,roughness=.45,emissive=0,name='n
 }
 
 export function createMapSurfaceDetails(mapId,width,depth,obstacles=[]){
+ if(isClassicMap(mapId)&&[width,depth].every(v=>Number.isFinite(v)&&v>0))return createClassicFloor(mapId,width,depth);
  if(!['desk','chess','circuit'].includes(mapId)||![width,depth].every(v=>Number.isFinite(v)&&v>0))
   throw Error('INVALID_MAP_SURFACE');
  const root=new THREE.Group();

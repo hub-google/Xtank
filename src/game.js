@@ -7,6 +7,8 @@ import {getLocalRoomSettings,normalizeLocalRoomTeams,normalizeLocalRoomBotKinds}
 import {TouchLookTracker} from './touch-look.js';
 import {yawAfterPlayerRespawn} from './respawn-aim.js';
 import {createArenaBackdrop} from './world-environment.js';
+import {isClassicMap} from './classic-maps.js';
+import {createClassicObstacle} from './classic-map-art.js';
 import {createMapSurfaceDetails} from './map-surface-details.js';
 import {batchStaticBoxes} from './static-box-batch.js';
 import {ceramicDimensions,notebookDimensions} from './desk-props.js';
@@ -220,7 +222,8 @@ const squareMaterials=[mat(0xf2e3c4,.24,.38),mat(0x29384b,.32,.35)];
 const chessLacquer=surfaceTexture('chess');for(const material of squareMaterials)material.map=chessLacquer;
 const circuitFloor=mat(0x417d70,.5,.2);circuitFloor.map=surfaceTexture('circuit');circuitFloor.bumpMap=circuitFloor.map;circuitFloor.bumpScale=.012;
 // Keep materials reused by the static arena and shared projectile definitions alive.
-const permanentMaterials=new Set([wood,paper,bluePaper,steel,pencilMat,dark,...squareMaterials,boardSurround,circuitFloor]);
+const seoulFloor=mat(0x938a79,.91),railwayFloor=mat(0x565550,.88,.08);
+const permanentMaterials=new Set([wood,paper,bluePaper,steel,pencilMat,dark,...squareMaterials,boardSurround,circuitFloor,seoulFloor,railwayFloor]);
 function releaseRenderResources(root){
   if(!root)return;
   const geometry=new Set(),materials=new Set();
@@ -251,20 +254,22 @@ function buildLevel(mapId,obstacles){
   levelGroup.clear();
   levelGroup.add(createArenaBackdrop(mapId,WIDTH,DEPTH));
   levelGroup.add(createMapSurfaceDetails(mapId,WIDTH,DEPTH,obstacles));
-  scene.background=new THREE.Color(mapId==='circuit'?0x193447:mapId==='chess'?0x28384e:0x31465e);
+  scene.background=new THREE.Color(mapId==='seoul'?0x8396aa:mapId==='railway'?0x67727d:mapId==='circuit'?0x193447:mapId==='chess'?0x28384e:0x31465e);
   scene.fog.color.copy(scene.background);
   // Separate room lighting rather than a shared orange wash across all maps.
   const lightThemes={
     desk:{sky:0xf1e6d1,ground:0x785537,key:0xffecd1,hemi:1.25,sun:2.8},
     chess:{sky:0xe2d3c5,ground:0x47353d,key:0xffe9c0,hemi:1.2,sun:3.0},
-    circuit:{sky:0x9ddbd8,ground:0x163e43,key:0xd0f8ff,hemi:1.45,sun:2.45}
+    circuit:{sky:0x9ddbd8,ground:0x163e43,key:0xd0f8ff,hemi:1.45,sun:2.45},
+    seoul:{sky:0xd8e9f6,ground:0xa7967d,key:0xffedcd,hemi:1.5,sun:2.8},
+    railway:{sky:0xc2d2e4,ground:0x66615c,key:0xffeddf,hemi:1.35,sun:2.55}
   };
   const lighting=lightThemes[mapId]||lightThemes.desk;
   hemi.color.setHex(lighting.sky);hemi.groundColor.setHex(lighting.ground);hemi.intensity=lighting.hemi;
   sun.color.setHex(lighting.key);sun.intensity=lighting.sun;
   sun.target.position.set(WIDTH/2,0,DEPTH/2);if(!sun.target.parent)scene.add(sun.target);
   sun.shadow.normalBias=.045;
-  desk.material=mapId==='chess'?boardSurround:mapId==='circuit'?circuitFloor:wood;
+  desk.material=mapId==='seoul'?seoulFloor:mapId==='railway'?railwayFloor:mapId==='chess'?boardSurround:mapId==='circuit'?circuitFloor:wood;
   grid.visible=mapId==='desk';
   if(mapId==='chess'){
     for(const cell of chessBoardTiles(WIDTH,DEPTH)){
@@ -286,6 +291,7 @@ function buildLevel(mapId,obstacles){
     }
   }
   for(const o of obstacles){
+    if(isClassicMap(mapId)){levelGroup.add(createClassicObstacle(mapId,o));continue;}
     if(mapId==='desk'&&o.name==='lamp'){levelGroup.add(createDeskLamp(o));continue;}
     if(mapId==='desk'&&o.name.includes('pencil')){levelGroup.add(createPencilVisual(o));continue;}
     if(mapId==='circuit'&&o.name.includes('chip')){levelGroup.add(createChipVisual(o));continue;}

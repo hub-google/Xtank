@@ -1,7 +1,7 @@
 const {spawn}=require('node:child_process');
 const fs=require('node:fs');
 const {chromium}=require('playwright');
-const modes=['FFA','TDM','FLAG_HOLD'],maps=['desk','chess','circuit'],tanks=['X','D','M','R','H','A','O','S'];
+const modes=['FFA','TDM','FLAG_HOLD'],maps=['desk','chess','circuit','seoul','railway'],tanks=['X','D','M','R','H','A','O','S'];
 (async()=>{
  const mode=process.argv[2],mapFilter=process.argv[3];
  if(!modes.includes(mode)||mapFilter&&!maps.includes(mapFilter))throw Error('Expected mode and optional valid map');

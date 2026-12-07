@@ -1,6 +1,7 @@
 // Headless, deterministic rules core. All numbers are prototype proposals, not original game data.
 import {planGroundRoute,walkableSegment} from './navigation.js';
 import {itemAvailability} from './item-availability.js';
+import {CLASSIC_MAPS} from './classic-maps.js';
 export const WIDTH=300, DEPTH=300, TANK_SIZE=1.5, RADIUS=TANK_SIZE/2;
 export const MAP_SCALE=WIDTH/48, MAP_SCALE_Z=DEPTH/32;
 const enlarge=o=>o.type==='box'?{...o,x1:o.x1*MAP_SCALE,x2:o.x2*MAP_SCALE,z1:o.z1*MAP_SCALE_Z,z2:o.z2*MAP_SCALE_Z,height:o.height*1.75}:{...o,x:o.x*MAP_SCALE,z:o.z*MAP_SCALE_Z,r:o.r*MAP_SCALE,height:o.height*1.75};
@@ -46,7 +47,8 @@ export const MAPS=Object.freeze({
   {type:'box',x1:30,z1:10,x2:34,z2:13,height:1.5,name:'resistor-se'},
   {type:'circle',x:10,z:23,r:1.7,height:2.1,name:'capacitor-nw'},
   {type:'circle',x:38,z:9,r:1.7,height:2.1,name:'capacitor-se'},
- ].map(enlarge)}
+ ].map(enlarge)},
+ ...CLASSIC_MAPS
 });
 
 export const WEAPONS = Object.freeze({
