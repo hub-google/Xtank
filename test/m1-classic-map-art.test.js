@@ -26,3 +26,28 @@ for(const id of ['seoul','railway']){
   for(const obj of back.children)for(let i=0;i<obj.count;i++){obj.getMatrixAt(i,m);const bb=unit.clone().applyMatrix4(m);assert.ok(bb.max.x<0||bb.min.x>WIDTH||bb.max.z<0||bb.min.z>DEPTH);}
  });
 }
+
+test('railway sleepers and rails have distinct physical surface layers',()=>{
+ const root=createClassicFloor('railway',WIDTH,DEPTH),matrix=new THREE.Matrix4(),p=new THREE.Vector3(),q=new THREE.Quaternion(),scale=new THREE.Vector3();
+ const layers=new Map();
+ for(const mesh of root.children)for(let i=0;i<mesh.count;i++){
+  mesh.getMatrixAt(i,matrix);matrix.decompose(p,q,scale);
+  if(Math.abs(p.x-90)<.001&&scale.x>14&&scale.z<1)layers.set('sleeper',p.y);
+  if(Math.abs(p.x-84)<.001&&scale.z>DEPTH-3)layers.set('rail',p.y);
+  if(Math.abs(p.x-90)<.001&&scale.z>DEPTH-3)layers.set('bed',p.y);
+ }
+ assert.equal(layers.size,3);assert.ok(layers.get('rail')>layers.get('sleeper')&&layers.get('sleeper')>layers.get('bed'));
+});
+test('classic facade inlays have separated depth bands and stay on collision surfaces',()=>{
+ for(const id of ['seoul','railway'])for(const o of MAPS[id].obstacles){
+  const model=createClassicObstacle(id,o),matrix=new THREE.Matrix4(),p=new THREE.Vector3(),q=new THREE.Quaternion(),scale=new THREE.Vector3(),normal=new THREE.Vector3();
+  const layers=new Set();
+  for(const mesh of model.children.filter(m=>m.isInstancedMesh))for(let i=0;i<mesh.count;i++){
+   mesh.getMatrixAt(i,matrix);matrix.decompose(p,q,scale);normal.set(0,0,1).applyQuaternion(q);
+   const gap=Math.abs(normal.y)>.9?p.y-o.height:Math.abs(normal.x)>.9?Math.abs(p.x)-(o.x2-o.x1)/2:Math.abs(p.z)-(o.z2-o.z1)/2;
+   assert.ok(gap>.0005&&gap<.009,'surface inlay outside valid layer '+o.name+' '+gap);
+   layers.add(Math.round(gap*10000));
+  }
+  assert.ok(layers.size>=2,'layered artwork '+o.name);
+ }
+});
