@@ -320,3 +320,8 @@
  #touchControls .touch-actions button{padding:2px 1px;font-size:10px!important}
  #touchItemButton{grid-column:1 / -1}
 }
+
+/* Desktop's equipment strip is hidden in the cockpit; show why the selected
+   item is unavailable on its own instrument. Touch already states this. */
+#hud #hudItemStatus{margin-inline-start:5px;color:#f5cf8b;white-space:nowrap}
+@media(pointer:coarse){#hud #hudItemStatus{display:none}}

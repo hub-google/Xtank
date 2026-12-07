@@ -1062,6 +1062,9 @@ function updateHUD(){
   }
   el('hudItemName').textContent=activeItem?.name||'空槽';
   const itemState=hudItemState(p,activeItem?currentItemId:null);
+  const itemStatus=el('hudItemStatus');
+  itemStatus.hidden=!activeItem||!itemState.disabled;
+  if(itemStatus.textContent!==itemState.label)itemStatus.textContent=itemState.label;
   el('hudItemCount').textContent=!activeItem?'—':itemState.remaining===null?'F'+selectedItem:'×'+itemState.remaining;
   const touchItem=el('touchItemButton'),touchUse=el('touchUseItem');
   const touchLabel=activeItem?selectedItem+' '+activeItem.name:'選道具';

@@ -361,11 +361,9 @@ export class Game {
     const enemies=()=>this.tanks.filter(other=>other.alive&&other.id!==t.id&&(this.mode==='FFA'||other.team!==t.team));
     const nearest=()=>enemies().sort((a,b)=>Math.hypot(a.x-t.x,a.z-t.z)-Math.hypot(b.x-t.x,b.z-t.z))[0];
     if(item==='repair'){
-      if(t.hp>=t.maxHp)return false;
       t.hp=Math.min(t.maxHp,t.hp+30);t.repair--;
       this.events.push({type:'repair',id:t.id,x:t.x,z:t.z});
     }else if(item==='shield_cell'){
-      if(t.shield>=t.maxShield)return false;
       t.shield=Math.min(t.maxShield,t.shield+35);t.shieldCells--;
       this.events.push({type:'shield',id:t.id,x:t.x,z:t.z});
     }else if(item==='speed_boost'){
