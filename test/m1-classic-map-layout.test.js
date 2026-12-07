@@ -30,3 +30,10 @@ for(const id of ['seoul','railway']){
   }
  });
 }
+
+test('palace ceremonial avenue and railway rolling-stock identities are present',()=>{
+ const hall=MAPS.seoul.obstacles.find(o=>o.style==='hall');
+ assert.ok(hall&&hall.x1<WIDTH/2&&hall.x2>WIDTH/2&&hall.height>=20);
+ assert.equal(MAPS.seoul.obstacles.filter(o=>o.style==='gate').length,4);
+ for(const style of ['locomotive','wagon','coach','freight','station'])assert.ok(MAPS.railway.obstacles.some(o=>o.style===style),style);
+});

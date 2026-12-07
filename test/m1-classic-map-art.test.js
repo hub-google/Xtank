@@ -51,3 +51,14 @@ test('classic facade inlays have separated depth bands and stay on collision sur
   assert.ok(layers.size>=2,'layered artwork '+o.name);
  }
 });
+
+test('exterior skyline uses genuine pitched roof geometry, still outside the arena',()=>{
+ for(const id of ['seoul','railway']){
+  const back=createClassicBackdrop(id,WIDTH,DEPTH);
+  const roof=back.children.find(m=>m.geometry.type==='BufferGeometry');
+  assert.ok(roof&&roof.count===48);
+  const pos=roof.geometry.getAttribute('position'),ridge=new Set();
+  for(let i=0;i<pos.count;i++)if(pos.getY(i)>.49)ridge.add(pos.getZ(i));
+  assert.equal(ridge.size,1,'roof has a narrow ridge rather than a flat slab');
+ }
+});

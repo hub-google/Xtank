@@ -5,11 +5,18 @@ function mesh(group,geometry,material,x,y,z,shadow=true){
  const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);m.castShadow=shadow;m.receiveShadow=shadow;group.add(m);return m;
 }
 const box=(g,m,w,h,d,x,y,z,shadow=true)=>mesh(g,new THREE.BoxGeometry(w,h,d),m,x,y,z,shadow);
-function batches(group,entries,palette){
+function pitchedRoof(){
+ // Unit hipped roof; triangular ends and trapezoid sides, fully outside play.
+ const p=[-.5,-.5,-.5,.5,-.5,-.5,.5,-.5,.5,-.5,-.5,.5,-.30,.5,0,.30,.5,0];
+ const idx=[0,4,5,0,5,1,1,5,2,2,5,4,2,4,3,3,4,0,0,1,2,0,2,3];
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(p,3));geo.setIndex(idx);
+ const flat=geo.toNonIndexed();geo.dispose();flat.computeVertexNormals();return flat;
+}
+function batches(group,entries,palette,roofIndex=-1){
  const temp=new THREE.Object3D();
  palette.forEach((material,i)=>{
   const list=entries.filter(e=>e[0]===i);if(!list.length){material.dispose();return;}
-  const inst=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),material,list.length);
+  const inst=new THREE.InstancedMesh(i===roofIndex?pitchedRoof():new THREE.BoxGeometry(1,1,1),material,list.length);
   list.forEach(([,x,y,z,w,h,d],j)=>{temp.position.set(x,y,z);temp.scale.set(w,h,d);temp.updateMatrix();inst.setMatrixAt(j,temp.matrix);});
   inst.castShadow=false;inst.receiveShadow=false;inst.computeBoundingBox();inst.computeBoundingSphere();group.add(inst);
  });
@@ -21,12 +28,13 @@ export function createClassicObstacle(mapId,o){
  g.userData.collidable=true;g.userData.obstacleName=o.name;
  // Three contiguous full-width slabs fill the exact collision envelope.
  // Fine panels are surface markings (planes), never detached solid props.
- const seoul=mapId==='seoul',wall=o.style==='wall',wagon=o.style==='wagon';
- const lower=mat(seoul?0x8d877a:0x333b40),body=mat(seoul?(wall?0xb9b0a0:0xd2b788):wagon?0x466b64:0x9d8f74,.72,seoul?.03:.32);
+ const seoul=mapId==='seoul',wall=o.style==='wall',hall=o.style==='hall',gate=o.style==='gate',locomotive=o.style==='locomotive',coach=o.style==='coach',freight=o.style==='freight',wagon=['wagon','locomotive','coach','freight'].includes(o.style);
+ const lower=mat(seoul?0x8d877a:0x333b40),body=mat(seoul?(wall?0xb9b0a0:0xd2b788):locomotive?0x284953:coach?0x315a74:freight?0x914c35:wagon?0x466b64:0x9d8f74,.72,seoul?.03:.32);
  const top=mat(seoul?(wall?0x6b6557:0x33474c):wagon?0x556268:0x756c5b,.52,seoul?.05:.42);
  const trim=mat(seoul?0x9d4932:0xcab585,.64,.16),windowMat=mat(seoul?0x2b5148:0x233948,.45,.15);
  const highlight=mat(seoul?0x82928a:0x8e9b9e,.54,.25),dark=mat(seoul?0x41463d:0x263139,.75,.12);
- const base=h*.17,roof=h*.14,markings=new Map();
+ const dancheong=seoul&&(hall||gate)?[mat(0x325c54),trim,mat(0xc7a45e),mat(0x40546a)]:[];
+ const base=h*(hall?.23:gate?.27:wagon?.22:.17),roof=h*(hall?.31:gate?.27:.14),markings=new Map();
  function mark(material,x,y,z,width,height,rx,ry){
   if(!markings.has(material))markings.set(material,[]);
   markings.get(material).push({x,y,z,width,height,rx,ry});
@@ -43,6 +51,17 @@ export function createClassicObstacle(mapId,o){
   const span=axis==='z'?w:d;
   face(axis,sign,0,base+.06*h,span*.98,.07*h,trim);
   face(axis,sign,0,h-roof-.055*h,span*.98,.085*h,trim);
+  if(seoul&&(hall||gate)){
+   // Raised stone platform and multicolour dancheong bands. These are
+   // inlays on a solid surface, not hollow gates or pass-through steps.
+   for(let k=0;k<5;k++)face(axis,sign,0,base*(.12+k*.17),span*.98,base*.045,highlight,k%2);
+   const bands=[0x325c54,0x9d4932,0xc7a45e,0x40546a];
+   bands.forEach((c,k)=>face(axis,sign,0,h-roof-h*.015-k*h*.026,span*.98,h*.019,dancheong[k],1));
+   if(hall){
+    face(axis,sign,0,h*.90,span*.68,h*.035,highlight,1);
+    face(axis,sign,0,h*.84,span*.88,h*.029,dark,1);
+   }
+  }
   const n=Math.max(2,Math.round(span/(seoul?7:5)));
   for(let j=0;j<n;j++){
    const x=span*((j+.5)/n-.5),panelW=span/n*.55;
@@ -57,10 +76,22 @@ export function createClassicObstacle(mapId,o){
     for(let k=-1;k<=1;k++)face(axis,sign,x,h*.56+k*h*.075,panelW*.78,h*.012,highlight,3);
     face(axis,sign,x,h*.81,panelW*.85,h*.035,highlight);
    }else if(wagon){
+    // Distinct train-car bodies rather than repeated generic boxes.
+    if(coach||locomotive){
+     face(axis,sign,x,h*.62,panelW*.97,h*.25,dark,1);
+     face(axis,sign,x,h*.62,panelW*.79,h*.19,windowMat,2);
+     face(axis,sign,x,h*.62,panelW*.035,h*.19,highlight,3);
+    }
+    if(locomotive&&axis==='z'){
+     face(axis,sign,x,h*.36,panelW*.7,h*.08,highlight,1);
+    }
     // Freight-car ribs, inset loading doors and lower steel chassis.
-    face(axis,sign,x,h*.53,panelW*.98,h*.42,dark);
-    face(axis,sign,x,h*.53,panelW*.83,h*.38,body,1);
-    face(axis,sign,x+panelW*.35,h*.53,panelW*.045,h*.38,highlight,2);
+    if(!coach&&!locomotive){
+     face(axis,sign,x,h*.53,panelW*.98,h*.42,dark);
+     face(axis,sign,x,h*.53,panelW*.83,h*.38,body,1);
+     face(axis,sign,x+panelW*.35,h*.53,panelW*.045,h*.38,highlight,2);
+    }
+    if(coach||locomotive)face(axis,sign,x,h*.40,panelW*.95,h*.045,trim,1);
     face(axis,sign,x,h*.30,panelW,h*.045,lower);
    }else{
     face(axis,sign,x,h*.55,panelW,h*.38,trim);
@@ -68,6 +99,21 @@ export function createClassicObstacle(mapId,o){
     face(axis,sign,x,h*.56,panelW*.025,h*.24,highlight,2);
     face(axis,sign,x,h*.44,panelW*.76,h*.018,highlight,2);
    }
+  }
+ }
+ // Wheels, hubs and chassis are painted on the solid rolling-stock envelope:
+ // no detached geometry or phantom walkable undercarriage.
+ if(wagon)for(const sign of [-1,1]){
+  const wheelY=h*.13,diam=Math.min(h*.22,d*.10);
+  for(const z of [-d*.34,-d*.24,d*.24,d*.34]){
+   const x=sign*(w/2+.0043);
+   // Eight thin rectangular chords create round wheel markings in the same
+   // instanced plane batch (no extra solid volume).
+   for(let k=0;k<12;k++){
+    const v=(k+.5)/6-1,chord=diam*Math.sqrt(1-v*v);
+    mark(dark,x,wheelY+v*diam/2,z,chord,diam/12,0,sign>0?Math.PI/2:-Math.PI/2);
+   }
+   mark(highlight,sign*(w/2+.0057),wheelY,z,diam*.28,diam*.28,0,sign>0?Math.PI/2:-Math.PI/2);
   }
  }
  // Distinct roof materials: ceramic tile courses versus steel seams.
@@ -143,17 +189,17 @@ export function createClassicBackdrop(mapId,width,depth){
  // Only exterior silhouettes beyond the arena boundary. Four batches,
  // varied skyline and roof lines; no solid meshes above the playable area.
  for(const side of [-1,1]){
-  const z=side<0?-13:depth+13,x=side<0?-13:width+13;
+  const z=side<0?-18:depth+18,x=side<0?-18:width+18;
   for(let n=0;n<12;n++){
    const u=(n+.5)*width/12,v=(n+.5)*depth/12,h=(seoul?16:13)+(n%4)*4,sw=width/12*.82,sd=depth/12*.82;
-   put(0,u,h/2,z,sw,h,12);put(1,u,h+1,z,sw+1,2,13);
+   put(0,u,h/2,z,sw,h,12);put(1,u,h+2.5,z,sw+2,5,15);
    put(2,u,h*.64,z+(side<0?6.01:-6.01),sw*.68,h*.26,.1);
    put(3,u,h*.30,z+(side<0?6.08:-6.08),sw*.76,.5,.1);
-   put(0,x,h/2,v,12,h,sd);put(1,x,h+1,v,13,2,sd+1);
+   put(0,x,h/2,v,12,h,sd);put(1,x,h+2.5,v,15,5,sd+2);
    put(2,x+(side<0?6.01:-6.01),h*.64,v,.1,h*.26,sd*.68);
    put(3,x+(side<0?6.08:-6.08),h*.30,v,.1,.5,sd*.76);
   }
  }
- batches(g,entries,seoul?[mat(0xb1a48e),mat(0x414d55),mat(0x5c756b),mat(0x985740)]:[mat(0x726d61),mat(0x414e57),mat(0x526d72),mat(0xbcaa76)]);
+ batches(g,entries,seoul?[mat(0xb1a48e),mat(0x414d55),mat(0x5c756b),mat(0x985740)]:[mat(0x726d61),mat(0x414e57),mat(0x526d72),mat(0xbcaa76)],1);
  return g;
 }
