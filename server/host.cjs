@@ -232,7 +232,7 @@ async function createHost({port=8787,host='0.0.0.0',testRoundSeconds=null,maxCon
    if(chosen.has(slot))throw Error('DUPLICATE_PLAYER_SLOT');
    chosen.add(slot);
    const tank=game.tanks[slot],cfg=TANKS[player.tank];
-   tank.kind=player.tank;tank.hp=tank.maxHp=cfg.hp;
+   tank.kind=player.tank;tank.name=player.name;tank.hp=tank.maxHp=cfg.hp;
    tank.upgrades=official&&r.ruleClass==='growth'?{...player.upgrades}:undefined;
    tank.maxShield=Math.round(cfg.shield*(1+.02*(tank.upgrades?.energy||0)));
    tank.shield=tank.maxShield;tank.itemSlots=[...(player.itemSlots||DEFAULT_ITEM_SLOTS)];tank.ammo=Object.fromEntries(Object.entries(engine.WEAPONS).filter(([,w])=>w.ammo>=0).map(([id,w])=>[id,w.ammo]));
