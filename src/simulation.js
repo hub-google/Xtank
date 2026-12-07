@@ -297,7 +297,18 @@ export class Game {
       if(owned.length>=3)owned[0].alive=false;
     }
     // Ground-aimed artillery: use the distance of the first visible enemy along the aim ray; otherwise land at max range.
-    const arcTarget=w.arc?this.tanks.filter(v=>v.alive&&v.id!==t.id&&(this.mode==='FFA'||v.team!==t.team)&&!(v.kind==='S'&&v.abilityTime>0)).map(v=>{const x=v.x-t.x,z=v.z-t.z;return {along:x*dx+z*dz,across:Math.abs(x*dz-z*dx)};}).filter(v=>v.along>2&&v.along<=w.range&&v.across<=Math.min(2,w.splash*.5)).sort((a,b)=>a.along-b.along)[0]:null;
+    // Artillery has a fixed yaw; only the landing distance is selected at launch.
+    // Accept an aimed-at visible enemy's predicted intercept as well as its
+    // current position. This preserves manual lead without turning the shell
+    // into a homing weapon or changing its speed, damage, arc or max range.
+    const arcTarget=w.arc?this.tanks.filter(v=>v.alive&&v.id!==t.id&&(this.mode==='FFA'||v.team!==t.team)&&!(v.kind==='S'&&v.abilityTime>0)&&!this.smokes.some(s=>s.time>0&&Math.hypot(v.x-s.x,v.z-s.z)<s.radius)).flatMap(v=>{
+      const x=v.x-t.x,z=v.z-t.z,vx=v.vx||0,vz=v.vz||0;
+      const along=x*dx+z*dz,alongVelocity=vx*dx+vz*dz;
+      const flight=Math.max(0,(along-.95)/Math.max(1,w.speed-alongVelocity));
+      const points=[{x:x+vx*flight,z:z+vz*flight},{x,z}];
+      return points.map(q=>({along:q.x*dx+q.z*dz,across:Math.abs(q.x*dz-q.z*dx)}))
+        .filter(q=>q.along>2&&q.along<=w.range&&q.across<=Math.min(2,w.splash*.5));
+    }).sort((a,b)=>a.across-b.across||a.along-b.along)[0]:null;
     const arcRange=w.arc?Math.max(2,Math.min(w.range,arcTarget?arcTarget.along-.95:w.range)):undefined;
     // Snapshot class power/temporary attack buff when the weapon is fired.
     // Mines, artillery splash and direct projectiles must obey the same rule.
