@@ -1,38 +1,11 @@
-name: XTANK 進階網頁驗收（手動）
+name: XTANK 五圖自然結算與再戰（一次性）
 on:
   push:
-    branches: [codex/xtank-goal-fix-20261201]
-    paths: ['.github/workflows/web-matrix.yml', 'scripts/web-matrix.cjs', 'scripts/web-natural.cjs', 'scripts/web-features.cjs', 'scripts/flag-idle-human.mjs', 'scripts/web-player-journey.cjs', 'src/**']
-  workflow_dispatch:
+    branches: [qa/m1-natural-delivery-20261207]
+    paths: ['.github/workflows/web-matrix.yml']
 permissions:
   contents: read
 jobs:
-  browser-matrix:
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
-    strategy:
-      fail-fast: false
-      matrix:
-        mode: [FFA, TDM, FLAG_HOLD]
-        map: [desk, chess, circuit, seoul, railway]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm install --no-audit --no-fund
-        env:
-          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
-      - run: npm run build:web
-      - run: npm install --no-save --no-audit --no-fund playwright
-      - run: npx playwright install --with-deps chromium
-      - run: node scripts/web-matrix.cjs "${{ matrix.mode }}" "${{ matrix.map }}"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: browser-matrix-${{ matrix.mode }}-${{ matrix.map }}
-          path: matrix-results/
-          if-no-files-found: warn
   natural-match:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -58,102 +31,4 @@ jobs:
         with:
           name: natural-${{ matrix.mode }}-${{ matrix.map }}
           path: natural-results/
-          if-no-files-found: warn
-  cross-browser:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        engine: [firefox, webkit]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm install --no-audit --no-fund
-        env:
-          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
-      - run: npm run build:web
-      - run: npm install --no-save --no-audit --no-fund playwright
-      - run: npx playwright install --with-deps ${{ matrix.engine }}
-      - name: 跨瀏覽器實測
-        env:
-          LIBGL_ALWAYS_SOFTWARE: '1'
-          MOZ_WEBRENDER: '1'
-          XTANK_FIREFOX_HEADED: '1'
-        run: |
-          if [ "${{ matrix.engine }}" = "firefox" ]; then
-            xvfb-run -a -s "-screen 0 1920x1080x24" node scripts/web-cross-browser.cjs firefox
-          else
-            node scripts/web-cross-browser.cjs webkit
-          fi
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: browser-${{ matrix.engine }}
-          path: browser-results/
-          if-no-files-found: warn
-  focused-visual:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm install --no-audit --no-fund
-        env:
-          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
-      - run: npm run build:web
-      - run: npm install --no-save --no-audit --no-fund playwright
-      - run: npx playwright install --with-deps chromium
-      - run: node scripts/web-focused-visual.cjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: focused-camera-weapon-screenshots
-          path: focused-visual-results/
-          if-no-files-found: warn
-  local-flag-ai:
-    name: 單人靜止時 AI 仍能真實完成奪旗（${{ matrix.map }}）
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        map: [desk, chess, circuit, seoul, railway]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: node scripts/flag-idle-human.mjs "${{ matrix.map }}"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: local-flag-ai-${{ matrix.map }}
-          path: balance-results/local-flag-*.json
-          if-no-files-found: warn
-  paired-map-balance:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        map: [desk, chess, circuit, seoul, railway]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm install --no-audit --no-fund
-        env:
-          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
-      - run: node scripts/map-balance.mjs --map=${{ matrix.map }} --seeds=100
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: flag-balance-${{ matrix.map }}
-          path: balance-results/
           if-no-files-found: warn
