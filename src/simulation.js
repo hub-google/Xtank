@@ -538,7 +538,8 @@ export class Game {
       if(w.beam){
         const x0=b.x,z0=b.z,dirX=b.vx/w.speed,dirZ=b.vz/w.speed;
         const steps=Math.ceil(Math.hypot(WIDTH,DEPTH)/.12);
-        const candidates=this.tanks.filter(t=>t.alive&&t.id!==b.owner&&(this.mode==='FFA'||t.team!==b.team));
+        // Every living hull blocks a beam; hit() still prevents friendly damage.
+        const candidates=this.tanks.filter(t=>t.alive&&t.id!==b.owner);
         for(let i=1;i<=steps;i++){
           const x=x0+dirX*i*.12,z=z0+dirZ*i*.12;
           if(this.blocked(x,z,w.radius))break;
