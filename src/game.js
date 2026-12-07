@@ -1,3 +1,4 @@
+import {xpProgress,effectiveUpgrade} from './progression.js';
 import {battleAudio} from './audio.js';
 import {eventAudibility} from './engine-audio.js';
 import {normalizeSensitivity,normalizeVolume,readInputPreference,saveInputPreference,aimDelta} from './input-preferences.js';
@@ -238,7 +239,7 @@ function releaseRenderResources(root){
   if(!root)return;
   const geometry=new Set(),materials=new Set();
   root.traverse(object=>{
-    if(!object.isMesh)return;
+    if(!object.isMesh&&!object.isSprite)return;
     if(object.isInstancedMesh)object.dispose();
     if(object.geometry)geometry.add(object.geometry);
     for(const material of Array.isArray(object.material)?object.material:[object.material]){
@@ -632,7 +633,7 @@ function start(){
       if(vehicle&&!officialWeaponAllowlist.size)throw Error('此坦克未配裝武器');
      match.tanks[0].weapon=vehicle?[...officialWeaponAllowlist][0]:practice.weapon;
      match.tanks[0].equippedWeapons=vehicle?[...officialWeaponAllowlist]:[...weaponKeys];
-     if(vehicle){const t=match.tanks[0];t.upgrades=config.ruleClass==='growth'?vehicle.upgrades:{};t.maxShield=Math.round(t.maxShield*(1+.02*(t.upgrades.energy||0)));t.shield=t.maxShield;}
+     if(vehicle){const t=match.tanks[0];t.upgrades=config.ruleClass==='growth'?vehicle.upgrades:{};t.level=vehicle.level||1;t.totalXp=vehicle.total_xp||0;t.maxShield=Math.round(t.maxShield*(1+.02*effectiveUpgrade(t.upgrades.energy||0)));t.shield=t.maxShield;}
      match.tanks[0].itemSlots=vehicle?vehicle.items.slice(0,7):practice.slots;match.tanks[0].itemsRemaining=Object.fromEntries(Object.keys(ITEMS).map(id=>[id,(vehicle?vehicle.items.includes(id):practice.slots.includes(id)&&practice.items[id])?999:0]));
      for(const t of match.tanks)models.set(t.id,tankModel(t));
     cameraMode=4;needsSpawnAim=false;
@@ -1007,6 +1008,7 @@ function showResult(){
   el('resultRewards').textContent=spectating?'觀戰不會獲得正式獎勵':
     !online?'單機練習不發放正式獎勵':
     !officialRound?'LAN 練習不發放正式獎勵':'等待官方資料庫結算與入帳…';
+  if(own&&!spectating)el('resultRewards').textContent+=' · 本場坦克經驗 +'+(own.earnedXp||0);
   el('resultMenu').hidden=false;
   updateRematchAvailability();
 }
@@ -1029,6 +1031,7 @@ function updateHUD(){
   collision.hidden=!collisionText;
   if(!p)return;
   if(firstPersonKind!==p.kind)refreshFirstPersonModel(p.kind);
+  const xp=xpProgress((p.totalXp||0)+(p.earnedXp||0));const xpHud=el('hudExperience');if(xpHud){xpHud.textContent='LV. '+xp.level+' · '+(xp.required?xp.current+' / '+xp.required:'MAX')+' XP · 本場 +'+(p.earnedXp||0)+(officialRound?'（待結算）':'（練習）');el('hudExperienceBar').value=xp.percent;}
   el('hpText').textContent=Math.ceil(p.hp)+'/'+p.maxHp;
   el('shieldText').textContent=Math.ceil(p.shield)+'/'+p.maxShield;
   el('hpBar').style.width=(100*p.hp/p.maxHp)+'%';
@@ -1053,7 +1056,6 @@ function updateHUD(){
   else if(match.mode==='FLAG_HOLD'&&match.flag.holder===p.id)el('statusText').textContent='奪旗成功，帶回'+(p.team===0?'紅':'藍')+'隊基地得分';
   else if(p.stunTime>0)el('statusText').textContent='定身中 '+p.stunTime.toFixed(1)+' 秒';
   else if(p.slowTime>0)el('statusText').textContent='減速中 '+p.slowTime.toFixed(1)+' 秒';
-  else if(p.abilityTime>0)el('statusText').textContent='技能 '+({invisible:'隱形',radar:'雷達',defense:'防禦',nitro:'火力強化',accel:'加速'}[TANKS[p.kind].ability]||TANKS[p.kind].ability)+' '+p.abilityTime.toFixed(1)+'s';
   else el('statusText').textContent='技能：'+(p.abilityCooldown>0?Math.ceil(p.abilityCooldown)+' 秒':'就緒');
    const weapons=weaponKeys.map((k,i)=>{
     const w=WEAPONS[k],ammo=w.ammo<0?'∞':p.ammo[k]||0;
