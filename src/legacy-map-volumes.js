@@ -1,3 +1,4 @@
+import {ceramicDimensions} from './desk-props.js';
 // Shared, closed volumes for recognisable legacy arena objects.
 // Ground pedestals cover the original tank footprint through hull height.
 // Above the pedestal, only the actual profile/box volumes block artillery.
@@ -7,6 +8,9 @@ const round=(role,y0,y1,r)=>profile(role,[[0,y0],[r,y0],[r,y1],[0,y1]]);
 const cone=(role,y0,y1,r0,r1)=>profile(role,[[0,y0],[r0,y0],[r1,y1],[0,y1]]);
 const ball=(role,y,r)=>profile(role,Array.from({length:25},(_,i)=>[r*Math.sin(Math.PI*i/24),y-r*Math.cos(Math.PI*i/24)]));
 export function legacyShape(o){
+ if(o.type==='box'&&/pencil$/.test(o.name||''))return 'pencil';
+ if(o.type==='box'&&/^(main-chip|chip-sw|chip-ne)$/.test(o.name||''))return 'chip';
+ if(o.type==='circle'&&/^(left-cup|right-cup)$/.test(o.name||''))return 'cup';
  if(o.type==='circle'&&o.name==='lamp')return 'lamp';
  if(o.type==='circle'&&/^capacitor-/.test(o.name||''))return 'capacitor';
  if(o.type==='circle'&&/^(black-king|white-bishop-west|black-bishop-east|pawn-west|pawn-east)$/.test(o.name||''))return o.name.includes('king')?'king':o.name.includes('bishop')?'bishop':'pawn';
@@ -19,7 +23,23 @@ export function legacySolidParts(o){
  if(cache.has(o))return cache.get(o);
  const h=o.height,base=Math.min(1.55,h*.48),r=o.type==='circle'?o.r:Math.min(o.x2-o.x1,o.z2-o.z1)*.46;
  let parts=[];
- if(type==='lamp'){
+ if(type==='pencil'){
+  const w=o.x2-o.x1,d=o.z2-o.z1;
+  // Contiguous coloured sections, with real shallow bevel steps above the
+  // full-width ground footprint. No invisible tip or corner extension.
+  const sections=[[-.5,-.41,'wood'],[-.41,.28,'body'],[.28,.39,'metal'],[.39,.5,'rubber']];
+  for(const [a,b,role] of sections)for(const [y0,y1,scale] of [[0,.72,1],[.72,.88,.91],[.88,1,.76]]){
+   parts.push(box(role,w*(a+b)/2,h*(y0+y1)/2,0,w*(b-a),h*(y1-y0),d*scale));
+  }
+ }else if(type==='chip'){
+  const w=o.x2-o.x1,d=o.z2-o.z1,foot=Math.max(1.55,h*.32);
+  parts=[box('base',0,foot/2,0,w,foot,d),box('body',0,(foot+h*.90)/2,0,w*.86,h*.90-foot,d*.86),box('metal',0,h*.95,0,w*.73,h*.10,d*.73)];
+ }else if(type==='cup'){
+  const dim=ceramicDimensions(r,h),t=dim.thickness,fill=h*.84;
+  // Filled cup plus the actual open ceramic rim. The coffee is not a
+  // ghost cylinder extending all the way to the lip.
+  parts=[round('coffee',0,fill+.035,r-t),profile('ceramic',[[r-t,0],[r,0],[r,h],[r-t,h]])];
+ }else if(type==='lamp'){
   parts=[profile('base',[[0,0],[r,0],[r,base],[r*.90,base+.08],[r*.70,base+.14],[0,base+.14]]),
    round('trim',base+.10,base+.23,r*.69),cone('trim',base+.14,h*.69,r*.095,r*.07),
    profile('shade',[[0,h*.48],[r*.57,h*.48],[r*.55,h*.53],[r*.48,h*.69],[r*.33,h*.86],[r*.15,h*.96],[r*.075,h],[0,h]]),

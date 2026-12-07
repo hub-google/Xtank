@@ -25,63 +25,26 @@ export function createDeskLamp(o){
  return renderLegacySolid(g,o,{base:material(0x464b4f,.48,.65),trim:material(0x9b9f9e,.3,.78),shade:material(0x56787d,.38,.28),light:new THREE.MeshStandardMaterial({color:0xffd6a0,emissive:0xffd6a0,emissiveIntensity:.65,roughness:.55})});
 }
 export function createPencilVisual(o){
- const g=rootFor(o,'pencil'),w=o.x2-o.x1,d=o.z2-o.z1,h=o.height;
- const lacquer=material(0xe7b348,.39,.12),edge=material(0xa86b24,.49,.1);
- const wood=material(0xc4a27b,.79),lead=material(0x323438,.7);
- const metal=material(0xb8bfc3,.29,.76),metalDark=material(0x626b73,.38,.65),rubber=material(0xb76c76,.87);
- // Chamfered, actual cross-section, not a rectangular box with flat stripes.
- // Preserve a broad body and exact obstacle envelope; only the extreme end
- // is beveled, to avoid inventing a large invisible collision gap.
- const polygon=[[-d*.5,h*.19],[-d*.36,0],[d*.36,0],[d*.5,h*.19],[d*.5,h*.81],[d*.36,h],[-d*.36,h],[-d*.5,h*.81]];
- function section(x1,x2,mat,scale1=1,scale2=1){
-  const pts=[],ids=[];
-  for(const [x,s] of [[x1,scale1],[x2,scale2]])for(const [z,y] of polygon)pts.push(x,h*.5+(y-h*.5)*s,z*s);
-  for(let i=0;i<8;i++){const j=(i+1)%8;ids.push(i,8+j,j,i,8+i,8+j);}
-  for(let i=1;i<7;i++)ids.push(0,i,i+1,8,8+i+1,8+i);
-  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));geo.setIndex(ids);
-  const flat=geo.toNonIndexed();geo.dispose();flat.computeVertexNormals();return add(g,flat,mat);
- }
- section(-w*.5,-w*.41,wood,.72,1);
- section(-w*.41,w*.28,lacquer);
- section(w*.28,w*.39,metal);
- section(w*.39,w*.5,rubber,1,.93);
- // Graphite core is a small centered cap on the cut wooden tip.
- box(g,lead,w*.009,h*.24,d*.22,-w*.495,h*.5,0,.02);
- for(let i=0;i<5;i++)section(w*(.29+i*.018),w*(.295+i*.018),metalDark,1.001,1.001);
- for(const s of [-1,1])box(g,edge,w*.58,h*.035,d*.008,-w*.04,h*.69,s*d*.495,.01);
- return g;
+ return renderLegacySolid(rootFor(o,'pencil'),o,{body:material(0xe7b348,.39,.12),wood:material(0xc4a27b,.79),metal:material(0xb8bfc3,.29,.76),rubber:material(0xb76c76,.87)});
 }
 export function createChipVisual(o){
- const g=rootFor(o,'chip'),w=o.x2-o.x1,d=o.z2-o.z1,h=o.height;
- const substrate=material(0x273841,.7),body=material(0x20262b,.62,.13);
- const ceramic=material(0x363e42,.52,.16),pin=material(0xc0a678,.32,.8);
- const mark=material(0x94a3a1,.68,.15);
- box(g,substrate,w*.98,h*.11,d*.98,0,h*.055,0,.16);
- box(g,body,w*.84,h*.79,d*.84,0,h*.505,0,Math.min(h*.10,.4));
- box(g,ceramic,w*.72,h*.10,d*.72,0,h*.95,0,.10);
- // Gull-wing leads as real, bent extrusions. Four instanced strips share a
- // geometry/material; pins sit inside the authoritative footprint.
- const leads=[];
- const s=new THREE.Shape();
- s.moveTo(-.5,.74);s.lineTo(-.12,.74);s.lineTo(.24,.22);s.lineTo(.5,.22);s.lineTo(.5,.08);s.lineTo(.14,.08);s.lineTo(-.22,.60);s.lineTo(-.5,.60);s.closePath();
- const leadGeometry=new THREE.ExtrudeGeometry(s,{depth:1,steps:1,bevelEnabled:false});
- leadGeometry.translate(0,0,-.5);
+ const g=rootFor(o,'chip'),w=o.x2-o.x1,d=o.z2-o.z1,h=o.height,foot=Math.max(1.55,h*.32);
+ renderLegacySolid(g,o,{base:material(0x273841,.7),body:material(0x20262b,.62,.13),metal:material(0x363e42,.52,.16)});
+ // Electrical contact markings follow the actual solid base faces. They
+ // are shallow surface inlays, never freestanding collidable-looking pins.
+ const pin=material(0xc0a678,.32,.8),tmp=new THREE.Object3D();
  for(const axis of ['x','z'])for(const side of [-1,1]){
   const span=axis==='x'?d:w,out=axis==='x'?w:d,count=axis==='x'?16:14;
-  const m=new THREE.InstancedMesh(leadGeometry,pin,count);
-  const temp=new THREE.Object3D();
+  const m=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),pin,count);
   for(let i=0;i<count;i++){
-   const u=span*(-.38+.76*i/(count-1));
-   temp.position.set(axis==='x'?side*out*.447:u,0,axis==='x'?u:side*out*.447);
-   temp.scale.set(out*.104,h,span*.027);
-   temp.rotation.y=axis==='x'?(side>0?0:Math.PI):(side>0?-Math.PI/2:Math.PI/2);
-   temp.updateMatrix();m.setMatrixAt(i,temp.matrix);
+   const u=span*(-.43+.86*i/(count-1));
+   tmp.position.set(axis==='x'?side*(out/2+.002):u,foot*.48,axis==='z'?side*(out/2+.002):u);
+   tmp.scale.set(span*.025,foot*.72,1);
+   tmp.rotation.set(0,axis==='x'?side*Math.PI/2:side>0?0:Math.PI,0);
+   tmp.updateMatrix();m.setMatrixAt(i,tmp.matrix);
   }
-  m.name='chip-gull-wing-leads';m.castShadow=true;m.receiveShadow=true;m.computeBoundingSphere();g.add(m);leads.push(m);
+  m.name='chip-contact-inlays';m.computeBoundingBox();m.computeBoundingSphere();g.add(m);
  }
- // Pin-one marking, package lines and etched identification relief.
- add(g,new THREE.CylinderGeometry(Math.min(w,d)*.027,Math.min(w,d)*.027,h*.018,24),mark,-w*.29,h*.991,-d*.29);
- for(let i=0;i<5;i++)box(g,mark,w*(.39-i*.025),h*.013,d*.012,0,h*.994,d*(i-2)*.075,.01);
  return g;
 }
 export function createCapacitorVisual(o){

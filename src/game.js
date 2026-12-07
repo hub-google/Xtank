@@ -308,7 +308,7 @@ function buildLevel(mapId,obstacles){
       else if(mapId==='circuit')material=mat(0x24445c,.4,.35);
       else material=o.name.includes('notebook')?bluePaper:pencilMat;
       // Recess circuit casing by 3 cm per face so metallic relief remains visible inside the authoritative footprint.
-      const recess=mapId==='circuit'||(mapId==='desk'&&!o.name.includes('notebook'))?.06:0;
+      const recess=0; // visible casing fills the authoritative footprint
       const isNotebook=mapId==='desk'&&o.name.includes('notebook');
       if(!isNotebook)box(o.x2-o.x1-recess,o.height,o.z2-o.z1-recess,material,(o.x1+o.x2)/2,o.height/2,(o.z1+o.z2)/2,levelGroup);
       if(isNotebook){
@@ -316,15 +316,15 @@ function buildLevel(mapId,obstacles){
         const p=notebookDimensions(w,h,d);
         const edgePaper=mat(0xc4bca7,.91),binding=mat(0x304562,.76);
         box(w,p.cover,d,bluePaper,cx,p.cover/2,cz,levelGroup);
-        box(p.pagesWidth,p.pagesHeight,p.pagesDepth,paper,cx,h/2,cz,levelGroup);
+        box(w,p.pagesHeight,d,paper,cx,h/2,cz,levelGroup);
         box(w,p.cover,d,bluePaper,cx,h-p.cover/2,cz,levelGroup);
         box(w*.035,p.pagesHeight,d,binding,o.x1+w*.0175,h/2,cz,levelGroup);
         for(let j=1;j<=18;j++){
           const y=p.cover+p.pagesHeight*j/19;
           for(const sign of [-1,1]){
-           box(p.pagesWidth,.012,.023,edgePaper,cx,y,cz+sign*(p.pagesDepth*.5+.010),levelGroup).castShadow=false;
+           box(w*.98,.012,.004,edgePaper,cx,y,cz+sign*(d*.5+.001),levelGroup).castShadow=false;
           }
-          box(.023,.012,p.pagesDepth,edgePaper,cx+p.pagesWidth*.5+.010,y,cz,levelGroup).castShadow=false;
+          box(.004,.012,d*.98,edgePaper,cx+w*.5+.001,y,cz,levelGroup).castShadow=false;
         }
         box(w*.45,.014,d*.30,paper,cx,h+.007,cz-d*.19,levelGroup).castShadow=false;
         for(let i=0;i<5;i++)box(w*.34,.012,.035,steel,cx,h+.020,cz-d*.29+i*d*.045,levelGroup).castShadow=false;
@@ -341,8 +341,8 @@ function buildLevel(mapId,obstacles){
           }
         }
         for(let i=-2;i<=2;i++){
-          box(.12,.25,.38,steel,(o.x1+o.x2)/2+(i*.8),.14,o.z1-.22,levelGroup);
-          box(.12,.25,.38,steel,(o.x1+o.x2)/2+(i*.8),.14,o.z2+.22,levelGroup);
+          box(.12,.018,.38,steel,(o.x1+o.x2)/2+(i*.8),.019,o.z1-.22,levelGroup);
+          box(.12,.018,.38,steel,(o.x1+o.x2)/2+(i*.8),.019,o.z2+.22,levelGroup);
         }
       }
     } else if(mapId==='chess'){
