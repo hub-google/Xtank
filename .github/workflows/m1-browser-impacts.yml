@@ -1,0 +1,33 @@
+name: XTANK 未完成武器逐件瀏覽器命中（一次性）
+on:
+  push:
+    branches: [qa/m1-browser-impacts-20261207]
+    paths: ['.github/workflows/m1-browser-impacts.yml']
+permissions:
+  contents: read
+jobs:
+  impacts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm run build:web
+      - run: npm install --no-save --no-audit --no-fund playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/web-m1-remaining-impacts.cjs ${{ matrix.group }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m1-browser-impact-group-${{ matrix.group }}
+          path: m1-impact-results/
+          if-no-files-found: warn
