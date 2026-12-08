@@ -1,0 +1,65 @@
+name: XTANK 第十四輪美術與效能獨立驗收
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/round14-local-acceptance.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    name: 單元碰撞與渲染資源
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm test
+  browser:
+    name: ${{ matrix.suite }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [railway,chess,desk,circuit,seoul,weapon-0,weapon-1,weapon-2,weapon-3,weapon-4,arsenal,local-matches]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm run build:web
+      - run: |
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install --with-deps --only-shell chromium
+      - if: contains(fromJSON('["railway","chess","desk","circuit","seoul"]'), matrix.suite)
+        run: node scripts/qa-five-map-review.cjs
+        env:
+          XTANK_MAP: ${{ matrix.suite }}
+      - if: startsWith(matrix.suite,'weapon-')
+        env:
+          SUITE: ${{ matrix.suite }}
+          XTANK_NATIVE_WEAPON_ART: '1'
+        run: XTANK_WEAPON_SHARD="${SUITE#weapon-}" node scripts/qa-weapon-frame-audio.cjs
+      - if: matrix.suite == 'arsenal'
+        run: node scripts/web-features.cjs
+      - if: matrix.suite == 'local-matches'
+        run: node scripts/web-local-complete.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xtank-round14-${{ matrix.suite }}
+          path: |
+            feature-results/
+            acceptance-results/
+            five-map-review/
+            weapon-evidence/
+          if-no-files-found: error
