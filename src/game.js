@@ -405,11 +405,9 @@ function buildLevel(mapId,obstacles){
 }
 buildLevel('desk',OBSTACLES);
 const roomFloor=box(Math.max(WIDTH,DEPTH)+40,1,Math.max(WIDTH,DEPTH)+40,mat(0x182d3b),WIDTH/2,-5,DEPTH/2);roomFloor.receiveShadow=false;
-for(let i=0;i<16;i++){
-  const x=(i%8)*WIDTH/8+WIDTH/16,z=(i<8)?-2:DEPTH+2;
-  const led=new THREE.PointLight(i%2?0x7baaff:0xffd6a0,.4,6);
-  led.position.set(x,.5,z);scene.add(led);
-}
+// No tiny exterior point lights: their six-unit range barely reaches the
+// battlefield, but Three evaluates all sixteen lights on every lit fragment.
+// Keep the map-specific hemisphere, key light and environment reflection.
 const sparks=[];
 const projectileSamples=new Map();
 function sampleProjectilePaths(now){
@@ -1200,7 +1198,7 @@ function applyGraphicsQuality(){
   sun.shadow.mapSize.set(quality.shadowSize,quality.shadowSize);
  }
  renderer.shadowMap.needsUpdate=true;
- scene.traverse(object=>{if(object.isPointLight)object.visible=shadows;});
+ // No per-fragment exterior point lights to toggle.
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,qualityReduced ? .75 : quality.pixelRatioCap));
  renderer.setSize(innerWidth,innerHeight);
 }
@@ -1260,12 +1258,13 @@ function animate(now){
   const dt=Math.min(.06,elapsed);last=now;frameMs=elapsed*1000;
   if(renderedPreviousFrame&&Number.isFinite(frameMs))
     renderLagEstimate=Math.min(1200,renderLagEstimate*.82+frameMs*.18);
+  // Use sustained real battle frame times, not lobby loads or deliberately
+  // skipped frames. Reduce expensive rendering before it falls to 12 FPS.
+  if(!document.hidden&&match&&!paused&&renderedPreviousFrame){
+    if(renderLagEstimate>34&&elapsed>.034)slowFrames+=Math.min(elapsed,.2);
+    else slowFrames=Math.max(0,slowFrames-elapsed);
+  }else if(!match||paused||document.hidden)slowFrames=0;
   renderedPreviousFrame=false;
-  // Sleeping browser tabs cannot create a backlog of hundreds of input
-  // messages or block the main thread with overdue simulation ticks.
-  if(!document.hidden){
-    if(elapsed>.08)slowFrames+=Math.min(elapsed,.2);else slowFrames=Math.max(0,slowFrames-elapsed);
-  }
   if(!qualityReduced&&slowFrames>2){
     qualityReduced=true;try{sessionStorage.setItem('xtankLowPower','1');}catch{}if(!contextLost)reduceGraphics();
   }
