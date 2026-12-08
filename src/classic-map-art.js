@@ -14,11 +14,12 @@ function pitchedRoof(){
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(p,3));geo.setIndex(idx);
  const flat=geo.toNonIndexed();geo.dispose();flat.computeVertexNormals();return flat;
 }
-function batches(group,entries,palette,roofIndex=-1){
+function batches(group,entries,palette,roofIndex=-1,flat=false){
  const temp=new THREE.Object3D();
  palette.forEach((material,i)=>{
   const list=entries.filter(e=>e[0]===i);if(!list.length){material.dispose();return;}
-  const inst=new THREE.InstancedMesh(i===roofIndex?pitchedRoof():new THREE.BoxGeometry(1,1,1),material,list.length);
+  const geometry=flat?new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2).translate(0,.5,0):i===roofIndex?pitchedRoof():new THREE.BoxGeometry(1,1,1);
+  const inst=new THREE.InstancedMesh(geometry,material,list.length);
   list.forEach(([,x,y,z,w,h,d],j)=>{temp.position.set(x,y,z);temp.scale.set(w,h,d);temp.updateMatrix();inst.setMatrixAt(j,temp.matrix);});
   inst.castShadow=false;inst.receiveShadow=true;inst.computeBoundingBox();inst.computeBoundingSphere();group.add(inst);
  });
@@ -220,7 +221,7 @@ export function createClassicFloor(mapId,width,depth){
  }
  const palette=mapId==='seoul'?[mat(0xb2a89a,.86),mat(0xb7ad9e,.86),mat(0xc2b7a4,.86),mat(0x82796b,.92)]:[mat(0x42474a,.88,.18),mat(0x6a757d,.62,.48),mat(0x7f8585,.89),mat(0x31393e,.90,.18)];
  palette.forEach((m,i)=>applyMapFinish(m,mapId==='seoul'?'stone':['steelplate','steel','paint','steelplate'][i],{repeatX:2,repeatY:2,bump:.055}));
- batches(g,entries,palette);
+ batches(g,entries,palette,-1,true);
  return g;
 }
 export function createClassicBackdrop(mapId,width,depth){
