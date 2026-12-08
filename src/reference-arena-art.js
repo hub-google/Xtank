@@ -11,8 +11,8 @@ export function createReferenceBackdrop(mapId,width,depth){
   vertexShader:'varying vec3 vDirection; void main(){vDirection=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
   fragmentShader:`varying vec3 vDirection;void main(){vec3 d=normalize(vDirection);float a=atan(d.z,d.x);float y=d.y;
    float bands=pow(.5+.5*sin(a*7.0+sin(a*3.0)*2.0+y*5.0),5.0);
-   float haze=exp(-pow((y-.12)*5.2,2.0));float glow=exp(-pow((y-.19)*12.0,2.0))*pow(.5+.5*cos(a-1.1),20.0);
-   vec3 c=vec3(.006,.012,.045)+vec3(.015,.09,.32)*bands*haze+vec3(.12,.36,.64)*glow;
+   float haze=exp(-pow((y-.12)*5.2,2.0));float glow=exp(-pow((y-.14)*10.0,2.0))*pow(.5+.5*cos(a+.22),34.0);
+   vec3 c=vec3(.006,.012,.045)+vec3(.025,.12,.43)*bands*haze+vec3(.23,.46,.72)*glow;
    gl_FragColor=vec4(c,1.0);}`
  }));
  sky.position.set(width/2,0,depth/2);sky.renderOrder=-100;g.add(sky);
