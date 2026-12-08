@@ -22,6 +22,15 @@ export function materialFinish(kind,repeatX=1,repeatY=1){
   if(kind==='wood'){
    const grain=Math.sin((v*18+noise(u*4,v*8,8)*.50)*Math.PI*2);
    shade=grain*8+a*18+b*7+c*5;relief=grain*9+b*12;
+  }else if(kind==='marble'){
+   // Broad, irregular veins, not wood grain or uniform glossy plastic.
+   const wave=Math.sin((u*2.2+v*1.4+noise(u*4,v*4,4)*.95+noise(u*12,v*12,12)*.22)*Math.PI*2);
+   const vein=Math.pow(Math.max(0,1-Math.abs(wave)),5);
+   shade=a*40+b*13+c*5-vein*92;relief=b*8-vein*6;
+  }else if(kind==='steelplate'){
+   const seam=Math.min(x%64,y%64,63-x%64,63-y%64);const dx=(x%64)-7,dy=(y%64)-7;
+   const rivet=Math.hypot(Math.min(Math.abs(dx),Math.abs(x%64-56)),Math.min(Math.abs(dy),Math.abs(y%64-56)));
+   shade=a*45+b*21+c*11+(seam<2?-64:0)+(rivet<3?45:0);relief=b*18+(seam<2?-60:0)+(rivet<3?65:0);
   }else if(kind==='stone'||kind==='plaster'){
    shade=a*22+b*23+c*16;relief=a*20+b*33+c*20;
    if(kind==='stone'&&Math.min((x+Math.floor(y/32)%2*16)%32, y%32)<1){shade-=21;relief-=25;}

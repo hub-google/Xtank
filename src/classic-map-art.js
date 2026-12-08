@@ -28,6 +28,7 @@ export function createClassicObstacle(mapId,o){
  const g=new THREE.Group(),w=o.x2-o.x1,d=o.z2-o.z1,h=o.height;
  g.name=o.name;g.position.set((o.x1+o.x2)/2,0,(o.z1+o.z2)/2);
  g.userData.collidable=true;g.userData.obstacleName=o.name;
+ if(mapId==='railway')return railwayArmor(g,o);
  // All solid layers are shared with the authoritative projectile geometry.
  // Fine panels are surface markings (planes), never detached solid props.
  const seoul=mapId==='seoul',wall=o.style==='wall',hall=o.style==='hall',gate=o.style==='gate',locomotive=o.style==='locomotive',coach=o.style==='coach',freight=o.style==='freight',wagon=['wagon','locomotive','coach','freight'].includes(o.style);
@@ -156,6 +157,11 @@ export function createClassicObstacle(mapId,o){
  }
  return g;
 }
+function railwayArmor(g,o){
+ const layers=classicSolidLayers(o),body=applyMapFinish(mat(0x68737c,.79,.25),'steelplate',{repeatX:2,repeatY:2,bump:.10}),base=applyMapFinish(mat(0x30383e,.86,.18),'steelplate',{repeatX:2,repeatY:1,bump:.08}),roof=applyMapFinish(mat(0x4e5961,.84,.24),'steelplate',{repeatX:2,repeatY:2,bump:.08});
+ for(const part of layers){const m=box(g,part.kind==='base'?base:part.kind==='body'?body:roof,part.w,part.y1-part.y0,part.d,0,(part.y0+part.y1)/2,0);m.name='solid-'+part.kind;m.userData.solidLayer=true;}
+ return g;
+}
 export function createClassicFloor(mapId,width,depth){
  const g=new THREE.Group();g.name='map-surface-'+mapId;g.userData.collidable=false;
  const entries=[];
@@ -191,8 +197,8 @@ export function createClassicFloor(mapId,width,depth){
   for(const x of [112,188])for(const z of [75,225])
    for(let j=0;j<9;j++)put(2,x,z-8+j*2,3,.55,1);
  }
- const palette=mapId==='seoul'?[mat(0xb2a89a,.86),mat(0xb7ad9e,.86),mat(0xc2b7a4,.86),mat(0x82796b,.92)]:[mat(0x80705d,.92),mat(0xa9b0b1,.34,.75),mat(0xb7a26b,.83),mat(0x777169,.95)];
- palette.forEach((m,i)=>applyMapFinish(m,mapId==='seoul'?'stone':['wood','steel','paint','gravel'][i],{repeatX:2,repeatY:2,bump:.055}));
+ const palette=mapId==='seoul'?[mat(0xb2a89a,.86),mat(0xb7ad9e,.86),mat(0xc2b7a4,.86),mat(0x82796b,.92)]:[mat(0x42474a,.88,.18),mat(0x6a757d,.62,.48),mat(0x7f8585,.89),mat(0x31393e,.90,.18)];
+ palette.forEach((m,i)=>applyMapFinish(m,mapId==='seoul'?'stone':['steelplate','steel','paint','steelplate'][i],{repeatX:2,repeatY:2,bump:.055}));
  batches(g,entries,palette);
  return g;
 }

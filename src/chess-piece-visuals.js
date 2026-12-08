@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {renderLegacySolid} from './legacy-map-render.js';
+import {applyMapFinish} from './map-materials.js';
 export function chessPieceType(name){
  if(/king/.test(name))return 'king';
  if(/rook/.test(name))return 'rook';
@@ -13,9 +14,9 @@ export function createChessPieceVisual(o){
  if(o.type!=='box'&&o.type!=='circle')throw Error('INVALID_CHESS_OBSTACLE');
  const x=o.type==='box'?(o.x1+o.x2)/2:o.x,z=o.type==='box'?(o.z1+o.z2)/2:o.z;
  if(![x,z,o.height].every(Number.isFinite)||o.height<=0)throw Error('INVALID_CHESS_DIMENSIONS');
- const dark=/black|north|east/.test(o.name);
+ const dark=/north-rook|black-bishop|pawn-east/.test(o.name);
+ const color=o.name==='black-king'?0x856137:dark?0x1c354d:0xe7e2cf;
  const root=new THREE.Group();root.name='chess-'+type;root.position.set(x,0,z);root.userData.chessType=type;
- const enamel=new THREE.MeshPhysicalMaterial({color:dark?0x27303b:0xf2e3c4,metalness:dark?.27:.12,roughness:dark?.31:.26,clearcoat:.31,clearcoatRoughness:.21});
- const trim=new THREE.MeshStandardMaterial({color:dark?0x8297a9:0x9b703f,metalness:.68,roughness:.31});
- return renderLegacySolid(root,o,{base:enamel,body:enamel,trim});
+ const stone=applyMapFinish(new THREE.MeshStandardMaterial({color,metalness:.01,roughness:.83}),'marble',{repeatX:2,repeatY:2,bump:.055});
+ return renderLegacySolid(root,o,{base:stone,body:stone,trim:stone});
 }

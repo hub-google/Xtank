@@ -8,6 +8,7 @@ import {getLocalRoomSettings,normalizeLocalRoomTeams,normalizeLocalRoomBotKinds}
 import {TouchLookTracker} from './touch-look.js';
 import {yawAfterPlayerRespawn} from './respawn-aim.js';
 import {createArenaBackdrop} from './world-environment.js';
+import {createReferenceBackdrop} from './reference-arena-art.js';
 import {applyMapFinish} from './map-materials.js';
 import {isClassicMap} from './classic-maps.js';
 import {createClassicObstacle} from './classic-map-art.js';
@@ -189,11 +190,12 @@ function surfaceTexture(kind){
 }
 // The cylindrical surface is many times wider than it is high. Generate a
 // wide unwrap at its physical aspect ratio, not a square stretched logo.
-function ceramicTexture(d){
+function ceramicTexture(d,strawberry=false){
  const canvas=document.createElement('canvas');
  canvas.width=d.textureWidth;canvas.height=d.textureHeight;
  const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
- ctx.fillStyle='#ede7d8';ctx.fillRect(0,0,w,h);
+ ctx.fillStyle=strawberry?'#eee6c9':'#d69532';ctx.fillRect(0,0,w,h);
+ if(strawberry){ctx.fillStyle='#a51e22';ctx.fillRect(0,h*.64,w,h*.36);for(let i=0;i<14;i++){const x=(i+.5)*w/14,y=h*.10+(i%3)*h*.045;ctx.fillStyle='#ac2228';ctx.beginPath();ctx.ellipse(x,y,w*.024,h*.085,-.2,0,Math.PI*2);ctx.fill();ctx.fillStyle='#405829';ctx.fillRect(x-w*.010,y-h*.085,w*.020,h*.023);}}else{for(let i=0;i<12;i++){ctx.fillStyle=i%2?'#bc6426':'#e9b54d';ctx.fillRect(i*w/12,0,w/24,h);}}
  for(const [y,height,color] of [[.12,.055,'#466078'],[.18,.012,'#d19b52'],[.82,.018,'#d19b52'],[.855,.035,'#466078']]){
   ctx.fillStyle=color;ctx.fillRect(0,y*h,w,height*h);
  }
@@ -201,14 +203,14 @@ function ceramicTexture(d){
   ctx.save();ctx.translate(w*fraction,h*.50);ctx.scale(d.inkScale,1);
   ctx.strokeStyle='#c28c42';ctx.lineWidth=3;ctx.strokeRect(-125,-43,250,86);
   ctx.fillStyle='#304b61';ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.font='bold 36px Arial,sans-serif';ctx.fillText('X-TANK',0,-9);
-  ctx.font='14px Arial,sans-serif';ctx.fillText('BATTLE COFFEE',0,22);
+  ctx.font='bold 36px Arial,sans-serif';ctx.fillStyle=strawberry?'#9b2025':'#50321b';ctx.fillText(strawberry?'Strawberry':'ORANGE',0,-9);
+  ctx.font='14px Arial,sans-serif';ctx.fillText(strawberry?'FRUIT JAM':'FRUIT DRINK',0,22);
   ctx.restore();
  }
  const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;
  t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
 }
-const wood=mat(0xc4a078,.33,.07),paper=mat(0xe5dfcc),bluePaper=mat(0x526784);
+const wood=mat(0xd6b082,.62,.015),paper=mat(0xe5dfcc),bluePaper=mat(0x526784);
 wood.map=surfaceTexture('wood');wood.bumpMap=wood.map;wood.bumpScale=.025;
 paper.map=surfaceTexture('paper');paper.bumpMap=paper.map;paper.bumpScale=.007;
 const steel=mat(0x495c6b,.4,.45),pencilMat=mat(0xf0bd48),dark=mat(0x192430);
@@ -229,12 +231,11 @@ box(.85,2,DEPTH+1,steel,-.3,.50,DEPTH/2); box(.85,2,DEPTH+1,steel,WIDTH+.3,.50,D
 const levelGroup=new THREE.Group();scene.add(levelGroup);
 // A dark walnut surround frames the actual central 8x8 board; previously
 // the peripheral floor used ivory, making the battlefield seem uniformly flat.
-const boardSurround=mat(0x65462e,.31,.09);boardSurround.map=surfaceTexture('wood');
-const squareMaterials=[mat(0xe6d8b6,.25,.04),mat(0x514039,.29,.06)];
-const chessLacquer=surfaceTexture('chess');for(const material of squareMaterials)material.map=chessLacquer;
+const boardSurround=applyMapFinish(mat(0x101e20,.68,.01),'marble',{repeatX:8,repeatY:8,bump:.025});
+const squareMaterials=[applyMapFinish(mat(0xeee9da,.52,.015),'marble',{repeatX:1,repeatY:1,bump:.025}),applyMapFinish(mat(0x102326,.48,.02),'marble',{repeatX:1,repeatY:1,bump:.025})];
 const circuitFloor=applyMapFinish(mat(0x42654c,.53,.12),'pcb',{repeatX:16,repeatY:16,bump:.022});
 // Keep materials reused by the static arena and shared projectile definitions alive.
-const seoulFloor=applyMapFinish(mat(0xb4a797,.86),'stone',{repeatX:22,repeatY:22,bump:.08}),railwayFloor=applyMapFinish(mat(0x79736a,.92,.03),'gravel',{repeatX:32,repeatY:32,bump:.11});
+const seoulFloor=applyMapFinish(mat(0xb4a797,.86),'stone',{repeatX:22,repeatY:22,bump:.08}),railwayFloor=applyMapFinish(mat(0x3c454b,.86,.24),'steelplate',{repeatX:12,repeatY:12,bump:.075});
 const permanentMaterials=new Set([wood,paper,bluePaper,steel,pencilMat,dark,...squareMaterials,boardSurround,circuitFloor,seoulFloor,railwayFloor]);
 function releaseRenderResources(root){
   if(!root)return;
@@ -264,19 +265,20 @@ function buildLevel(mapId,obstacles){
   // Disposing geometry alone leaks WebGL programs/materials over repeated matches.
   releaseRenderResources(levelGroup);
   levelGroup.clear();
-  levelGroup.add(createArenaBackdrop(mapId,WIDTH,DEPTH));
-  levelGroup.add(createMapSurfaceDetails(mapId,WIDTH,DEPTH,obstacles));
-  scene.background=new THREE.Color(mapId==='seoul'?0x8396aa:mapId==='railway'?0x67727d:mapId==='circuit'?0x193447:mapId==='chess'?0x28384e:0x31465e);
+  levelGroup.add(['desk','chess','railway'].includes(mapId)?createReferenceBackdrop(mapId,WIDTH,DEPTH):createArenaBackdrop(mapId,WIDTH,DEPTH));
+  if(mapId!=='chess')levelGroup.add(createMapSurfaceDetails(mapId,WIDTH,DEPTH,obstacles));
+  scene.background=new THREE.Color(mapId==='seoul'?0x8396aa:mapId==='railway'?0x071333:mapId==='circuit'?0x193447:0x020305);
+  scene.environmentIntensity=['desk','chess','railway'].includes(mapId)?.30:.93;
   scene.fog.color.copy(scene.background);
   scene.fog.near=mapId==='seoul'||mapId==='railway'?190:220;
   scene.fog.far=mapId==='seoul'||mapId==='railway'?570:520;
   // Separate room lighting rather than a shared orange wash across all maps.
   const lightThemes={
-    desk:{sky:0xf2e8d9,ground:0x81644a,key:0xffe9ca,hemi:.95,sun:2.15},
-    chess:{sky:0xe9e1d5,ground:0x655145,key:0xffe5bc,hemi:1.0,sun:2.35},
+    desk:{sky:0xf8eee0,ground:0x53402b,key:0xffedce,hemi:.72,sun:2.65},
+    chess:{sky:0xc8dce8,ground:0x172d32,key:0xfff1dc,hemi:.62,sun:2.8},
     circuit:{sky:0xc9e5dd,ground:0x263c32,key:0xf0f5ec,hemi:1.0,sun:2.3},
     seoul:{sky:0xc5dce7,ground:0x8f826d,key:0xffe1ae,hemi:.95,sun:2.55},
-    railway:{sky:0xc8d9e6,ground:0x74675c,key:0xffe0ba,hemi:.92,sun:2.4}
+    railway:{sky:0xa5c6fa,ground:0x25303b,key:0xd3e3f5,hemi:.73,sun:2.8}
   };
   const lighting=lightThemes[mapId]||lightThemes.desk;
   hemi.color.setHex(lighting.sky);hemi.groundColor.setHex(lighting.ground);hemi.intensity=lighting.hemi;
@@ -293,7 +295,7 @@ function buildLevel(mapId,obstacles){
     }
     // Low profile decorative board border; collision arena remains unobstructed.
     const length=Math.min(WIDTH,DEPTH),left=(WIDTH-length)/2,right=left+length;
-    const rim=mat(0x6c5039,.58,.1);
+    const rim=mat(0x172427,.72,.06);
     box(length+.25,.1,.25,rim,WIDTH/2,.01,0,levelGroup).castShadow=false;
     box(length+.25,.1,.25,rim,WIDTH/2,.01,DEPTH,levelGroup).castShadow=false;
     box(.25,.1,length+.25,rim,left,.01,DEPTH/2,levelGroup).castShadow=false;
@@ -366,7 +368,8 @@ function buildLevel(mapId,obstacles){
       const dimensions=ceramicDimensions(o.r,o.height);
       const {baseRadius,thickness}=dimensions;
       const cup=mat(0xffffff,.31,.04),glaze=mat(0xece7db,.27,.04),coffee=mat(0x4a291b,.42);
-      cup.map=ceramicTexture(dimensions);
+      cup.map=ceramicTexture(dimensions,o.name==='right-cup');
+      cup.roughness=.76;glaze.roughness=.69;
       const wall=new THREE.Mesh(new THREE.CylinderGeometry(o.r,baseRadius,o.height,96,1,true),cup);
       wall.position.set(o.x,o.height/2,o.z);wall.castShadow=true;wall.receiveShadow=true;levelGroup.add(wall);
       const inside=glaze.clone();inside.side=THREE.BackSide;
@@ -471,7 +474,7 @@ const raycaster=new THREE.Raycaster(), ground=new THREE.Plane(new THREE.Vector3(
 const cameraTarget=new THREE.Vector3(WIDTH/2,0,DEPTH/2);
 const cameraArena=Object.freeze({width:WIDTH,depth:DEPTH});
 const cameraRaycaster=new THREE.Raycaster();
-let cameraMode=4; // The first-person view is the default.
+let cameraMode=3; // Original-style chase view; first-person and overhead remain available.
 let fpsYaw=0,firstPersonModel=null,firstPersonKind=null,needsSpawnAim=false;
 const touchLook=new TouchLookTracker();let lastTouchLookAt=0;
 let aimSensitivity=readInputPreference('xtankMouseSensitivity',normalizeSensitivity,1);
@@ -504,14 +507,14 @@ function refreshFirstPersonModel(kind){
 }
 function showCameraMode(){
  const label=CAMERA_VIEWS[cameraMode].name;
- el('cameraModeBadge').textContent='視角 '+(CAMERA_MODES.indexOf(cameraMode)+1)+'/2 · '+label+
+ el('cameraModeBadge').textContent='視角 '+(CAMERA_MODES.indexOf(cameraMode)+1)+'/'+CAMERA_MODES.length+' · '+label+
   (matchMedia('(pointer: coarse)').matches?'':' · '+displayCode(bindings.camera)+' 切換視角');
  el('touchCameraButton')?.setAttribute('aria-label','切換視角，目前為'+label);
  if(firstPersonModel)firstPersonModel.visible=cameraMode===4;
  document.body.classList.toggle('xtank-first-person',cameraMode===4);
 }
 function cycleCamera(){
- cameraMode=cameraMode===4?2:4;
+ cameraMode=CAMERA_MODES[(CAMERA_MODES.indexOf(cameraMode)+1)%CAMERA_MODES.length];
  fpsYaw=normalizeAimYaw(match?.tanks?.[0]?.aimYaw??fpsYaw);
  showCameraMode();
 }
@@ -584,8 +587,12 @@ function bulletModel(b){
 function makeFlag(){
   flagGroup=new THREE.Group();
   cylinder(.07,2.8,steel,0,1.4,0,flagGroup);
-  const flag=box(1,.65,.04,mat(0xffd244,.35),.57,2.35,0,flagGroup);void flag;
-  const orb=new THREE.Mesh(new THREE.SphereGeometry(.15,12,12),mat(0xffee9a));orb.position.y=2.85;flagGroup.add(orb);
+  const pennant=new THREE.Group();pennant.position.y=2.35;
+  const triangle=(points,color,z)=>{const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(points.flatMap(([x,y])=>[x,y,z]),3));geometry.computeVertexNormals();return new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color,side:THREE.DoubleSide,roughness:.88,emissive:color,emissiveIntensity:.13}));};
+  pennant.add(triangle([[0,.46],[-1.65,0],[0,-.46]],0xf1eae2,0));
+  for(const side of [-1,1])pennant.add(triangle([[-.055,.365],[-1.43,0],[-.055,-.365]],0xc92227,side*.013));
+  flagGroup.add(pennant);
+  const orb=new THREE.Mesh(new THREE.SphereGeometry(.10,12,12),mat(0xe3e8ec));orb.position.y=2.85;flagGroup.add(orb);
   const ring=new THREE.Mesh(new THREE.RingGeometry(1,1.16,32),new THREE.MeshBasicMaterial({color:0xffd749,side:THREE.DoubleSide}));
   ring.rotation.x=-Math.PI/2;ring.position.y=.03;flagGroup.add(ring);
   scene.add(flagGroup);
@@ -641,7 +648,7 @@ function start(){
      if(vehicle){const t=match.tanks[0];t.upgrades=config.ruleClass==='growth'?vehicle.upgrades:{};t.level=vehicle.level||1;t.totalXp=vehicle.total_xp||0;t.maxShield=Math.round(t.maxShield*(1+.02*effectiveUpgrade(t.upgrades.energy||0)));t.shield=t.maxShield;}
      match.tanks[0].itemSlots=vehicle?vehicle.items.slice(0,7):practice.slots;match.tanks[0].itemsRemaining=Object.fromEntries(Object.keys(ITEMS).map(id=>[id,(vehicle?vehicle.items.includes(id):practice.slots.includes(id)&&practice.items[id])?999:0]));
      for(const t of match.tanks)models.set(t.id,tankModel(t));
-    cameraMode=4;needsSpawnAim=false;
+    cameraMode=3;needsSpawnAim=false;
     fpsYaw=headingToward(match.tanks[0].x,match.tanks[0].z,WIDTH/2,DEPTH*.36);
     refreshFirstPersonModel(match.tanks[0].kind);showCameraMode();
    resultShown=false;accum=0;keyboard.clear();mouseFireHeld=false;fireHeld=false;fireQueued=false;itemQueue=0;abilityQueue=false;selectedWeapon=Math.max(0,weaponKeys.indexOf(match.tanks[0].weapon));selectedItem=1;
@@ -961,7 +968,7 @@ function viewUpdate(dt){
   flagGroup.visible=match.mode==='FLAG_HOLD'&&!match.flag.respawn;
   if(flagGroup.visible){
     flagGroup.position.set(match.flag.x,.03,match.flag.z);
-    flagGroup.children[1].rotation.y=Math.sin(performance.now()*.003)*.1;
+    flagGroup.children[1].rotation.y=Math.atan2(camera.position.x-flagGroup.position.x,camera.position.z-flagGroup.position.z)+Math.sin(performance.now()*.003)*.14;
   }
   updateFollowCamera(match.tanks[0],dt);
   // Apply after the current camera pose, not the previous frame's pose.
@@ -1498,7 +1505,7 @@ function onlineMessage(msg){
   clearModels();
   activeTeamColors=normalizeTeamColors(msg.teamColors);
   match=new Game({mode:msg.mode||el('modeSelect').value,selectedTank:el('tankSelect').value,mapId:msg.mapId||'desk',teamCount:msg.teamCount??2,killTarget:msg.killTarget??30});
-  cameraMode=4;needsSpawnAim=true;fpsYaw=0;
+  cameraMode=3;needsSpawnAim=true;fpsYaw=0;
    refreshFirstPersonModel(el('tankSelect').value);showCameraMode();
   buildLevel(match.mapId,match.obstacles);
   // Rendering uses snapshots; never run a second combat simulation in this client.

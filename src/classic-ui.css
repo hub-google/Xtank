@@ -337,3 +337,37 @@
 @media(max-width:560px){.classic-roster-screen .roster-login-actions{flex-basis:100%;order:3}.classic-roster-screen #rosterEnterSlot{flex-basis:100%}.classic-roster-screen .vehicle-create{grid-template-columns:1fr}}
 
 .classic-roster-screen .vehicle-header{position:sticky;top:0;z-index:12}
+
+/* 2026-12-08: actual original screenshots, not modern dark SaaS panels. */
+.classic-roster-screen,.classic-shop-screen{
+ background:repeating-linear-gradient(0deg,#ffffff0c 0 1px,transparent 1px 6px),repeating-linear-gradient(90deg,#ffffff0c 0 1px,transparent 1px 6px),linear-gradient(140deg,#45494b,#222426)!important;
+ border:3px solid #bfc4c6!important;box-shadow:inset 0 0 0 2px #111,0 0 0 1px #101010!important;
+}
+.classic-window-title{background:linear-gradient(#f6f6f4 0%,#b3b8ba 44%,#666d70 54%,#a8adae 100%)!important;color:#172331!important;text-align:center;border:1px solid #d9dedf!important;border-radius:10px!important;font-weight:800;text-shadow:0 1px #eee!important;}
+.classic-roster-screen .vehicle-sidebar,.classic-roster-screen .vehicle-showcase,.classic-roster-screen .vehicle-detail,.classic-shop-screen .classic-shop>section,.classic-shop-screen .classic-shop>aside{
+ background:#0b0d0e!important;border:2px solid #aeb7ba!important;box-shadow:inset 0 0 0 2px #24292b!important;border-radius:7px!important;
+}
+.xtank-account-dialog .classic-roster-screen .vehicle-card{background:#030405!important;border:2px solid #c0c5c6!important;border-radius:10px!important;}
+.classic-roster-screen .vehicle-thumb{background:radial-gradient(ellipse at 50% 89%,#808487 0%,#393c3d 29%,#101111 63%,#020303 90%)!important;}
+.classic-roster-screen .vehicle-card-label{background:linear-gradient(#f3f5f4,#969d9f 54%,#535b5e)!important;border-bottom:4px solid #d4dadc!important;}
+.classic-roster-screen .vehicle-card.is-focused .vehicle-card-label{border-bottom-color:#24d6e9!important;}
+.classic-roster-logo,.classic-shop-logo{border-right:8px solid #daa720!important;background:linear-gradient(115deg,#55595a,#252729)!important;color:#e4e6e6!important;}
+.classic-roster-logo strong,.classic-shop-logo strong{color:#f2bb37!important;text-shadow:2px 2px #70391c!important;}
+.classic-shop-logo b,.classic-shop-logo small{color:#d4d8db!important;}
+.classic-shop-screen [data-shop-group="weapon"]{border-color:#9f9c13!important;}
+.classic-shop-screen [data-shop-group="weapon"] h4{background:#79720b!important;color:#fff4a2!important;}
+.classic-shop-screen [data-shop-group="ammo"] h4{background:#105a62!important;color:#b5f2f4!important;}
+.classic-shop-screen [data-shop-group="item"] h4{background:#0b4870!important;color:#b6e3ff!important;}
+.classic-shop-screen .shop-tile{background:linear-gradient(145deg,#727777,#252a2e 75%)!important;border:1px solid #c3c8c9!important;border-bottom:4px solid #d7cb28!important;}
+.classic-shop-screen .shop-tile[data-shop-category="item"]{border-bottom-color:#2588b7!important;}
+.classic-shop-screen .shop-inspect>h3,.classic-shop-screen .shop-inventory h3{background:#276008!important;color:#e2f2b8!important;}
+.classic-shop-screen .shop-detail .shop-buy{background:linear-gradient(#c23c40,#830d16)!important;border:1px solid #e58989!important;color:#fff!important;}
+@media(pointer:fine) and (min-width:960px){
+ #hud .classic-hud-wing:before{background:linear-gradient(135deg,#e8ebed 0 3%,#8c9499 4% 7%,#060809 8% 65%,#596167 66% 69%,#d9e0e1 70% 73%,#0c1013 74%)!important;border:3px solid #d3d8dc!important;}
+ #hud .classic-hud-icon,#hud .classic-radar-frame,#hud .weapons.classic-weapon-console{border:2px solid #d7dcdf!important;box-shadow:inset 0 0 0 2px #626d73,0 1px 4px #000!important;background:#080e11!important;}
+ #hud .classic-hud-health .meter{height:17px!important;background:#080a0b!important;border:1px solid #c5c8ca!important;}
+ #hud .classic-hud-left .hp{background:repeating-linear-gradient(135deg,#f17b36 0 3px,#94311d 3px 5px)!important;}
+ #hud .classic-hud-right .shield{background:repeating-linear-gradient(45deg,#8d7df2 0 3px,#4e3b9b 3px 5px)!important;}
+ #hud #weaponList .slot{background:#0e1416!important;border:1px solid #667176!important;}
+ #hud .stats{background:#080b0d!important;border:2px solid #c1c7c9!important;}
+}
