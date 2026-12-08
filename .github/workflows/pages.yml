@@ -1,43 +1,17 @@
-name: 發布 X-TANK 網頁試玩
+name: XTANK 正式網頁發布
 on:
   push:
-    branches: [main, codex/xtank-goal-fix-20261201]
-    paths: ['index.html', 'src/**', 'package.json', 'vite.config.js', 'scripts/**', 'test/**', '.github/workflows/pages.yml']
+    branches: [main]
+    paths: ['index.html', 'src/**', 'public/**', 'package.json', 'package-lock.json', 'vite.config.js', '.github/workflows/pages.yml']
   workflow_dispatch:
-    inputs:
-      prune_runs:
-        description: '清除無驗收成果且已被取代的舊 Runs'
-        type: boolean
-        default: false
 permissions:
   contents: read
-concurrency:
-  # Per-commit identity prevents out-of-order push events from cancelling newer QA.
-  group: xtank-pages-${{ github.sha }}
-  cancel-in-progress: false
+# Only build and deploy. No gameplay, browser, visual or unit acceptance jobs.
 jobs:
-  cancel-superseded:
-    name: 取消同一分支被取代的測試 Run
-    if: github.ref != 'refs/heads/main'
+  build:
+    name: 建置並上傳網頁
     runs-on: ubuntu-latest
-    permissions:
-      actions: write
-      contents: read
-    steps:
-      - name: 只取消較舊 Pages 分支測試，不影響進階驗收或 main
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/runs" -f branch="$GITHUB_REF_NAME" -f per_page=30 --jq '.workflow_runs[] | [.id,.status] | @tsv' |
-          while read -r run_id state; do
-            if [[ "$run_id" -lt "$GITHUB_RUN_ID" && ( "$state" == "queued" || "$state" == "in_progress" ) ]]; then
-              gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/cancel" >/dev/null || true
-            fi
-          done
-  build-and-test:
-    name: 編譯、瀏覽器試玩與視覺驗收
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 15
     permissions:
       contents: read
       pages: write
@@ -52,106 +26,30 @@ jobs:
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
         run: npm install --no-audit --no-fund
-      - name: 單元測試
-        run: npm test
       - name: 建置網頁
         env:
           VITE_XTANK_PUBLIC_WSS_URL: ${{ vars.XTANK_PUBLIC_WSS_URL }}
         run: |
           npm run build:web
           printf '%s\n' "$GITHUB_SHA" > dist/version.txt
-      - name: 安裝測試用 Chromium
-        run: |
-          npm install --no-save --no-audit --no-fund playwright
-          npx playwright install --with-deps --only-shell chromium
-      - name: 實際啟動網頁並操作遊戲
-        run: npm run test:web
-      - name: 武器、道具與 NPC 實戰驗收
-        run: node scripts/web-features.cjs
-      - name: 三模式、五地圖、八車與 AI 房實際操作
-        run: node scripts/web-local-complete.cjs
-      - name: 公開網站免登入遊客 AI 練習
-        run: node scripts/web-public-guest.cjs
-      - name: 顯示可核對的實際道具配裝截圖
-        if: always()
-        run: |
-          if [ -f test-results/guest-item-slots.jpg ]; then
-            node -e "const fs=require('fs');console.log('XTANK_GEAR_JPEG_BASE64='+fs.readFileSync('test-results/guest-item-slots.jpg').toString('base64'))"
-          else
-            echo 'XTANK_SCREENSHOT_MISSING: browser screenshot not produced'
-          fi
-      - name: 留存測試截圖
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: xtank-web-play-test
-          path: |
-            test-results/
-            feature-results/
-            acceptance-results/
-          if-no-files-found: ignore
       - name: 啟用及設定 GitHub Pages
-        if: github.ref == 'refs/heads/main'
         uses: actions/configure-pages@v5
         with:
           enablement: true
       - name: 上傳網站
-        if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist
           name: github-pages-${{ github.run_attempt }}
-  visual-qa:
-    name: 八車與五地圖視覺獨立驗收（不阻塞網站發布）
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    permissions:
-      contents: read
-    steps:
-      - name: 取得相同版本
-        uses: actions/checkout@v4
-      - name: 安裝 Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: 安裝依賴與建置
-        env:
-          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
-        run: |
-          npm install --no-audit --no-fund
-          npm run build:web
-      - name: 安裝 Chromium
-        run: |
-          npm install --no-save --no-audit --no-fund playwright
-          npx playwright install --with-deps --only-shell chromium
-      - name: 八種坦克與五張地圖視覺截圖（候選驗收素材）
-        run: node scripts/web-visual.cjs
-      - name: 保存坦克四方向、五圖雙解析度截圖
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: xtank-art-candidate-evidence
-          path: visual-results/
-          if-no-files-found: warn
-  prune-obsolete-runs:
-    name: 清除已取消及無驗收成果的過期 Runs
-    if: github.ref == 'refs/heads/main' && (inputs.prune_runs == true || contains(github.event.head_commit.message, '[prune-runs]'))
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
-    permissions:
-      contents: read
-      actions: write
-    steps:
-      - uses: actions/checkout@v4
-      - name: 清理舊 Runs（保留有效驗收與部署紀錄）
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/prune-actions-runs.py
   deploy:
     if: github.ref == 'refs/heads/main'
-    name: 確認網站成品可見並發布 Pages
-    needs: build-and-test
+    name: 發布正式網頁
+    needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: xtank-pages-production
+      cancel-in-progress: false
     permissions:
       contents: read
       actions: read
@@ -165,16 +63,16 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: 確認沒有更新的網站程式或測試
+      - name: 防止舊版本覆蓋最新網站
         id: freshness
         run: |
           git fetch --no-tags origin main --quiet
           if git merge-base --is-ancestor "$GITHUB_SHA" origin/main &&
-             git diff --quiet "$GITHUB_SHA" origin/main -- index.html src/ package.json vite.config.js scripts/ test/ .github/workflows/pages.yml; then
+             git diff --quiet "$GITHUB_SHA" origin/main -- index.html src/ package.json package-lock.json vite.config.js public/ .github/workflows/pages.yml; then
             echo "current=true" >> "$GITHUB_OUTPUT"
           else
             echo "current=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Skipping stale Pages artifact: game code or QA changed after ${GITHUB_SHA}"
+            echo "::notice::Skipping stale Pages artifact: website source changed after ${GITHUB_SHA}"
           fi
       - name: 等待 Pages Artifact 在 Actions API 可見
         if: steps.freshness.outputs.current == 'true'
@@ -202,35 +100,3 @@ jobs:
         uses: actions/deploy-pages@v4
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
-      - name: 驗證正式網站已更新至本次版本
-        if: steps.freshness.outputs.current == 'true'
-        env:
-          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
-        run: |
-          for attempt in $(seq 1 24); do
-            version=$(curl -fsSL --max-time 15 "${PAGE_URL%/}/version.txt?sha=$GITHUB_SHA&try=$attempt" || true)
-            if [ "$version" = "$GITHUB_SHA" ]; then
-              echo "Public website version verified: $version"
-              exit 0
-            fi
-            sleep 5
-          done
-          echo "::error::Public website does not serve the deployed commit"
-          exit 1
-      - name: 正式網站登入首頁瀏覽器驗收
-        if: steps.freshness.outputs.current == 'true'
-        env:
-          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
-          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
-        run: |
-          npm ci --no-audit --no-fund || npm install --no-audit --no-fund
-          npm install --no-save --no-audit --no-fund playwright
-          npx playwright install --with-deps --only-shell chromium
-          node scripts/web-live-login.cjs
-      - name: 保存正式網站截圖
-        if: always() && steps.freshness.outputs.current == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: xtank-live-login
-          path: live-results/
-          if-no-files-found: warn

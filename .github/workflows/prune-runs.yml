@@ -1,0 +1,20 @@
+name: XTANK 清理舊執行紀錄（手動）
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  prune-obsolete-runs:
+    name: 清除已取消及無驗收成果的過期 Runs
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: 清理舊 Runs（保留有效驗收與部署紀錄）
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/prune-actions-runs.py

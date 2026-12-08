@@ -2,6 +2,9 @@
 
 <!-- XTANK_PROGRESS_START -->
 
+- **2026-12-08 使用者指定：發布與驗收完全分離。** MAIN 網頁更新僅建置、上傳與發布（`pages.yml`），不執行單元、瀏覽器、實戰、視覺驗收；測試另發手動 Run（`acceptance.yml`，可選 core/full/visual/live 及指定 commit），測試失敗不阻擋發布，不修改正式網站。測試檔更新不觸發發布；進階矩陣與耐久測試保留手動執行，歷史清理也獨立手動。保留建置失敗阻止發布、Artifact 可用性確認及防止舊版覆蓋新版。原七項功能版本 `2b64ede` 已由 [#47851389932](https://github.com/hub-google/Xtank/actions/runs/47851389932) 實際完成發布與瀏覽器驗收；新拆分流程待本次 Run 確認。
+
+
 - **七項功能驗收續進度：** [Run #47850553530](https://github.com/hub-google/Xtank/actions/runs/47850553530) 單元測試 **1258/1258 PASS**、網頁建置成功；瀏覽器流程因舊 fixture 仍提供帳號共用點數、未提供每車升級點而停在升級按鈕。已更新 fixture：新車 1 級零點、模擬後端發 100 XP 升 2 級後可升級，並新增點擊聊天室名字／自己戰績、設定入口／Space／畫面模式、房間顏色與 XP HUD 的瀏覽器驗收。程式版本 `2b64ede7ed3b213ec7ecafa5ad38a8bcdce729ba`，[最新 Run #47851389932](https://github.com/hub-google/Xtank/actions/runs/47851389932) 執行中。真實 Supabase QA 交易驗證：兩車經驗隔離、259081 XP 精確升級、重複結算不重複發放、配點扣除、公開戰績 RPC 均通過，交易已回滾且無 QA 車／戰局殘留；匿名不可讀戰績、登入者可讀、客戶端不可發正式獎勵。尚未完成最新瀏覽器實戰及 Pages 發布驗收，不得標成已正式交付。
 
 
