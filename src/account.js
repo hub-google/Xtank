@@ -39,7 +39,7 @@ let session=null, dashboard=null, catalog=null, tab='home',busy=false,rankMode='
 const localQaGuest=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&new URLSearchParams(location.search).get('qa_guest')==='1';
 let qaGuest=localQaGuest;
 let vehicles=[],vehiclePoints=0,activeVehicle=null,focusVehicleId=null,rosterPage=0;
-let rosterDraftKind='X',rosterPreviewKind=null,rosterNicknameDraft=null;
+let rosterDraftKind='X',rosterCreating=false,rosterNicknameDraft=null;
 let recovery=parseRecoveryCallback(window.location.hash);
 if(recovery)history.replaceState(null,'',location.pathname+location.search);
 try{session=JSON.parse(localStorage.getItem(storeKey)||'null')}catch{session=null}
@@ -81,7 +81,7 @@ overlay.addEventListener('click',e=>{if(e.target===overlay)hide()});
 window.addEventListener('keydown',e=>{if(e.code==='Escape'&&!overlay.hidden){hide();e.stopPropagation()}} ,true);
 let accountEpoch=0,reloadSerial=0,sessionStorageWritable=true;
 function saveSession(v,persist=true){
- if(!v||session?.user?.id!==v.user?.id){accountEpoch++;activeVehicle=null;vehicles=[];vehiclePoints=0;focusVehicleId=null;rosterPage=0;rosterDraftKind='X';rosterPreviewKind=null;rosterNicknameDraft=null;dashboard=null;catalog=null;}
+ if(!v||session?.user?.id!==v.user?.id){accountEpoch++;activeVehicle=null;vehicles=[];vehiclePoints=0;focusVehicleId=null;rosterPage=0;rosterDraftKind='X';rosterCreating=false;rosterNicknameDraft=null;dashboard=null;catalog=null;}
  session=v;if(persist){try{if(v)localStorage.setItem(storeKey,JSON.stringify(v));else localStorage.removeItem(storeKey);sessionStorageWritable=true;}catch{sessionStorageWritable=false;}}
  document.dispatchEvent(new CustomEvent('xtank-auth-changed'));
 }
@@ -723,29 +723,28 @@ function gate(){
 const attrs=[['speed','速度'],['attack','攻擊'],['defense','防禦'],['energy','護盾'],['collision','碰撞傷害']];
 const typeNames={X:'均衡型',D:'重裝型',M:'撞擊型',R:'極速型',H:'高速型',A:'雷達型',O:'重盾型',S:'隱形型'};
 function rosterView(){
+ if(rosterCreating){vehicleCreateView();return;}
  const owned=(kind,id)=>dashboard.inventory.some(v=>v[kind]===id&&Number(v.quantity)>0);
  const eq=(v)=>'<details><summary>裝備設定</summary><form data-equip="'+v.vehicle_id+'"><strong>武器（至少一種）</strong><div class="vehicle-equip">'+catalog.weapons.filter(x=>['hurricane','death_knight','vulcan','plasma','emp'].includes(x.weapon_id)||owned('weapon_id',x.weapon_id)).map(x=>'<label><input type="checkbox" name="weapon" value="'+escaped(x.weapon_id)+'" '+(v.weapons.includes(x.weapon_id)?'checked':'')+'>'+escaped(x.display_name)+'</label>').join('')+'</div><strong>道具</strong><div class="vehicle-equip">'+catalog.items.filter(x=>owned('item_id',x.item_id)&&GUEST_ITEMS.some(([id])=>id===x.item_id)).map(x=>'<label><input type="checkbox" name="item" value="'+escaped(x.item_id)+'" '+(v.items.includes(x.item_id)?'checked':'')+'>'+escaped(x.display_name)+'</label>').join('')+'</div><button type="submit">儲存裝備</button></form></details>';
  const focused=vehicles.find(v=>v.vehicle_id===focusVehicleId)||vehicles.find(v=>v.vehicle_id===activeVehicle?.vehicle_id)||vehicles[0]||null;
  if(focused)focusVehicleId=focused.vehicle_id;
- const ownedTypes=new Set(vehicles.map(v=>v.tank_id));
- const entries=[...vehicles.map(vehicle=>({vehicle})),...Object.keys(TANKS).filter(kind=>!ownedTypes.has(kind)).map(kind=>({kind}))];
+ const entries=vehicles;
  const pages=Math.max(1,Math.ceil(entries.length/4));rosterPage=Math.max(0,Math.min(rosterPage,pages-1));
  const visible=entries.slice(rosterPage*4,rosterPage*4+4);
- const previewKind=rosterPreviewKind||focused?.tank_id||rosterDraftKind;
+ const previewKind=focused?.tank_id;
  const profileName=dashboard.profile.display_name||'';
  const nickname=rosterNicknameDraft??(/^Player-[0-9a-f]{8}$/i.test(profileName)?'':profileName);
  const enterFor=v=>'<button id="rosterEnter" type="button" class="vehicle-enter" '+(v?'data-enter="'+v.vehicle_id+'"':'disabled')+'>'+(v?(activeVehicle?.vehicle_id===v.vehicle_id?'返回大廳':'使用 '+escaped(v.tank_id)+'-TANK 登入遊戲'):'請先建立並選擇坦克')+'</button>';
- const card=v=>'<button type="button" class="vehicle-card '+(!rosterPreviewKind&&v.vehicle_id===focused?.vehicle_id?'is-focused':'')+'" data-focus-vehicle="'+v.vehicle_id+'"><span class="vehicle-thumb" data-tank-thumb="'+escaped(v.tank_id)+'"><span class="vehicle-letter">'+escaped(v.tank_id)+'</span></span><span class="vehicle-card-label"><strong>'+escaped(v.tank_id)+'-TANK</strong><small>'+('LV. '+(v.level||1)+' · '+(v.is_selected?'已選用':'待命'))+'</small></span></button>';
- const example=k=>'<button type="button" class="vehicle-card vehicle-card-sample '+(rosterPreviewKind===k?'is-preview':'')+'" data-preview-tank="'+k+'"><span class="vehicle-thumb" data-tank-thumb="'+k+'"><span class="vehicle-letter">'+k+'</span></span><span class="vehicle-card-label"><strong>'+k+'-TANK</strong><small>尚未建立 · 點選型號</small></span></button>';
- const cards=visible.map(entry=>entry.vehicle?card(entry.vehicle):example(entry.kind)).join('');
- const pager='<div class="vehicle-page-buttons"><button type="button" data-roster-page="previous" '+(rosterPage===0?'disabled':'')+'>◀ 上一頁</button><span>'+(rosterPage+1)+' / '+pages+'</span><button type="button" data-roster-page="next" '+(rosterPage===pages-1?'disabled':'')+'>下一頁 ▶</button></div>';
+ const card=v=>'<button type="button" class="vehicle-card '+(v.vehicle_id===focused?.vehicle_id?'is-focused':'')+'" data-focus-vehicle="'+v.vehicle_id+'"><span class="vehicle-thumb" data-tank-thumb="'+escaped(v.tank_id)+'"><span class="vehicle-letter">'+escaped(v.tank_id)+'</span></span><span class="vehicle-card-label"><strong>'+escaped(v.tank_id)+'-TANK</strong><small>'+('LV. '+(v.level||1)+' · '+(v.is_selected?'已選用':'待命'))+'</small></span></button>';
+ const cards=visible.map(card).join('');
+ const pager=pages>1?'<div class="vehicle-page-buttons"><button type="button" data-roster-page="previous" '+(rosterPage===0?'disabled':'')+'>◀ 上一頁</button><span>'+(rosterPage+1)+' / '+pages+'</span><button type="button" data-roster-page="next" '+(rosterPage===pages-1?'disabled':'')+'>下一頁 ▶</button></div>':'';
 
  const detailFor=focused=>{
   const t=TANKS[focused?.tank_id||'X'],u=focused?.upgrades||{},xp=xpProgress(focused?.total_xp||0);
   return focused?'<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><h2 style="margin:0">'+escaped(focused.tank_id)+'-TANK</h2><button type="button" data-delete-vehicle="'+escaped(focused.vehicle_id)+'" style="background:#63292b;color:#fff;border:1px solid #bd6a6a;padding:7px 12px;border-radius:4px;cursor:pointer">刪除坦克</button></div><p class="vehicle-type">'+escaped(focused.tank_id)+'-TANK / '+typeNames[focused.tank_id]+'</p><p>LV. '+xp.level+' / 999　可用升級點：'+(focused.unspent_points||0)+'</p><progress max="100" value="'+xp.percent+'" aria-label="經驗值"></progress><p>'+ (xp.required?xp.current+' / '+xp.required+' XP':'已達最高等級')+'</p><div class="vehicle-metrics"><div><small>裝甲</small><strong>'+t.hp+'</strong></div><div><small>護盾</small><strong>'+Math.round(t.shield*(1+.02*effectiveUpgrade(u.energy||0)))+'</strong></div><div><small>速度 m/s</small><strong>'+(t.speed*(1+.015*effectiveUpgrade(u.speed||0))).toFixed(2)+'</strong></div></div><h3>屬性升級</h3>'+attrs.map(([k,n])=>'<div class="upgrade-line"><span>'+n+'</span><div class="upgrade-meter"><i style="width:'+((u[k]||0)/998*100)+'%"></i></div><small>'+ (u[k]||0)+'/998</small><button type="button" data-upgrade="'+focused.vehicle_id+':'+k+'" aria-label="升級'+n+'" '+((focused.unspent_points||0)<=0||(u[k]||0)>=998?'disabled':'')+'>＋</button></div>').join('')+eq(focused):'<h2>建立坦克</h2><p>選擇型號即可建立。遊戲中使用帳號暱稱。</p>';
  };
- content.innerHTML='<div class="classic-roster-screen"><div class="classic-window-title">選擇戰車</div><div class="vehicle-header"><div><h2>選擇坦克</h2></div><span>每台坦克獨立成長 <b>最高 999 級</b></span><div class="roster-login-actions"><label>玩家暱稱<input id="rosterNickname" maxlength="24" minlength="3" autocomplete="nickname" value="'+escaped(nickname)+'" placeholder="輸入遊戲暱稱"></label><div id="rosterEnterSlot">'+enterFor(rosterPreviewKind?null:focused)+'</div></div><button id="vehicleLogout" type="button">登出</button></div><div class="vehicle-stage"><aside class="vehicle-sidebar"><div class="vehicle-roster-heading"><h3>我的坦克 <span>'+vehicles.length+' / 20</span></h3>'+pager+'</div><div class="vehicle-list">'+cards+'</div><form id="vehicleCreate" class="vehicle-create"><h3>建立坦克</h3><label>型號<select name="tank_id">'+Object.keys(TANKS).map(k=>'<option value="'+k+'" '+(k===rosterDraftKind?'selected':'')+'>'+k+'-TANK · '+typeNames[k]+'</option>').join('')+'</select></label><button type="submit" '+(vehicles.length>=20?'disabled':'')+'>建立坦克</button></form></aside><section class="vehicle-showcase"><div class="classic-roster-logo"><strong>X TANK</strong><small>ONLINE</small></div><h2>'+escaped(previewKind)+'-TANK</h2><div id="rosterPreview" class="xtank-garage-preview" aria-label="3D 坦克預覽"></div><p>拖曳模型旋轉</p></section><aside class="vehicle-detail">'+detailFor(rosterPreviewKind?null:focused)+'</aside></div><div class="classic-roster-bottom-grid" aria-hidden="true"></div></div>';
- try{disposeGaragePreview=mountGaragePreview($('#rosterPreview'),previewKind,()=>{},content.querySelectorAll('[data-tank-thumb]'));const sel=$('#rosterPreview select');if(sel)sel.hidden=true;}catch(e){$('#rosterPreview').textContent='3D 預覽暫時無法載入';}
+ content.innerHTML='<div class="classic-roster-screen"><div class="classic-window-title">選擇戰車</div><div class="vehicle-header"><div><h2>選擇坦克</h2></div><span>每台坦克獨立成長 <b>最高 999 級</b></span><div class="roster-login-actions"><label>玩家暱稱<input id="rosterNickname" maxlength="24" minlength="3" autocomplete="nickname" value="'+escaped(nickname)+'" placeholder="輸入遊戲暱稱"></label><div id="rosterEnterSlot">'+enterFor(focused)+'</div></div><button id="vehicleLogout" type="button">登出</button></div><div class="vehicle-stage"><aside class="vehicle-sidebar"><div class="vehicle-roster-heading"><h3>我的坦克 <span>'+vehicles.length+' / 20</span></h3>'+pager+'</div><div class="vehicle-list">'+(cards||'<p class="vehicle-empty">目前沒有坦克，請按「建立坦克」選擇第一台戰車。</p>')+'</div><div class="vehicle-create-launch"><button id="vehicleCreateOpen" type="button" '+(vehicles.length>=20?'disabled':'')+'>＋ 建立坦克</button>'+(vehicles.length>=20?'<p>已達 20 台上限</p>':'')+'</div></aside><section class="vehicle-showcase"><div class="classic-roster-logo"><strong>X TANK</strong><small>ONLINE</small></div><h2>'+(focused?escaped(previewKind)+'-TANK':'尚未持有坦克')+'</h2>'+(focused?'<div id="rosterPreview" class="xtank-garage-preview" aria-label="3D 坦克預覽"></div><p>拖曳模型旋轉</p>':'<p>建立坦克後即可在此預覽。</p>')+'</section><aside class="vehicle-detail">'+detailFor(focused)+'</aside></div><div class="classic-roster-bottom-grid" aria-hidden="true"></div></div>';
+ if(focused){try{disposeGaragePreview=mountGaragePreview($('#rosterPreview'),previewKind,()=>{},content.querySelectorAll('[data-tank-thumb]'));const sel=$('#rosterPreview select');if(sel)sel.hidden=true;}catch(e){$('#rosterPreview').textContent='3D 預覽暫時無法載入';}}
  const showPreviewKind=kind=>{
   const select=$('#rosterPreview select');
   if(select){select.value=kind;select.dispatchEvent(new Event('change'));}
@@ -755,10 +754,9 @@ function rosterView(){
  ownedCards.forEach(button=>button.onclick=()=>{
   const next=vehicles.find(v=>v.vehicle_id===button.dataset.focusVehicle);
   if(!next)return;
-  focusVehicleId=next.vehicle_id;rosterPreviewKind=null;
+  focusVehicleId=next.vehicle_id;
   $('#rosterEnterSlot').innerHTML=enterFor(next);bindDetailActions($('#rosterEnterSlot'));
   ownedCards.forEach(card=>card.classList.toggle('is-focused',card===button));
-  content.querySelectorAll('[data-preview-tank].is-preview').forEach(card=>card.classList.remove('is-preview'));
   // Keep the focused button and mounted WebGL context. The native chooser
   // replaces only the model and its framing at the current comparison angle.
   showPreviewKind(next.tank_id);
@@ -766,22 +764,13 @@ function rosterView(){
   detail.innerHTML=detailFor(next);
   bindDetailActions(detail);
  });
- content.querySelectorAll('[data-preview-tank]').forEach(btn=>btn.onclick=()=>{const sel=$('#vehicleCreate select');if(!sel)return;sel.value=btn.dataset.previewTank;sel.dispatchEvent(new Event('change',{bubbles:true}));content.querySelectorAll('[data-preview-tank]').forEach(b=>b.classList.toggle('is-preview',b===btn));});
  content.querySelectorAll('[data-roster-page]').forEach(btn=>btn.onclick=()=>{rosterPage=Math.max(0,Math.min(pages-1,rosterPage+(btn.dataset.rosterPage==='next'?1:-1)));draw();});
  $('#rosterNickname').oninput=e=>{rosterNicknameDraft=e.target.value;};
- $('#vehicleCreate select').onchange=e=>{
-  rosterDraftKind=e.target.value;rosterPreviewKind=rosterDraftKind;
-  ownedCards.forEach(card=>card.classList.remove('is-focused'));
-  content.querySelectorAll('[data-preview-tank]').forEach(b=>b.classList.toggle('is-preview',b.dataset.previewTank===rosterDraftKind));
-  showPreviewKind(rosterDraftKind);
-  $('#rosterEnterSlot').innerHTML=enterFor(null);
-  content.querySelector('.vehicle-detail').innerHTML=detailFor(null);
- };
- $('#vehicleCreate').onsubmit=e=>{e.preventDefault();const kind=e.target.elements.tank_id.value;if(vehicles.length>=20){msg('每個帳號最多建立 20 台坦克');return;}run(async()=>{const existing=new Set(vehicles.map(v=>v.vehicle_id));const result=await vehicleRpc('create',{name:kind+'-TANK',tank_id:kind});await reload();const index=vehicles.findIndex(v=>v.vehicle_id===result?.vehicle_id||!existing.has(v.vehicle_id));if(index>=0){focusVehicleId=vehicles[index].vehicle_id;rosterPage=Math.floor(index/4);}rosterPreviewKind=null;draw();msg('坦克已建立')})};
+ $('#vehicleCreateOpen').onclick=()=>{if(vehicles.length>=20)return;rosterDraftKind='X';rosterCreating=true;draw();};
  $('#vehicleLogout').onclick=()=>run(async()=>{const token=await getToken().catch(()=>null);if(token)await rest('/auth/v1/logout?scope=local',{method:'POST',token}).catch(()=>{});saveSession(null);dashboard=null;catalog=null;tab='home';draw();});
  function bindDetailActions(scope){
   scope.querySelectorAll('[data-enter]').forEach(btn=>btn.onclick=()=>run(async()=>{const id=btn.dataset.enter;const nickname=$('#rosterNickname').value.trim();if(nickname.length<3||nickname.length>24){$('#rosterNickname').focus();msg('請輸入 3 至 24 字的玩家暱稱');return;}if(nickname!==dashboard.profile.display_name){await rpc('rename',{name:nickname});}rosterNicknameDraft=null;await vehicleRpc('select',{vehicle_id:id});activeVehicle=vehicles.find(v=>v.vehicle_id===id);await reload();if(!activeVehicle)throw Error('坦克未選取');gate();hide();document.dispatchEvent(new CustomEvent('xtank-vehicle-entered'));}));
-  scope.querySelectorAll('[data-delete-vehicle]').forEach(btn=>btn.onclick=()=>{const id=btn.dataset.deleteVehicle,v=vehicles.find(x=>x.vehicle_id===id);if(!v)return;if(!confirm('確定刪除 '+v.tank_id+'-TANK（LV. '+(v.level||1)+'）？這台坦克的等級、經驗及升級點將無法恢復；帳號金幣、背包與歷史戰績不受影響。'))return;run(async()=>{await vehicleRpc('delete',{vehicle_id:id});if(activeVehicle?.vehicle_id===id){activeVehicle=null;document.dispatchEvent(new CustomEvent('xtank-auth-changed'));}if(focusVehicleId===id)focusVehicleId=null;rosterPreviewKind=null;await reload();msg('坦克已刪除');});});
+  scope.querySelectorAll('[data-delete-vehicle]').forEach(btn=>btn.onclick=()=>{const id=btn.dataset.deleteVehicle,v=vehicles.find(x=>x.vehicle_id===id);if(!v)return;if(!confirm('確定刪除 '+v.tank_id+'-TANK（LV. '+(v.level||1)+'）？這台坦克的等級、經驗及升級點將無法恢復；帳號金幣、背包與歷史戰績不受影響。'))return;run(async()=>{await vehicleRpc('delete',{vehicle_id:id});if(activeVehicle?.vehicle_id===id){activeVehicle=null;document.dispatchEvent(new CustomEvent('xtank-auth-changed'));}if(focusVehicleId===id)focusVehicleId=null;await reload();msg('坦克已刪除');});});
   scope.querySelectorAll('[data-upgrade]').forEach(btn=>btn.onclick=()=>run(async()=>{const [id,attribute]=btn.dataset.upgrade.split(':');await vehicleRpc('upgrade',{vehicle_id:id,attribute});await reload();msg('升級成功');}));
   scope.querySelectorAll('[data-equip]').forEach(form=>form.onsubmit=e=>{
    e.preventDefault();
@@ -797,6 +786,18 @@ function rosterView(){
  }
  bindDetailActions(content.querySelector('.vehicle-detail'));
  bindDetailActions($('#rosterEnterSlot'));
+}
+
+function vehicleCreateView(){
+ const kinds=Object.keys(TANKS);
+ if(!kinds.includes(rosterDraftKind))rosterDraftKind=kinds[0];
+ const options=kinds.map(k=>'<button type="button" class="vehicle-card '+(k===rosterDraftKind?'is-focused':'')+'" data-create-kind="'+k+'" aria-pressed="'+(k===rosterDraftKind)+'"><span class="vehicle-thumb" data-tank-thumb="'+k+'"><span class="vehicle-letter">'+k+'</span></span><span class="vehicle-card-label"><strong>'+k+'-TANK</strong><small>'+typeNames[k]+'</small></span></button>').join('');
+ const description=k=>{const t=TANKS[k];return '<h2>'+k+'-TANK · '+typeNames[k]+'</h2><div class="vehicle-metrics"><div><small>裝甲</small><strong>'+t.hp+'</strong></div><div><small>護盾</small><strong>'+t.shield+'</strong></div><div><small>速度 m/s</small><strong>'+t.speed+'</strong></div></div>';};
+ content.innerHTML='<div class="classic-roster-screen classic-create-screen"><div class="classic-window-title">建立坦克</div><div class="vehicle-header"><h2>選擇新坦克型號</h2><span>全部 '+kinds.length+' 種型號 · 已持有 '+vehicles.length+' / 20 台</span><button id="vehicleCreateCancel" type="button">返回我的坦克</button></div><div class="vehicle-stage"><aside class="vehicle-sidebar"><div class="vehicle-roster-heading"><h3>可建立的坦克</h3></div><div class="vehicle-list">'+options+'</div></aside><section class="vehicle-showcase"><div class="classic-roster-logo"><strong>X TANK</strong><small>ONLINE</small></div><h2 id="createPreviewTitle">'+rosterDraftKind+'-TANK</h2><div id="rosterPreview" class="xtank-garage-preview" aria-label="新坦克 3D 預覽"></div><p>拖曳模型旋轉</p></section><aside class="vehicle-detail"><div id="createKindDetail">'+description(rosterDraftKind)+'</div><form id="vehicleCreate" class="vehicle-create-confirm"><button type="submit" '+(vehicles.length>=20?'disabled':'')+'>確認建立 '+rosterDraftKind+'-TANK</button></form></aside></div></div>';
+ try{disposeGaragePreview=mountGaragePreview($('#rosterPreview'),rosterDraftKind,()=>{},content.querySelectorAll('[data-tank-thumb]'));const select=$('#rosterPreview select');if(select)select.hidden=true;}catch(e){$('#rosterPreview').textContent='3D 預覽暫時無法載入';}
+ $('#vehicleCreateCancel').onclick=()=>{if(busy)return;rosterCreating=false;draw();};
+ content.querySelectorAll('[data-create-kind]').forEach(btn=>btn.onclick=()=>{rosterDraftKind=btn.dataset.createKind;for(const card of content.querySelectorAll('[data-create-kind]')){const selected=card===btn;card.classList.toggle('is-focused',selected);card.setAttribute('aria-pressed',String(selected));}const select=$('#rosterPreview select');if(select){select.value=rosterDraftKind;select.dispatchEvent(new Event('change'));}$('#createPreviewTitle').textContent=rosterDraftKind+'-TANK';$('#createKindDetail').innerHTML=description(rosterDraftKind);$('#vehicleCreate button').textContent='確認建立 '+rosterDraftKind+'-TANK';});
+ $('#vehicleCreate').onsubmit=e=>{e.preventDefault();if(vehicles.length>=20){msg('每個帳號最多建立 20 台坦克');return;}const kind=rosterDraftKind;run(async()=>{const existing=new Set(vehicles.map(v=>v.vehicle_id));const result=await vehicleRpc('create',{name:kind+'-TANK',tank_id:kind});rosterCreating=false;await reload();const index=vehicles.findIndex(v=>v.vehicle_id===result?.vehicle_id||!existing.has(v.vehicle_id));if(index>=0){focusVehicleId=vehicles[index].vehicle_id;rosterPage=Math.floor(index/4);}draw();msg('坦克已建立');});};
 }
 
 if(!qaGuest){gate();show();}else document.body.classList.remove('xtank-boot');
