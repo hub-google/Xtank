@@ -12,24 +12,70 @@ import {createSessionTokenProvider,createSharedTokenProvider} from './session-re
 const URL='https://fanffwnhkxpfhttylntw.supabase.co';
 const KEY='sb_publishable_fsrieSLUXlq-_WDpPY9K_w_eO-dN_jT';
 const storeKey='xtank_auth_session_v1';
-const purchaseKey='xtank_pending_purchase_v1';
-function pendingPurchaseId(playerId,offerId){
- const id=playerId+':'+offerId;
- let pending={};
- try{pending=JSON.parse(localStorage.getItem(purchaseKey)||'{}')||{}}catch{}
- // Only reuse a still-pending ID for precisely the same player and offer.
- const existing=pending[id];
- if(typeof existing==='string'&&/^[0-9a-f-]{36}$/i.test(existing))return existing;
- const key=crypto.randomUUID();
- pending[id]=key;
- localStorage.setItem(purchaseKey,JSON.stringify(pending));
- return key;
+const shopStateKey='xtank_shop_state_v2';
+let shopSelectedOffer=null;
+function shopState(){
+ const id=dashboard?.profile?.player_id;
+ let all={};try{all=JSON.parse(localStorage.getItem(shopStateKey)||'{}')||{}}catch{}
+ return {all,id,state:all[id]||{cart:{},pending:null}};
 }
-function clearPendingPurchase(playerId,offerId,key){
- let pending={};
- try{pending=JSON.parse(localStorage.getItem(purchaseKey)||'{}')||{}}catch{}
- const id=playerId+':'+offerId;
- if(pending[id]===key){delete pending[id];localStorage.setItem(purchaseKey,JSON.stringify(pending));}
+function saveShopState(ctx){
+ if(!ctx.id)throw Error('尚未取得正式玩家帳號');
+ ctx.all[ctx.id]=ctx.state;localStorage.setItem(shopStateKey,JSON.stringify(ctx.all));
+}
+function shopLimit(o){return o.item_id==='level_potion'?Math.max(0,Math.ceil((999-(activeVehicle?.level||999))/5)):999;}
+function shopQty(raw,max=999){
+ const n=Number(raw);
+ if(String(raw).trim()===''||!Number.isInteger(n)||n<1||n>max)throw Error('購買數量必須為 1 至 '+max+' 的整數');
+ return n;
+}
+function shopOffer(id){return catalog?.offers?.find(o=>o.offer_id===id);}
+function shopName(o){return catalog.weapons.find(x=>x.weapon_id===o.weapon_id)?.display_name||catalog.items.find(x=>x.item_id===o.item_id)?.display_name||o.offer_key;}
+function shopLine(o,qty){return {offer_id:o.offer_id,quantity:shopQty(qty,shopLimit(o)),unit_price:Number(o.unit_price),currency_code:o.currency_code,pack_quantity:Number(o.quantity)};}
+function shopTotals(lines){
+ const totals={};for(const x of lines)totals[x.currency_code]=(totals[x.currency_code]||0)+x.unit_price*x.quantity;
+ return Object.entries(totals).map(([currency,total])=>total.toLocaleString('zh-TW')+' '+currency).join('／')||'0 COIN';
+}
+async function submitShop(lines,fromCart=false){
+ const ctx=shopState();
+ if(ctx.state.pending)throw Error('有未確認的結帳，請先按「確認上次結帳」');
+ if(!lines.length)throw Error('購物車沒有商品');
+ const vehicle=lines.some(x=>shopOffer(x.offer_id)?.item_id==='level_potion')?activeVehicle?.vehicle_id:null;
+ const details=lines.map(x=>{const o=shopOffer(x.offer_id);return shopName(o)+' × '+x.quantity+(x.pack_quantity>1?' 組（共 '+x.quantity*x.pack_quantity+' 件）':'');});
+ if(vehicle){const count=lines.filter(x=>shopOffer(x.offer_id)?.item_id==='level_potion').reduce((n,x)=>n+x.quantity,0);details.push('升級藥立即作用於 '+activeVehicle.tank_id+'-TANK：LV. '+activeVehicle.level+' → '+Math.min(999,activeVehicle.level+5*count));}
+ if(!confirm('確認購買\n'+details.join('\n')+'\n合計：'+shopTotals(lines)+'？')){msg('已取消購買，沒有扣款');return;}
+ ctx.state.pending={p_key:crypto.randomUUID(),p_lines:lines,p_vehicle_id:vehicle,fromCart};saveShopState(ctx);
+ await resumeShop();
+}
+async function resumeShop(){
+ const ctx=shopState(),p=ctx.state.pending;if(!p)return;
+ try{
+  const paid=await rpcNamed('xtank_shop_checkout',{p_key:p.p_key,p_lines:p.p_lines,p_vehicle_id:p.p_vehicle_id});
+  if(!paid?.ok)throw Error('結帳結果尚未確認');
+ }catch(e){
+  if(e.code==='P0001'||e.code==='22023'||e.code==='22P02'||e.code==='22003'){
+   ctx.state.pending=null;saveShopState(ctx);draw();
+   if(e.message==='OFFER_CHANGED'||e.message==='OFFER_UNAVAILABLE'){await reload().catch(()=>{});throw Error('商品價格或供應已變更，請重新確認購物車');}
+  }else draw();
+  throw e;
+ }
+ if(p.fromCart)for(const x of p.p_lines)delete ctx.state.cart[x.offer_id];
+ ctx.state.pending=null;saveShopState(ctx);draw();
+ try{await reload();msg('購買成功，金幣與物品已更新；可查看交易紀錄');}catch{msg('購買成功；帳號資料暫時未同步，請重新整理。');}
+}
+function renderShopCart(){
+ const root=$('#shopCart');if(!root)return;
+ const {state}=shopState(),pending=state.pending,entries=Object.entries(state.cart);
+ const rows=entries.map(([id,qty])=>{
+  const o=shopOffer(id),max=o?shopLimit(o):0;
+  return '<div class="shop-cart-row"><strong>'+escaped(o?shopName(o):'已下架商品')+'</strong><label>數量 <input aria-label="購物車 '+escaped(o?shopName(o):id)+' 數量" data-cart-qty="'+escaped(id)+'" type="number" min="1" max="'+Math.max(1,max)+'" step="1" value="'+escaped(qty)+'" '+(pending||!max?'disabled':'')+'></label><span>'+escaped(o?(Number(o.unit_price)*qty).toLocaleString('zh-TW')+' '+o.currency_code:'—')+'</span><button type="button" data-cart-remove="'+escaped(id)+'" '+(pending?'disabled':'')+'>移除</button></div>';
+ }).join('');
+ let lines=[],valid=true;try{lines=entries.map(([id,qty])=>{const o=shopOffer(id);if(!o)throw Error();return shopLine(o,qty);});}catch{valid=false;}
+ root.innerHTML='<h3>購物車（'+entries.length+' 種 / '+entries.reduce((n,[,q])=>n+Number(q),0)+' 組）</h3>'+(rows||'<p>購物車目前沒有商品</p>')+'<div class="shop-cart-total">合計：<strong>'+escaped(valid?shopTotals(lines):'請調整失效商品或數量')+'</strong></div>'+(pending?'<p>上次結帳尚未確認，請先確認結果，避免重複扣款。</p><button type="button" id="shopResume">確認上次結帳</button>':'<button type="button" id="shopCheckout" '+(!entries.length||!valid?'disabled':'')+'>全部結帳</button>');
+ root.querySelectorAll('[data-cart-qty]').forEach(el=>el.onchange=()=>{try{const ctx=shopState(),o=shopOffer(el.dataset.cartQty);if(ctx.state.pending||!o)return;ctx.state.cart[o.offer_id]=shopQty(el.value,shopLimit(o));saveShopState(ctx);renderShopCart();}catch(e){msg(e.message);renderShopCart();}});
+ root.querySelectorAll('[data-cart-remove]').forEach(el=>el.onclick=()=>{const ctx=shopState();if(ctx.state.pending)return;delete ctx.state.cart[el.dataset.cartRemove];saveShopState(ctx);renderShopCart();});
+ $('#shopCheckout')?.addEventListener('click',()=>run(async()=>{const entries=Object.entries(shopState().state.cart);await submitShop(entries.map(([id,qty])=>{const o=shopOffer(id);if(!o)throw Error('請移除已下架商品');return shopLine(o,qty);}),true);}));
+ $('#shopResume')?.addEventListener('click',()=>run(resumeShop));
 }
 const $=(selector,root=document)=>root.querySelector(selector);
 let statsTarget=null;
@@ -340,11 +386,11 @@ function panel(){
  const tiles=kind=>offers.map((o,i)=>({o,i})).filter(({o})=>(o.weapon_id?'weapon':'item')===kind).map(({o,i})=>`<button type="button" class="shop-tile" data-shop-select="${i}" data-shop-category="${kind}" title="${name(o)}" aria-pressed="false">${art(o)}<strong>${name(o)}</strong><small>${escaped(o.unit_price)} ${escaped(o.currency_code)}</small></button>`).join('')||'<p class="shop-no-stock">暫無商品</p>';
  const panels=offers.map((o,i)=>{
   const potion=o.item_id==='level_potion',item=lookup(o),w=WEAPONS[o.weapon_id],detail=[item?.category&&'類型：'+item.category,item?.cooldown_ms!=null&&'冷卻：'+item.cooldown_ms+' 毫秒',item?.max_stack!=null&&'堆疊上限：'+item.max_stack].filter(Boolean).join('／');
-  return `<article class="shop-detail" data-shop-detail="${i}" hidden><div class="shop-product-art">${art(o)}</div><h3>${name(o)}</h3><p>${potion?'購買後立即讓目前選用的坦克提升 5 級，並獲得對應升級點。不放入背包，最高 999 級。':escaped(detail||'詳情以遊戲內裝備欄為準')}</p>${potion?`<p><strong>目前坦克：${escaped(activeVehicle?.tank_id||'未選擇')}${activeVehicle?' · LV. '+(activeVehicle.level||1)+' → '+Math.min(999,(activeVehicle.level||1)+5):''}</strong></p>`:''}<dl>${w?`<dt>傷害</dt><dd>${w.damage}</dd><dt>射程</dt><dd>${w.mine?"接觸觸發":w.range+" m"}</dd><dt>冷卻</dt><dd>${w.cooldown} 秒</dd><dt>初始彈量</dt><dd>${w.ammo<0?"∞":w.ammo}</dd>${w.splash?`<dt>爆炸半徑</dt><dd>${w.splash} m</dd>`:""}`:""}<dt>單次獲得</dt><dd>${escaped(o.quantity)}</dd><dt>售價</dt><dd>${escaped(o.unit_price)} ${escaped(o.currency_code)}</dd></dl>${potion&&(!activeVehicle||activeVehicle.level>=999)?'<button type="button" class="shop-buy" disabled>未選坦克或已滿級</button>':button(potion?'購買並立即升級':'購買','buy:'+o.offer_id,'shop-buy')}</article>`;
+  return `<article class="shop-detail" data-shop-detail="${i}" hidden><div class="shop-product-art">${art(o)}</div><h3>${name(o)}</h3><p>${potion?'購買後立即讓目前選用的坦克提升 5 級，並獲得對應升級點。不放入背包，最高 999 級。':escaped(detail||'詳情以遊戲內裝備欄為準')}</p>${potion?`<p><strong>目前坦克：${escaped(activeVehicle?.tank_id||'未選擇')}${activeVehicle?' · LV. '+(activeVehicle.level||1)+' → '+Math.min(999,(activeVehicle.level||1)+5):''}</strong></p>`:''}<dl>${w?`<dt>傷害</dt><dd>${w.damage}</dd><dt>射程</dt><dd>${w.mine?"接觸觸發":w.range+" m"}</dd><dt>冷卻</dt><dd>${w.cooldown} 秒</dd><dt>初始彈量</dt><dd>${w.ammo<0?"∞":w.ammo}</dd>${w.splash?`<dt>爆炸半徑</dt><dd>${w.splash} m</dd>`:""}`:""}<dt>單次獲得</dt><dd>${escaped(o.quantity)}</dd><dt>售價</dt><dd>${escaped(o.unit_price)} ${escaped(o.currency_code)}</dd></dl>${potion&&(!activeVehicle||activeVehicle.level>=999)?'<button type="button" class="shop-buy" disabled>未選坦克或已滿級</button>':`<div class="shop-quantity-controls"><label>購買數量 <input data-shop-qty="${escaped(o.offer_id)}" type="number" min="1" max="${shopLimit(o)}" step="1" value="1" inputmode="numeric"></label><p>合計 <strong data-shop-subtotal>${escaped(o.unit_price)} ${escaped(o.currency_code)}</strong></p><div class="shop-purchase-buttons">${button('加入購物車','cartAdd:'+o.offer_id,'shop-add')}${button(potion?'購買並立即升級':'立即購買','buy:'+o.offer_id,'shop-buy')}</div></div>`}</article>`;
  }).join('');
  const inventory=(dashboard.inventory||[]).map(x=>{const item=catalog.weapons.find(v=>v.weapon_id===x.weapon_id)||catalog.items.find(v=>v.item_id===x.item_id);const label=escaped(item?.display_name||x.weapon_id||x.item_id||x.cosmetic_id),kind=x.weapon_id||x.item_id;return '<div class="shop-owned" title="'+label+'" aria-label="'+label+' × '+escaped(x.quantity)+'">'+(kind?equipmentIcon(kind):'<span class="shop-unknown-item">?</span>')+'<b>×'+escaped(x.quantity)+'</b><span class="shop-owned-caption">'+label+'</span></div>';}).join('')||'<p class="shop-owned-empty">目前沒有已購買物品</p>';
  const balance=dashboard.wallet.find(x=>x.currency_code==='COIN')?.balance??0;
- return `<div class="classic-shop-screen"><div class="classic-window-title">商城大廳</div><h2 class="classic-shop-heading">軍火商城</h2><div class="classic-shop"><section class="shop-catalog" aria-label="商品選擇"><div class="shop-tools"><label>商品分類 <select id="shopCategory"><option value="all">全部</option><option value="weapon">武器</option><option value="ammo">彈藥</option><option value="item">道具</option></select></label></div><section data-shop-group="weapon"><h4>武器</h4><div class="shop-tiles">${tiles('weapon')}</div></section><section data-shop-group="ammo"><h4>彈藥</h4><div class="shop-ammo-notice">目前沒有獨立上架的彈藥商品</div></section><section data-shop-group="item"><h4>道具</h4><div class="shop-tiles">${tiles('item')}</div></section></section><section class="shop-inspect"><div class="classic-shop-logo"><strong>X<span> TANK</span></strong><small>ONLINE</small><b>SHOP</b></div><h3>道具情報</h3>${panels}<p id="shopNoSelection"${offers.length?' hidden':''}>商店暫無上架商品</p><p class="classic-shop-sale-note">出售功能尚未開放，價格不會自行推算。</p></section><aside class="shop-inventory"><h3>個人持有物品</h3><div class="shop-owned-list">${inventory}</div><div class="shop-balance">金幣 <strong>${escaped(balance)}</strong></div></aside></div>${arsenalReference()}</div>`;
+ return `<div class="classic-shop-screen"><div class="classic-window-title">商城大廳</div><h2 class="classic-shop-heading">軍火商城</h2><div class="classic-shop"><section class="shop-catalog" aria-label="商品選擇"><div class="shop-tools"><label>商品分類 <select id="shopCategory"><option value="all">全部</option><option value="weapon">武器</option><option value="ammo">彈藥</option><option value="item">道具</option></select></label></div><section data-shop-group="weapon"><h4>武器</h4><div class="shop-tiles">${tiles('weapon')}</div></section><section data-shop-group="ammo"><h4>彈藥</h4><div class="shop-ammo-notice">目前沒有獨立上架的彈藥商品</div></section><section data-shop-group="item"><h4>道具</h4><div class="shop-tiles">${tiles('item')}</div></section></section><section class="shop-inspect"><div class="classic-shop-logo"><strong>X<span> TANK</span></strong><small>ONLINE</small><b>SHOP</b></div><h3>道具情報</h3>${panels}<p id="shopNoSelection"${offers.length?' hidden':''}>商店暫無上架商品</p><p class="classic-shop-sale-note">出售功能尚未開放，價格不會自行推算。</p></section><aside class="shop-inventory"><h3>個人持有物品</h3><div class="shop-owned-list">${inventory}</div><div class="shop-balance">金幣 <strong>${escaped(balance)}</strong></div><section id="shopCart" class="shop-cart" aria-label="購物車"></section></aside></div>${arsenalReference()}</div>`;
  }
  if(tab==='battleStats')return '<h2>玩家戰績</h2><form id="battleStatsSearch"><label>玩家暱稱 <input name="query" minlength="3" maxlength="24" required></label><button type="submit">搜尋玩家</button></form><div id="battleStatsResults"></div><div id="battleStatsBody">載入戰績…</div>';
  if(tab==='ledger')return `<h2>交易紀錄與歷史戰績</h2><p>以下皆由正式資料庫讀取，單機與自架 LAN 對戰不產生正式獎勵。</p><div id="xtankLedgerContent">正在讀取交易紀錄…</div>`;
@@ -454,10 +500,12 @@ function draw(){
  }
  if(tab==='shop'){
   const tiles=[...content.querySelectorAll('[data-shop-select]')],details=[...content.querySelectorAll('[data-shop-detail]')];
-  const selectShop=tile=>{tiles.forEach(t=>t.setAttribute('aria-pressed',String(t===tile)));details.forEach(d=>d.hidden=!tile||d.dataset.shopDetail!==tile.dataset.shopSelect);const empty=$('#shopNoSelection');if(empty){empty.hidden=Boolean(tile);if(!tile)empty.textContent=$('#shopCategory')?.value==='ammo'?'目前沒有獨立上架的彈藥商品':'商店暫無上架商品';}};
+  const selectShop=tile=>{shopSelectedOffer=tile?catalog.offers[Number(tile.dataset.shopSelect)]?.offer_id:null;tiles.forEach(t=>t.setAttribute('aria-pressed',String(t===tile)));details.forEach(d=>d.hidden=!tile||d.dataset.shopDetail!==tile.dataset.shopSelect);const empty=$('#shopNoSelection');if(empty){empty.hidden=Boolean(tile);if(!tile)empty.textContent=$('#shopCategory')?.value==='ammo'?'目前沒有獨立上架的彈藥商品':'商店暫無上架商品';}};
   tiles.forEach(t=>t.addEventListener('click',()=>selectShop(t)));
   $('#shopCategory')?.addEventListener('change',e=>{content.querySelectorAll('[data-shop-group]').forEach(g=>g.hidden=e.target.value!=='all'&&g.dataset.shopGroup!==e.target.value);selectShop(tiles.find(t=>e.target.value==='all'||t.dataset.shopCategory===e.target.value));});
-  selectShop(tiles[0]);
+  selectShop(tiles.find(t=>catalog.offers[Number(t.dataset.shopSelect)]?.offer_id===shopSelectedOffer)||tiles[0]);
+  details.forEach(d=>{const input=d.querySelector('[data-shop-qty]');if(!input)return;const o=shopOffer(input.dataset.shopQty);input.addEventListener('input',()=>{try{const q=shopQty(input.value,shopLimit(o));d.querySelector('[data-shop-subtotal]').textContent=(Number(o.unit_price)*q).toLocaleString('zh-TW')+' '+o.currency_code;}catch{d.querySelector('[data-shop-subtotal]').textContent='請輸入有效數量';}});});
+  renderShopCart();
  }
  if(tab==='friends')Promise.all([
    rpcNamed('xtank_social_api',{p_action:'list'}),
@@ -663,24 +711,15 @@ function draw(){
  }
  if(parts[0]==='tank'){const sel=$('#tankSelect');if(sel)sel.value=parts[1];hide();return}
  if(parts[0]==='upgrade')run(async()=>{await rpc('upgrade',{tank_id:parts[1],attribute:parts[2]});await reload();msg('坦克升級成功');return});
- if(parts[0]==='buy')run(async()=>{
-  const offer=catalog?.offers?.find(o=>o.offer_id===parts[1]);
-  if(!offer)throw Error('商品已下架或尚未載入');
-  const item=catalog.weapons.find(x=>x.weapon_id===offer.weapon_id)||
-    catalog.items.find(x=>x.item_id===offer.item_id);
-  const potion=offer.item_id==='level_potion',target=activeVehicle;
-  if(potion&&(!target||target.level>=999)){msg('請選擇尚未滿級的坦克');return;}
-  const effect=potion?'；'+target.tank_id+'-TANK LV. '+(target.level||1)+' → '+Math.min(999,(target.level||1)+5)+'，購買後立即生效':'';
-  if(!confirm('確定購買 '+(item?.display_name||offer.offer_key)+' × '+offer.quantity+
-    '，支付 '+offer.unit_price+' '+offer.currency_code+effect+'？')){msg('已取消購買，沒有扣款');return;}
-  const playerId=dashboard?.profile?.player_id;
-  if(!playerId)throw Error('尚未取得正式玩家帳號');
-  const key=pendingPurchaseId(playerId,parts[1]);
-  // Keep the same idempotency key across uncertain network responses and restarts.
-  // Only a confirmed paid order may clear it.
-  const paid=await rpc('buy',{offer_id:parts[1],quantity:1,key,...(potion?{vehicle_id:target.vehicle_id}:{})});
-  clearPendingPurchase(playerId,parts[1],key);
-  await reload();msg(potion?'升級藥購買成功：LV. '+paid.level_before+' → '+paid.level_after+'；可在交易紀錄查看':'購買成功，金幣與背包已更新；可在交易紀錄查看');return});
+ if(parts[0]==='cartAdd'||parts[0]==='buy')run(async()=>{
+  const o=shopOffer(parts[1]);if(!o)throw Error('商品已下架或尚未載入');
+  const input=b.closest('.shop-detail')?.querySelector('[data-shop-qty]');
+  const qty=shopQty(input?.value,shopLimit(o));
+  if(parts[0]==='buy'){await submitShop([shopLine(o,qty)]);return;}
+  const ctx=shopState();if(ctx.state.pending)throw Error('請先確認上次結帳');
+  ctx.state.cart[o.offer_id]=shopQty(Number(ctx.state.cart[o.offer_id]||0)+qty,shopLimit(o));
+  saveShopState(ctx);renderShopCart();msg('已加入購物車：'+shopName(o)+' × '+qty);
+ });
  }));
 }
 async function run(fn){
