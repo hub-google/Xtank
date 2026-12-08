@@ -3,15 +3,15 @@ import * as THREE from 'three';
 // Replace repeated, static decorative box meshes with per-material instances.
 // Preserve exact transforms, dimensions, materials and receiveShadow settings.
 // Only explicitly non-shadow-casting direct children are eligible.
-export function batchStaticBoxes(group){
+export function batchStaticBoxes(group,{includeShadowCasters=false}={}){
  const buckets=new Map();
  for(const node of group.children){
-  if(!node.isMesh||node.isInstancedMesh||node.castShadow||node.geometry.type!=='BoxGeometry'||Array.isArray(node.material)||node.children.length||!node.visible)continue;
+  if(!node.isMesh||node.isInstancedMesh||(node.castShadow&&!includeShadowCasters)||node.geometry.type!=='BoxGeometry'||Array.isArray(node.material)||node.children.length||!node.visible)continue;
   // Different UV orientations are different batches. The previous unit
   // box silently discarded the carefully rotated marble veins on chess tiles.
   const uv=node.geometry.getAttribute('uv');
   const uvKey=uv?Array.from(uv.array).join(','):'none';
-  const key=node.material.uuid+':'+node.receiveShadow+':'+uvKey;
+  const key=node.material.uuid+':'+node.receiveShadow+':'+node.castShadow+':'+uvKey;
   if(!buckets.has(key))buckets.set(key,[]);
   buckets.get(key).push(node);
  }
@@ -22,7 +22,7 @@ export function batchStaticBoxes(group){
   const uv=nodes[0].geometry.getAttribute('uv');
   if(uv)geometry.setAttribute('uv',uv.clone());
   const batch=new THREE.InstancedMesh(geometry,nodes[0].material,nodes.length);
-  batch.name='static-decoration-batch';batch.castShadow=false;batch.receiveShadow=nodes[0].receiveShadow;
+  batch.name='static-decoration-batch';batch.castShadow=nodes[0].castShadow;batch.receiveShadow=nodes[0].receiveShadow;
   const scale=new THREE.Matrix4(),matrix=new THREE.Matrix4();
   for(let i=0;i<nodes.length;i++){
    const node=nodes[i],p=node.geometry.parameters;
