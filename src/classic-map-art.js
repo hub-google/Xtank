@@ -72,7 +72,7 @@ export function createClassicObstacle(mapId,o){
     face(axis,sign,0,h*.84,span*.88,h*.029,dark,1);
    }
   }
-  const n=Math.max(2,Math.round(span/(seoul?7:5)));
+  const n=Math.max(2,Math.round(span/(seoul?7:coach?6:locomotive?9:5)));
   for(let j=0;j<n;j++){
    const x=span*((j+.5)/n-.5),panelW=span/n*.55;
    if(wall){
@@ -91,9 +91,11 @@ export function createClassicObstacle(mapId,o){
      face(axis,sign,x,h*.62,panelW*.97,h*.25,dark,1);
      face(axis,sign,x,h*.62,panelW*.79,h*.19,windowMat,2);
      face(axis,sign,x,h*.62,panelW*.035,h*.19,highlight,3);
+     face(axis,sign,x,h*.69,panelW*.70,h*.024,highlight,3);
     }
     if(locomotive&&axis==='z'){
      face(axis,sign,x,h*.36,panelW*.7,h*.08,highlight,1);
+     for(let k=-2;k<=2;k++)face(axis,sign,x,h*.47+k*h*.018,panelW*.69,h*.008,dark,2);
     }
     // Freight-car ribs, inset loading doors and lower steel chassis.
     if(!coach&&!locomotive){

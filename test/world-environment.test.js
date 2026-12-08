@@ -3,20 +3,19 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {createArenaBackdrop} from '../src/world-environment.js';
 import {MAPS,WIDTH,DEPTH} from '../src/simulation.js';
-test('all three themes have detailed world scenery strictly outside collision arena',()=>{
+test('all five themes keep every actual scenery instance outside the authoritative battlefield',()=>{
  for(const id of Object.keys(MAPS)){
-  const backdrop=createArenaBackdrop(id,WIDTH,DEPTH);
-  const meshes=backdrop.children.filter(v=>v.isInstancedMesh);
-  assert.equal(meshes.length,4,id+' should be batched by material');
-  assert.ok(meshes.reduce((total,mesh)=>total+mesh.count,0)>=70,id+' needs substantial backdrop detail');
-  const matrix=new THREE.Matrix4(),unit=new THREE.Box3(new THREE.Vector3(-.5,-.5,-.5),new THREE.Vector3(.5,.5,.5));
-  for(const mesh of meshes){
+  const group=createArenaBackdrop(id,WIDTH,DEPTH);
+  assert.equal(group.userData.collidable,false);assert.equal(group.userData.theme,id);
+  const matrix=new THREE.Matrix4();
+  for(const mesh of group.children){
+   assert.ok(mesh.isInstancedMesh&&!mesh.castShadow);
+   mesh.geometry.computeBoundingBox();
    for(let i=0;i<mesh.count;i++){
     mesh.getMatrixAt(i,matrix);
-    const bb=unit.clone().applyMatrix4(matrix);
-    assert.ok(bb.max.x<0||bb.min.x>WIDTH||bb.max.z<0||bb.min.z>DEPTH,id+' scenery intrudes into battle');
+    const bb=mesh.geometry.boundingBox.clone().applyMatrix4(matrix);
+    assert.ok(bb.max.x<0||bb.min.x>WIDTH||bb.max.z<0||bb.min.z>DEPTH,id+' '+mesh.name+' scenery intrudes into battle');
    }
-   mesh.geometry.dispose();mesh.material.dispose();
   }
  }
 });

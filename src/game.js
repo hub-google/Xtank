@@ -232,7 +232,7 @@ const levelGroup=new THREE.Group();scene.add(levelGroup);
 const boardSurround=mat(0x65462e,.31,.09);boardSurround.map=surfaceTexture('wood');
 const squareMaterials=[mat(0xe6d8b6,.25,.04),mat(0x514039,.29,.06)];
 const chessLacquer=surfaceTexture('chess');for(const material of squareMaterials)material.map=chessLacquer;
-const circuitFloor=mat(0x417d70,.5,.2);circuitFloor.map=surfaceTexture('circuit');circuitFloor.bumpMap=circuitFloor.map;circuitFloor.bumpScale=.012;
+const circuitFloor=applyMapFinish(mat(0x42654c,.53,.12),'pcb',{repeatX:16,repeatY:16,bump:.022});
 // Keep materials reused by the static arena and shared projectile definitions alive.
 const seoulFloor=applyMapFinish(mat(0xb4a797,.86),'stone',{repeatX:22,repeatY:22,bump:.08}),railwayFloor=applyMapFinish(mat(0x79736a,.92,.03),'gravel',{repeatX:32,repeatY:32,bump:.11});
 const permanentMaterials=new Set([wood,paper,bluePaper,steel,pencilMat,dark,...squareMaterials,boardSurround,circuitFloor,seoulFloor,railwayFloor]);
@@ -268,6 +268,8 @@ function buildLevel(mapId,obstacles){
   levelGroup.add(createMapSurfaceDetails(mapId,WIDTH,DEPTH,obstacles));
   scene.background=new THREE.Color(mapId==='seoul'?0x8396aa:mapId==='railway'?0x67727d:mapId==='circuit'?0x193447:mapId==='chess'?0x28384e:0x31465e);
   scene.fog.color.copy(scene.background);
+  scene.fog.near=mapId==='seoul'||mapId==='railway'?190:220;
+  scene.fog.far=mapId==='seoul'||mapId==='railway'?570:520;
   // Separate room lighting rather than a shared orange wash across all maps.
   const lightThemes={
     desk:{sky:0xf2e8d9,ground:0x81644a,key:0xffe9ca,hemi:.95,sun:2.15},
@@ -297,7 +299,7 @@ function buildLevel(mapId,obstacles){
     box(.25,.1,length+.25,rim,left,.01,DEPTH/2,levelGroup).castShadow=false;
     box(.25,.1,length+.25,rim,right,.01,DEPTH/2,levelGroup).castShadow=false;
   } else if(mapId==='circuit'){
-    const trace=mat(0x44b9a4,.45,.3);
+    const trace=mat(0x718b5e,.56,.28);
     for(let k=0;k<10;k++){
       box(WIDTH-2*MAP_SCALE,.035,.06,trace,WIDTH/2,.015,(1.4+k*3.2)*MAP_SCALE_Z,levelGroup).castShadow=false;
       box(.06,.035,DEPTH-2*MAP_SCALE_Z,trace,(2.4+k*4.8)*MAP_SCALE,.016,DEPTH/2,levelGroup).castShadow=false;

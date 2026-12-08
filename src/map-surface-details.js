@@ -260,10 +260,10 @@ export function createMapSurfaceDetails(mapId,width,depth,obstacles=[]){
   }
   batch(root,signalBuses,0xd39d56,{metalness:.60,roughness:.32,name:'circuit-routed-signal-buses'});
   batch(root,silkscreen,0x9abdb1,{metalness:0,roughness:.78,name:'circuit-component-silkscreen'});
-  batch(root,traces,0x4d9d89,{metalness:.62,roughness:.35});
+  batch(root,traces,0x87935f,{metalness:.58,roughness:.45});
   batch(root,vias,0xc6a45b,{metalness:.75,roughness:.23});
   batch(root,chipPins,0xd5c69c,{metalness:.78,roughness:.24});
-  batch(root,luminous,0x40d9bb,{metalness:.20,roughness:.3,emissive:0x0c735f});
+  batch(root,luminous,0x90a86b,{metalness:.28,roughness:.52});
  }
  return root;
 }
