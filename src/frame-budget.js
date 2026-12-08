@@ -15,5 +15,8 @@ export function frameBudget(elapsed,remainder,{frequency=60,maxSteps=6}={}){
 export function renderCadenceMs({softwareGPU=false,qualityReduced=false,renderFrameLagMs=16}={}){
  if(!softwareGPU&&!qualityReduced)return 0;
  const lag=Number.isFinite(renderFrameLagMs)?Math.max(0,renderFrameLagMs):16;
+ // A real GPU that recovered after reducing resolution must not be
+ // artificially capped at ~20 FPS. Only severely stalled GPUs need skipping.
+ if(!softwareGPU&&lag<=40)return 0;
  return Math.max(48,Math.min(950,lag*2.5));
 }
