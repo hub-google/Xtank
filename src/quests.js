@@ -13,34 +13,41 @@ if(menu){
  $('#xtankQuestClose').onclick=()=>overlay.hidden=true;
  overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.hidden=true});
  let busy=false,items=[],achievements=[],events=[];
+ const epoch=()=>window.xtankAccount?.getAccountEpoch?.()??0;
+ let lastEpoch=epoch(),loadSerial=0;
+ const checkEpoch=e=>{if(e!==epoch())throw Error('登入狀態已變更，請重新操作');};
+ document.addEventListener('xtank-auth-changed',()=>{
+  const next=epoch();if(next===lastEpoch)return;lastEpoch=next;loadSerial++;
+  items=[];achievements=[];events=[];overlay.hidden=true;$('#xtankQuestList').replaceChildren();status('');
+ });
  const status=s=>$('#xtankQuestStatus').textContent=s;
  async function call(action,questId=null,cycle=null){
-  const token=await window.xtankAccount?.getAccessToken?.();
+  const epochAtStart=epoch(),token=await window.xtankAccount?.getAccessToken?.();checkEpoch(epochAtStart);
   if(!token)throw Error('先登入玩家帳號才能領取正式任務獎勵');
   const res=await fetch(endpoint,{method:'POST',headers:{apikey:key,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({p_action:action,p_quest_id:questId,p_cycle_key:cycle})});
-  const obj=await res.json().catch(()=>({}));
+  const obj=await res.json().catch(()=>({}));checkEpoch(epochAtStart);
   if(!res.ok)throw Error(obj.message||obj.error||'HTTP '+res.status);
   return obj;
  }
  async function callAchievement(action,achievementId=null){
-   const token=await window.xtankAccount?.getAccessToken?.();
+   const epochAtStart=epoch(),token=await window.xtankAccount?.getAccessToken?.();checkEpoch(epochAtStart);
    if(!token)throw Error('請先登入玩家帳號');
    const res=await fetch(endpoint.replace('xtank_quest_api','xtank_achievement_api'),{
     method:'POST',headers:{apikey:key,Authorization:'Bearer '+token,'Content-Type':'application/json'},
     body:JSON.stringify({p_action:action,p_achievement_id:achievementId})
    });
-   const data=await res.json().catch(()=>({}));
+   const data=await res.json().catch(()=>({}));checkEpoch(epochAtStart);
    if(!res.ok)throw Error(data.message||data.error||'HTTP '+res.status);
    return data;
  }
  async function callEvent(action,eventId=null){
-  const token=await window.xtankAccount?.getAccessToken?.();
+  const epochAtStart=epoch(),token=await window.xtankAccount?.getAccessToken?.();checkEpoch(epochAtStart);
   if(!token)throw Error('請先登入玩家帳號');
   const res=await fetch(endpoint.replace('xtank_quest_api','xtank_event_api'),{
    method:'POST',headers:{apikey:key,Authorization:'Bearer '+token,'Content-Type':'application/json'},
    body:JSON.stringify({p_action:action,p_event_id:eventId})
   });
-  const data=await res.json().catch(()=>({}));
+  const data=await res.json().catch(()=>({}));checkEpoch(epochAtStart);
   if(!res.ok)throw Error(data.message||data.error||'HTTP '+res.status);
   return data;
  }
@@ -66,29 +73,31 @@ if(menu){
       (event.claimed_at||progress<target?'disabled':'')+'>'+(event.claimed_at?'已領取':progress>=target?'領取獎勵':'進行中')+'</button></article>';
     }).join('')||'<p>目前沒有進行中的活動</p>'));
   $('#xtankQuestList').querySelectorAll('[data-event]').forEach(b=>b.onclick=async()=>{
-   if(busy)return;busy=true;status('領取活動獎勵中…');
-   try{await callEvent('claim',b.dataset.event);await load();
-     await window.xtankAccount?.refresh?.();status('活動獎勵已入帳');
-   }catch(e){status(e.message)}finally{busy=false}
+   if(busy)return;busy=true;const e=epoch();status('領取活動獎勵中…');
+   try{await callEvent('claim',b.dataset.event);checkEpoch(e);await load();checkEpoch(e);
+     await window.xtankAccount?.refresh?.();checkEpoch(e);status('活動獎勵已入帳');
+   }catch(error){if(e===epoch())status(error.message)}finally{busy=false}
   });
   $('#xtankQuestList').querySelectorAll('[data-achievement]').forEach(b=>b.onclick=async()=>{
-    if(busy)return;busy=true;status('正在領取成就獎勵…');
-    try{await callAchievement('claim',b.dataset.achievement);await load();
-      await window.xtankAccount?.refresh?.();status('成就獎勵已領取');
-    }catch(e){status(e.message)}finally{busy=false}
+    if(busy)return;busy=true;const e=epoch();status('正在領取成就獎勵…');
+    try{await callAchievement('claim',b.dataset.achievement);checkEpoch(e);await load();checkEpoch(e);
+      await window.xtankAccount?.refresh?.();checkEpoch(e);status('成就獎勵已領取');
+    }catch(error){if(e===epoch())status(error.message)}finally{busy=false}
   });
   $('#xtankQuestList').querySelectorAll('[data-claim]').forEach(b=>b.onclick=async()=>{
-   if(busy)return;busy=true;status('正在領取獎勵…');
+   if(busy)return;busy=true;const e=epoch();status('正在領取獎勵…');
    try{
     await call('claim',b.dataset.claim,b.dataset.cycle);
-    await load();await window.xtankAccount?.refresh?.();
+    checkEpoch(e);await load();checkEpoch(e);await window.xtankAccount?.refresh?.();checkEpoch(e);
     status('任務獎勵已領取，金幣已更新');
-   }catch(e){status(e.message)}finally{busy=false}
+   }catch(error){if(e===epoch())status(error.message)}finally{busy=false}
   });
  }
  async function load(){
+  const e=epoch(),serial=++loadSerial;
   const [result,medals,campaigns]=await Promise.all([call('list'),callAchievement('list'),callEvent('list')]);
+  checkEpoch(e);if(serial!==loadSerial)return;
   items=result.quests||[];achievements=medals.achievements||[];events=campaigns.events||[];render();
  }
- btn.onclick=async()=>{overlay.hidden=false;status('載入中…');try{await load();status('')}catch(e){status(e.message);$('#xtankQuestList').textContent='請先登入正式玩家帳號'}};
+ btn.onclick=async()=>{const e=epoch();overlay.hidden=false;$('#xtankQuestList').replaceChildren();status('載入中…');try{await load();if(e===epoch())status('')}catch(error){if(e===epoch()){status(error.message);$('#xtankQuestList').textContent='請先登入正式玩家帳號'}}};
 }
