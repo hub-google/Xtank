@@ -264,7 +264,7 @@ const boardSurround=applyMapFinish(mat(0xffffff,.68,.01),'marble-dark',{repeatX:
 const squareMaterials=[applyMapFinish(mat(0xffffff,.59,.015),'marble',{repeatX:1,repeatY:1,bump:.018}),applyMapFinish(mat(0xffffff,.56,.015),'marble-dark',{repeatX:1,repeatY:1,bump:.018})];
 const circuitFloor=applyMapFinish(mat(0x42654c,.53,.12),'pcb',{repeatX:16,repeatY:16,bump:.022});
 // Keep materials reused by the static arena and shared projectile definitions alive.
-const seoulFloor=applyMapFinish(mat(0xb4a797,.86),'stone',{repeatX:22,repeatY:22,bump:.08}),railwayFloor=applyMapFinish(mat(0x38433f,.83,.31),'steelplate',{repeatX:22,repeatY:22,bump:.095});
+const seoulFloor=applyMapFinish(mat(0xb4a797,.86),'stone',{repeatX:22,repeatY:22,bump:.08}),railwayFloor=applyMapFinish(mat(0x687278,.83,.31),'steelplate',{repeatX:22,repeatY:22,bump:.095});
 const permanentMaterials=new Set([wood,paper,bluePaper,steel,pencilMat,dark,...squareMaterials,boardSurround,circuitFloor,seoulFloor,railwayFloor]);
 function releaseRenderResources(root){
   if(!root)return;
