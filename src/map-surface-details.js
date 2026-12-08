@@ -2,13 +2,14 @@ import * as THREE from 'three';
 import {chessBoardTiles} from './map-geometry.js';
 import {isClassicMap} from './classic-maps.js';
 import {createClassicFloor} from './classic-map-art.js';
+import {applyMapFinish} from './map-materials.js';
 
 // Decorative floor microgeometry with no collision or gameplay effects.
 // All details are original procedural art and are not represented as original
 // 2002 X-TANK level assets. Fixed seeds keep frames visually reproducible.
 const C=(v,a,b)=>Math.max(a,Math.min(b,v));
 function rng(seed){let x=seed>>>0;return ()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296;};}
-function batch(group,specs,color,{metalness=.25,roughness=.45,emissive=0,name='noncolliding-floor-markings'}={}){
+function batch(group,specs,color,{metalness=.25,roughness=.45,emissive=0,name='noncolliding-floor-markings',finish=null}={}){
  if(!specs.length)return;
  const material=new THREE.MeshStandardMaterial({
   color,metalness,roughness,
@@ -16,6 +17,7 @@ function batch(group,specs,color,{metalness=.25,roughness=.45,emissive=0,name='n
  });
  // All markings are flush. Keep their exact top plane and eliminate ten
  // invisible side/bottom triangles per instance (two instead of twelve).
+ if(finish)applyMapFinish(material,finish,{repeatX:1,repeatY:1,bump:.006});
  const geometry=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2).translate(0,.5,0);
  const mesh=new THREE.InstancedMesh(geometry,material,specs.length);
  mesh.name=name;
@@ -137,10 +139,10 @@ export function createMapSurfaceDetails(mapId,width,depth,obstacles=[]){
   batch(root,hairlines,0x835e45,{metalness:.13,roughness:.87});
   batch(root,heads,0x5a646b,{metalness:.75,roughness:.31});
   batch(root,accents,0x152433,{metalness:.19,roughness:.7});
-  batch(root,sheets,0xd5d0b7,{metalness:0,roughness:.98,name:'desk-notebook-sheets'});
+  batch(root,sheets,0xd5d0b7,{metalness:0,roughness:.98,name:'desk-notebook-sheets',finish:'paper-sheet'});
   batch(root,paperRules,0x5d8091,{metalness:0,roughness:.88,name:'desk-paper-rules'});
-  batch(root,stickyNotes,0xe6b859,{metalness:0,roughness:.87,name:'desk-sticky-notes'});
-  batch(root,rulers,0xb69b69,{metalness:0,roughness:.82,name:'desk-drawing-rulers'});
+  batch(root,stickyNotes,0xe6b859,{metalness:0,roughness:.87,name:'desk-sticky-notes',finish:'paper-sheet'});
+  batch(root,rulers,0xb69b69,{metalness:0,roughness:.82,name:'desk-drawing-rulers',finish:'wood'});
  }else if(mapId==='chess'){
   // Model furniture inlays relative to the real 8×8 board, not the larger
   // movement area. Keep bevels flush and batched with existing markings.
