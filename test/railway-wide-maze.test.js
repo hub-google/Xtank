@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {createClassicObstacle,createRailwayMazeVisual} from '../src/classic-map-art.js';
 import {Game,MAPS,WIDTH,DEPTH,initialTankLayout,flagSpawnCandidates,isWalkable} from '../src/simulation.js';
 import {planGroundRoute,walkableSegment} from '../src/navigation.js';
 const obstacles=MAPS.railway.obstacles;
@@ -41,4 +43,25 @@ test('wide railway passages form one connected arena and preserve all spawn cand
  const g=new Game({mapId:'railway',mode:'FLAG_HOLD',size:8});
  assert.equal(g.lineClear(25,121.875,275,121.875),false,'no direct spawn-to-spawn fire lane');
  assert.ok(g.lineClear(75,20,75,270),'wide longitudinal side lane');
+});
+
+test('33 railway armour solids render in four shared-material batches without geometry loss',()=>{
+ const merged=createRailwayMazeVisual(obstacles),expected=new THREE.Box3(),mats=new Set();
+ let vertices=0;
+ for(const o of obstacles){
+  const g=createClassicObstacle('railway',o);expected.union(new THREE.Box3().setFromObject(g));
+  const m=g.children[0];vertices+=m.geometry.getAttribute('position').count;
+  m.geometry.dispose();m.material.map.dispose();m.material.bumpMap.dispose();m.material.dispose();
+ }
+ try{
+  assert.equal(merged.children.length,4);
+  assert.equal(merged.children.reduce((n,m)=>n+m.geometry.getAttribute('position').count,0),vertices);
+  const actual=new THREE.Box3().setFromObject(merged);
+  assert.ok(actual.min.distanceTo(expected.min)<1e-4&&actual.max.distanceTo(expected.max)<1e-4);
+  for(const m of merged.children){assert.equal(m.castShadow,true);assert.equal(m.receiveShadow,true);mats.add(m.material);}
+  assert.equal(mats.size,1);
+ }finally{
+  for(const m of merged.children)m.geometry.dispose();
+  for(const m of mats){m.map.dispose();m.bumpMap.dispose();m.dispose();}
+ }
 });
