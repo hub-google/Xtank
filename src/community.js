@@ -15,27 +15,37 @@ if(menu){
   document.body.append(layer);
   qs('#xtankCommunityClose').onclick=()=>{layer.hidden=true};
   layer.addEventListener('click',e=>{if(e.target===layer)layer.hidden=true});
-  launch.onclick=async()=>{layer.hidden=false;await refresh()};
+  launch.onclick=async()=>{layer.hidden=false;await refresh().catch(()=>{});};
+  const epoch=()=>window.xtankAccount?.getAccountEpoch?.()??0;
+  let lastEpoch=epoch(),refreshSerial=0,conversationSerial=0,memberSerial=0;
+  const checkEpoch=e=>{if(e!==epoch())throw Error('登入狀態已變更，請重新操作');};
+  document.addEventListener('xtank-auth-changed',()=>{
+    const next=epoch();if(next===lastEpoch)return;lastEpoch=next;
+    refreshSerial++;conversationSerial++;memberSerial++;data=friendData=blockedData=null;friendMatches=[];selectedClan=selectedFriend=null;tab='friends';
+    layer.hidden=true;qs('#xtankCommunityMain').replaceChildren();qs('#xtankCommunityNav').replaceChildren();status('');
+  });
   const status=s=>qs('#xtankCommunityStatus').textContent=String(s||'');
   async function rpc(name,params){
-    const token=await window.xtankAccount?.getAccessToken?.();
+    const e=epoch(),token=await window.xtankAccount?.getAccessToken?.();checkEpoch(e);
     if(!token)throw Error('請先在「玩家帳號」登入');
     const r=await fetch(BASE+'/rest/v1/rpc/'+name,{method:'POST',headers:{'apikey':API_KEY,'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(params)});
-    const result=await r.json().catch(()=>({}));
+    const result=await r.json().catch(()=>({}));checkEpoch(e);
     if(!r.ok)throw Error(result.message||result.error||'HTTP '+r.status);
     return result;
   }
   const api=(action,payload={})=>rpc('xtank_community_api',{p_action:action,p_payload:payload});
   async function run(action){
-    if(busy)return;busy=true;status('處理中…');
-    try{await action();await refresh();status('已完成並寫入資料庫')}catch(e){status('失敗：'+e.message)}finally{busy=false}
+    if(busy)return;busy=true;const e=epoch();status('處理中…');
+    try{await action();checkEpoch(e);await refresh();checkEpoch(e);status('已完成並寫入資料庫')}catch(error){if(e===epoch())status('失敗：'+error.message)}finally{busy=false}
   }
   async function refresh(){
+    const e=epoch(),serial=++refreshSerial;
     try{
       status('正在讀取社群資料…');
-      [data,friendData,blockedData]=await Promise.all([api('overview'),rpc('xtank_social_api',{p_action:'list'}),rpc('xtank_blocks_api',{p_action:'list'})]);
-      status('');render();
-    }catch(e){status(e.message);qs('#xtankCommunityMain').textContent='需要先登入正式玩家帳號。'}
+      const next=await Promise.all([api('overview'),rpc('xtank_social_api',{p_action:'list'}),rpc('xtank_blocks_api',{p_action:'list'})]);
+      if(e!==epoch()||serial!==refreshSerial)return;
+      [data,friendData,blockedData]=next;status('');render();
+    }catch(error){if(e===epoch()&&serial===refreshSerial){data=friendData=blockedData=null;status(error.message);qs('#xtankCommunityNav').replaceChildren();qs('#xtankCommunityMain').textContent='需要先登入正式玩家帳號。';throw error;}}
   }
   function form(id,fields,button){
     return '<form id="'+id+'">'+fields+'<button type="submit">'+button+'</button></form>';
@@ -117,15 +127,17 @@ if(menu){
     }
   }
   async function loadMembers(){
+    const request=++memberSerial,e=epoch(),clan=selectedClan;
     const root=qs('#xtankClanMembers');
     if(!root)return;
     if(!selectedClan){root.textContent='請選擇公會';return}
     root.textContent='讀取公會成員中…';
     try{
-      const data=await rpc('xtank_clan_admin_api',{p_action:'members',p_clan_id:selectedClan});
-      if(!root.isConnected)return;
+      const data=await rpc('xtank_clan_admin_api',{p_action:'members',p_clan_id:clan});
+      if(!root.isConnected||e!==epoch()||request!==memberSerial||clan!==selectedClan)return;
       const ownRole=(data?.clans||[]).find(x=>x.clan_id===selectedClan)?.role||
          (await api('overview')).clans?.find(x=>x.clan_id===selectedClan)?.role;
+      if(!root.isConnected||e!==epoch()||request!==memberSerial||clan!==selectedClan)return;
       const me=window.xtankAccount?.getSignedInPlayerId?.();
       root.innerHTML=(data.members||[]).map(member=>{
         const id=safe(member.player_id),canManage=member.player_id!==me&&
@@ -142,9 +154,10 @@ if(menu){
         if(['transfer','kick'].includes(action)&&!confirm(action==='transfer'?'確定移交會長？':'確定移除這名成員？'))return;
         run(()=>rpc('xtank_clan_admin_api',{p_action:action,p_clan_id:selectedClan,p_target:target}));
       });
-    }catch(e){if(root.isConnected)root.textContent=e.message;}
+    }catch(error){if(root.isConnected&&e===epoch()&&request===memberSerial)root.textContent=error.message;}
   }
   async function loadConversation(){
+    const e=epoch(),request=++conversationSerial;
     const root=tab==='clans'?qs('#xtankClanMessages'):qs('#xtankDmMessages');
     if(!root)return;
     const payload=tab==='clans'?{clan_id:selectedClan}:{recipient_id:selectedFriend};
@@ -152,9 +165,9 @@ if(menu){
     root.textContent='讀取訊息中…';
     try{
       const response=await api('messages',payload);
-      if(root.isConnected)root.replaceChildren(...(response.messages||[]).map(m=>{
+      if(root.isConnected&&e===epoch()&&request===conversationSerial)root.replaceChildren(...(response.messages||[]).map(m=>{
         const item=document.createElement('p');item.textContent=m.sender_id+': '+m.body;return item;
       }));
-    }catch(e){root.textContent=e.message}
+    }catch(error){if(root.isConnected&&e===epoch()&&request===conversationSerial)root.textContent=error.message}
   }
 }
