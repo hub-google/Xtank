@@ -15,7 +15,7 @@ test('all three maps build dense, batched and noncolliding authored details',()=
    if(!object.isInstancedMesh)return;
    batches++;instances+=object.count;
    assert.equal(object.castShadow,false);
-   assert.equal(object.receiveShadow,false);
+   assert.equal(object.receiveShadow,true); // flush art receives shadows, never casts them
   });
   assert.ok(batches>=3,id+' should use InstancedMesh materials');
   assert.ok(instances>=minimum,id+' missing authored detail: '+instances);
@@ -55,7 +55,7 @@ test('desk rulers are a single flush batch in two clear approaches',()=>{
   assert.equal(root.children.length,7,'only one added draw call for both rulers');
   assert.equal(ruler.count,2);
   assert.equal(ruler.castShadow,false);
-  assert.equal(ruler.receiveShadow,false);
+  assert.equal(ruler.receiveShadow,true);
   const m=new Matrix4();
   const centers=[];
   for(let i=0;i<ruler.count;i++){
