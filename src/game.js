@@ -214,14 +214,29 @@ function ceramicTexture(d,strawberry=false){
  for(let i=0;i<2;i++){
   ctx.save();ctx.translate((i+.5)*w/2,h*.50);ctx.scale(d.inkScale*unit,unit);
   const span=w/(2*d.inkScale*unit);
-  ctx.fillStyle=color;ctx.fillRect(-span/2,80,span,176);
+  const band=ctx.createLinearGradient(0,80,0,256);
+  band.addColorStop(0,color);band.addColorStop(.55,strawberry?'#bc292c':'#d98722');band.addColorStop(1,strawberry?'#821c24':'#b65a11');
+  ctx.fillStyle=band;ctx.fillRect(-span/2,80,span,176);
+  // Repeated narrow ornamental lines and side-label seals make the
+  // cylindrical package readable from angles between its main labels.
+  ctx.fillStyle=strawberry?'#c78a67':'#fff0bd';ctx.fillRect(-span/2,83,span,2);
+  ctx.fillRect(-span/2,228,span,2);
+  for(const side of [-1,1]){
+   const cx=side*span*.36,cy=155,rad=Math.min(28,span*.045);
+   ctx.save();ctx.translate(cx,cy);
+   ctx.strokeStyle='#ffefcb';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(0,0,rad,0,Math.PI*2);ctx.stroke();
+   ctx.beginPath();ctx.arc(0,0,rad*.81,0,Math.PI*2);ctx.stroke();
+   for(let k=0;k<8;k++){const a=k*Math.PI/4;ctx.beginPath();ctx.moveTo(Math.cos(a)*rad*.14,Math.sin(a)*rad*.14);ctx.lineTo(Math.cos(a)*rad*.72,Math.sin(a)*rad*.72);ctx.stroke();}
+   ctx.restore();
+   ctx.textAlign='center';ctx.fillStyle='#fff0cc';ctx.font='700 9px Arial';ctx.fillText(strawberry?'BERRY RESERVE':'CITRUS SELECT',cx,cy+rad+12,span*.19);
+  }
   // Individual painted fruit, seeds and leaves at full texture resolution.
   for(let j=0;j<7;j++){
    const x=(j-3)*Math.min(48,span/8),y=-155+rand(j)*30,r=36+rand(j+12)*8;
    const g=ctx.createRadialGradient(x-r*.35,y-r*.45,2,x,y,r);
    g.addColorStop(0,strawberry?'#fb8b65':'#ffe099');g.addColorStop(.42,strawberry?'#d8372c':'#f7a237');g.addColorStop(1,strawberry?'#70161b':'#ab4d0c');
    ctx.save();ctx.translate(x,y);ctx.rotate((rand(j+22)-.5)*.5);ctx.fillStyle=g;
-   ctx.beginPath();ctx.moveTo(0,r*.96);ctx.bezierCurveTo(-r*1.1,r*.20,-r*1.02,-r*.85,0,-r*.67);ctx.bezierCurveTo(r*1.02,-r*.85,r*1.1,r*.20,0,r*.96);ctx.fill();
+   ctx.beginPath();if(strawberry){ctx.moveTo(0,r*.96);ctx.bezierCurveTo(-r*1.1,r*.20,-r*1.02,-r*.85,0,-r*.67);ctx.bezierCurveTo(r*1.02,-r*.85,r*1.1,r*.20,0,r*.96);}else ctx.ellipse(0,0,r*.94,r*.83,0,0,Math.PI*2);ctx.fill();
    for(let k=0;k<32;k++){let a=(rand(j*100+k)-.5)*r*1.4,b=(rand(j*100+k+49)-.5)*r*1.4;if(a*a+b*b>r*r*.54)continue;ctx.fillStyle=strawberry?'#f6cb77':'#e88d29';ctx.beginPath();ctx.ellipse(a,b,1.25,2.1,.2,0,Math.PI*2);ctx.fill();}
    ctx.fillStyle='#456a2b';for(let k=0;k<5;k++){ctx.save();ctx.rotate((k-2)*.45);ctx.beginPath();ctx.moveTo(0,-r*.5);ctx.quadraticCurveTo(-12,-r*1.14,0,-r*1.22);ctx.quadraticCurveTo(12,-r*1.02,0,-r*.5);ctx.fill();ctx.restore();}
    ctx.restore();
@@ -229,8 +244,8 @@ function ceramicTexture(d,strawberry=false){
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=strawberry?'#9c2024':'#73340f';
   ctx.font='italic 800 61px Georgia,serif';ctx.fillText(strawberry?'Strawberry':'Orange',0,-29,span*.83);
   ctx.font='700 19px Arial,sans-serif';ctx.fillStyle='#3e3a29';ctx.fillText(strawberry?'FRUIT PRESERVE':'FRUIT DRINK',0,24,span*.78);
-  ctx.fillStyle='#fff2d0';ctx.font='700 15px Arial,sans-serif';ctx.fillText('ORCHARD COLLECTION  •  X-TANK',0,125,span*.85);
-  ctx.font='13px Arial,sans-serif';ctx.fillText('ORIGINAL FRUIT RECIPE',0,151,span*.8);
+  ctx.fillStyle='#fff2d0';ctx.font='700 15px Arial,sans-serif';ctx.fillText('ORCHARD COLLECTION  •  X-TANK',0,125,span*.45);
+  ctx.font='13px Arial,sans-serif';ctx.fillText('ORIGINAL FRUIT RECIPE',0,151,span*.40);
   ctx.restore();
  }
  // Fine rolled-edge print stripe and registration details without a new mesh.
