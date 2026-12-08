@@ -40,3 +40,18 @@ export function createReferenceBackdrop(mapId,width,depth){
  }
  return g;
 }
+
+// Seoul needs a readable daylight horizon, not a uniform gray-blue void.
+// Vertex colors are baked once; no procedural per-pixel sky effects.
+export function createSeoulSky(width,depth){
+ const geo=new THREE.SphereGeometry(Math.max(width,depth)*1.55,24,12);
+ const pos=geo.getAttribute('position'),colors=[];
+ const horizon=new THREE.Color(0xc5d0d1),zenith=new THREE.Color(0x557fa7);
+ for(let i=0;i<pos.count;i++){
+  const y=pos.getY(i)/geo.parameters.radius,t=Math.max(0,Math.min(1,y*1.5));
+  const c=horizon.clone().lerp(zenith,Math.sqrt(t));colors.push(c.r,c.g,c.b);
+ }
+ geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+ const mesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,depthWrite:false,fog:false,toneMapped:false}));
+ mesh.name='seoul-daylight-sky';mesh.position.set(width/2,0,depth/2);mesh.renderOrder=-100;return mesh;
+}
