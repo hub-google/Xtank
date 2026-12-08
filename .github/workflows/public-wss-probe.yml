@@ -1,0 +1,81 @@
+name: XTANK 公網多人連線（10 台獨立工作機）
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/public-wss-probe.yml']
+permissions:
+  contents: read
+jobs:
+  public-probe:
+    name: 公網連線工作機 ${{ matrix.worker }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        worker: [1,2,3,4,5,6,7,8,9,10]
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 驗證正式網頁與公網 WebSocket
+        env:
+          CONFIGURED_WSS: ${{ vars.XTANK_PUBLIC_WSS_URL }}
+          WORKER: ${{ matrix.worker }}
+          SITE: https://hub-google.github.io/Xtank/
+        run: |
+          mkdir -p evidence
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import os from 'node:os';
+          const report={worker:Number(process.env.WORKER),runner:os.hostname(),site:process.env.SITE,checks:{},status:'FAIL',scope:'Production site and public WSS room-list protocol; not a gameplay or geographic-region test'};
+          const check=(name,ok,detail)=>{report.checks[name]={ok,detail};if(!ok)throw Error(name+': '+detail);};
+          let ws;
+          try{
+            const page=await fetch(report.site,{signal:AbortSignal.timeout(15000),cache:'no-store'});
+            check('website_http',page.ok,'HTTP '+page.status);
+            const html=await page.text();
+            const endpoint=String(process.env.CONFIGURED_WSS||'').trim();
+            report.configuredWss=endpoint||null;
+            check('official_wss_configured',/^wss:\/\/[^\s/]+(?:\/[^\s]*)?$/.test(endpoint),endpoint||'Repository variable XTANK_PUBLIC_WSS_URL is empty');
+            const scripts=[...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi)].map(m=>new URL(m[1],report.site));
+            let embedded=false;
+            for(const url of scripts){
+              if(url.origin!==new URL(report.site).origin)continue;
+              const response=await fetch(url,{signal:AbortSignal.timeout(15000)});
+              if(response.ok && (await response.text()).includes(endpoint)){embedded=true;break;}
+            }
+            check('published_bundle_contains_endpoint',embedded,'Configured WSS must be present in deployed website JS');
+            const start=performance.now();
+            ws=new WebSocket(endpoint);
+            const rooms=await new Promise((resolve,reject)=>{
+              const timeout=setTimeout(()=>reject(Error('WebSocket open/room list timed out')),20000);
+              const fail=e=>{clearTimeout(timeout);reject(e);};
+              ws.addEventListener('open',()=>{
+                report.checks.websocket_open={ok:true,detail:Math.round(performance.now()-start)+' ms'};
+                ws.send(JSON.stringify({type:'LIST_ROOMS'}));
+              });
+              ws.addEventListener('error',()=>fail(Error('WebSocket handshake or transport failed')));
+              ws.addEventListener('close',e=>fail(Error('WebSocket closed before reply: '+e.code)));
+              ws.addEventListener('message',e=>{
+                try{const message=JSON.parse(e.data);if(message.type==='ROOMS'&&Array.isArray(message.rooms)){clearTimeout(timeout);resolve(message.rooms.length);}else if(message.type==='ERROR')fail(Error(message.code||'server rejected request'));}catch(error){fail(error);}
+              });
+            });
+            check('room_list_protocol',true,'Received valid ROOMS reply; '+rooms+' listed rooms');
+            report.status='PASS';
+          }catch(error){report.error=String(error);process.exitCode=1;}
+          finally{
+            ws?.close();
+            fs.writeFileSync('evidence/result.json',JSON.stringify(report,null,2));
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'### Worker '+report.worker+' — '+report.status+'\n\n```json\n'+JSON.stringify(report,null,2)+'\n```\n');
+            console.log(JSON.stringify(report,null,2));
+          }
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-wss-worker-${{ matrix.worker }}
+          path: evidence/result.json
+          if-no-files-found: warn
