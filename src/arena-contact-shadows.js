@@ -26,7 +26,7 @@ export function createArenaContactShadows(mapId,obstacles){
   const circle=o.type==='circle',w=circle?o.r*2:o.x2-o.x1,d=circle?o.r*2:o.z2-o.z1;
   // Alpha texture fades before the boundary; body hides the opaque center.
   const extension=Math.min(2.5,Math.max(.45,Math.min(w,d)*.09));
-  tmp.position.set(circle?o.x:(o.x1+o.x2)/2,mapId==='chess'?.053:.004,circle?o.z:(o.z1+o.z2)/2);
+  tmp.position.set(circle?o.x:(o.x1+o.x2)/2,mapId==='chess'?.053:mapId==='seoul'?.047:.004,circle?o.z:(o.z1+o.z2)/2);
   tmp.scale.set(w+extension*2,1,d+extension*2);
   tmp.updateMatrix();batch.setMatrixAt(i,tmp.matrix);
  });
