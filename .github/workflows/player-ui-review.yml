@@ -1,0 +1,25 @@
+name: XTANK 玩家介面實拍比較（一次性）
+on:
+  push:
+    branches: [qa/player-ui-review-20261208]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund && npm run build:web
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm install --no-save --no-audit --no-fund playwright && npx playwright install --with-deps --only-shell chromium
+      - run: node scripts/player-ui-review.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: player-ui-review
+          path: ui-review/
