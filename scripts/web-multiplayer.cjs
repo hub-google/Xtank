@@ -89,18 +89,41 @@ async function main(){
     if(!t)throw Error('Host slot not visible on second client');
     return {x:t.x,z:t.z};
    });
+   await owner.bringToFront();
    await owner.keyboard.down('w');
    try{
-    await Promise.all([
-     owner.waitForFunction(start=>{const t=window.xtankDiagnostics()?.match?.tanks?.find(x=>x.id==='player');return t&&Math.hypot(t.x-start.x,t.z-start.z)>.3},beforeOwner,{timeout:20000}),
-     guest.waitForFunction(start=>{const t=window.xtankDiagnostics()?.match?.tanks?.find(x=>x.id==='remote-host');return t&&Math.hypot(t.x-start.x,t.z-start.z)>.3},beforeRemote,{timeout:20000})
-    ]);
+    await owner.waitForFunction(start=>{const t=window.xtankDiagnostics()?.match?.tanks?.find(x=>x.id==='player');return t&&Math.hypot(t.x-start.x,t.z-start.z)>.3},beforeOwner,{timeout:20000});
    }finally{await owner.keyboard.up('w')}
-   const afterOwner=await owner.evaluate(()=>{const t=window.xtankDiagnostics().match.tanks.find(x=>x.id==='player');return {x:t.x,z:t.z}});
-   const afterRemote=await guest.evaluate(()=>{const t=window.xtankDiagnostics().match.tanks.find(x=>x.id==='remote-host');return {x:t.x,z:t.z}});
-   report.remoteMovement={beforeOwner,beforeRemote,afterOwner,afterRemote};
-   if(Math.hypot(afterOwner.x-afterRemote.x,afterOwner.z-afterRemote.z)>4)
-    throw Error('Remote player position divergence: '+JSON.stringify(report.remoteMovement));
+   await guest.waitForFunction(start=>{const t=window.xtankDiagnostics()?.match?.tanks?.find(x=>x.id==='remote-host');return t&&Math.hypot(t.x-start.x,t.z-start.z)>.3},beforeRemote,{timeout:20000});
+   // Do not compare two unrelated wall-clock samples while the real authority
+   // is still moving the tank. Verify each displayed client state against its
+   // own received authoritative tick, then compare the SAME tick across both.
+   const sample=(page,id)=>page.evaluate(id=>{
+    const d=window.xtankDiagnostics(),frames=d.networkFrames;
+    const live=d.match.tanks.find(t=>t.id===id),latest=frames.at(-1);
+    const authority=latest?.tanks?.find(t=>t.id==='player');
+    return {tick:d.match.tick,latestTick:latest?.tick,live:live&&{x:live.x,z:live.z},
+     authority:authority&&{x:authority.x,z:authority.z},
+     frames:frames.map(f=>{const t=f.tanks.find(t=>t.id==='player');return {tick:f.tick,x:t?.x,z:t?.z};})};
+   },id);
+   const start=Date.now();let evidencePair;
+   while(Date.now()-start<20000){
+    const [a,b]=await Promise.all([sample(owner,'player'),sample(guest,'remote-host')]);
+    if(!a.live||!b.live||!a.authority||!b.authority)throw Error('Missing live host slot or authoritative snapshot');
+    for(const v of [a,b])if(v.tick!==v.latestTick||Math.hypot(v.live.x-v.authority.x,v.live.z-v.authority.z)>1e-6)
+     throw Error('Client state diverges from the received authority snapshot: '+JSON.stringify(v));
+    for(const f of a.frames){
+     const same=b.frames.find(other=>other.tick===f.tick);
+     if(!same||!Number.isFinite(f.x)||!Number.isFinite(same.x)||Math.hypot(f.x-beforeOwner.x,f.z-beforeOwner.z)<=.3)continue;
+     const difference=Math.hypot(f.x-same.x,f.z-same.z);
+     if(difference>1e-6)throw Error('Same-tick authority position differs: '+JSON.stringify({f,same,difference}));
+     evidencePair={host:f,guest:same,difference,hostCurrent:a.live,guestCurrent:b.live};
+    }
+    if(evidencePair)break;
+    await delay(100);
+   }
+   if(!evidencePair)throw Error('No common moved authoritative tick within 20 seconds');
+   report.remoteMovement={beforeOwner,beforeRemote,...evidencePair};
   });
   await check('two-browser-live-fire-and-rendered-hud',async()=>{
    await owner.keyboard.down('Space');
