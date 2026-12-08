@@ -2,6 +2,14 @@
 
 <!-- XTANK_PROGRESS_START -->
 
+### 2026-12-08 第十三輪：非公網伺服器功能優先
+- 依使用者指示暫緩公網 WSS/TLS/DNS、主機部署及跨網真人驗收；本輪不變更伺服器配置。
+- MAIN：八車裝甲磨耗與粗糙度細化（58765182）；鐵路鋼板分色保留四組批次及碰撞（3a230312、f35b9eff）；雷射障礙命中事件及回歸（0255b77e、ad63e053）；彈道及 HUD 暫存物件重用（79a6c7ee、8bf422cf）；本機 QA 武器畫面及音效排程取證（116eb2a1、baba7dfe、1269c4d7）。
+- [第十三輪驗收](https://github.com/hub-google/Xtank/actions/runs/48029204525)（85aefbe8）：截至紀錄，31/32 工作成功、tank-art 仍執行；1723/1723 單元與碰撞通過、25/25 武器實際射擊畫面及音效排程、五圖、15/15 自然對局、Firefox/WebKit、手機直橫式、修復及模擬帳號旅程通過。音效排程非真人聽覺評分；武器取證畫面 640×360，並非 Full HD 美術驗收。五圖共20張實拍檢視：鐵路鋼板分色仍較接近，棋盤棋子輪廓清楚但背景偏空，桌上物件比例尚待改善，電路板元件細節不足，京城立面重複且場地較空。SwiftShader 軟體渲染實測 railway 4.58、chess 3.99、desk 2.19、circuit 4.30、seoul 2.39 FPS；不能當作實體 GPU 60 FPS 驗收，部分地圖低於前輪，仍需效能改善。
+- 社群/任務/管理後台增加帳號世代防護（62f219fb、13a4109b、be6c1ca6、54527a08），切換帳號清除前一帳號畫面、拒絕過時非同步結果；[正式發布](https://github.com/hub-google/Xtank/actions/runs/48029780934) 成功。新增跨分頁登出舊回應回歸（d2ee16cc），[補測](https://github.com/hub-google/Xtank/actions/runs/48030160850) 單元成功、player-journey 尚未結束。模擬 API 不代表正式 DB 權限或交易驗收。
+- 尚待：新八車美術驗收、五圖及武器視覺精修、硬體效能、正式帳號資料隔離/商城與社群等真實環境驗收；不把待驗項目標記完成。不新增定期排程。
+
+
 - **2026-12-08｜第十二輪：功能驗收與 NPC 實戰修正（非整案完工）。** 第十一輪五圖實拍 5/5 success、原生1080p實戰20張及鐵路布局1張均已下載目視；[補測 #48018253888](https://github.com/hub-google/Xtank/actions/runs/48018253888) **1720/1720 PASS、0 FAIL、0 SKIP**。第十二輪 [#48019374595](https://github.com/hub-google/Xtank/actions/runs/48019374595) 五圖再次實拍5/5 success，20張已目視；[29538f2](https://github.com/hub-google/Xtank/commit/29538f282f306724563e58558c380439b303f234) 瞄準準星增加深色實線外框，白棋格、紙張、淺石地均可辨。鐵路鋼板重複、棋盤石紋偏柔、桌面紙張像表格、PCB背景零件單薄、京城屋簷與立面未精修完成。正常軟體GPU（0.5 DPR）鐵路3.78 FPS/P95 766.6ms，棋盤4.55/633.2ms，桌上5.19/566.7ms，電路板4.99/766.6ms，京城3.99/816.6ms；模擬/牆鐘比0.996、0.784、0.970、0.838、0.658，非受控比較，不宣稱硬體效能達標。
   - **實戰驗收：** 原始 arsenal Artifact 下載並檢查 results.json 與武器、道具、四張事件同步特效圖，47/47 PASS（25種武器真實發射、11種道具使用、3視角、6車特殊技能、玩家正常輸入擊殺活NPC、密碼恢復UI本機fixture）。武器25張普通截圖主要證明配裝HUD與操作，未逐件捕捉短暫彈道/爆炸特效；四張事件同步圖證明電漿炮發射、障礙爆炸、實際敵我命中，不可當作25種特效全驗。引擎 balance Artifact 25武器均有實際傷害/地雷觸發、11/11道具生效且冷卻阻止重複使用；不等同真實競技平衡。local-matches 17項通過（五圖開局、八車機庫、奪旗房與四隊規則），不是五圖全自然結算。已修正舊腳本 Ctrl→Space、2視角→3視角、技能截圖命名，沒有變更驗收傷害條件。
   - **正式遊戲修正：** [447a94d](https://github.com/hub-google/Xtank/commit/447a94d637fc0ee3d323b2f47dda62a0fd7342e0) 敵人全死亡/隱形時NPC仍追旗、帶旗回基地，定身與無目標時清除殘留速度；[b6df3b2](https://github.com/hub-google/Xtank/commit/b6df3b2c73f76b312c24996390938e2fb3715d04) 導航精確端點必須可連至格點，拒絕穿牆及不完整末段。新增五圖無活敵奪旗/回基地、定身速度及雙向牆邊端點測試。[正式發布 #48019673389](https://github.com/hub-google/Xtank/actions/runs/48019673389) success，[補測 #48019991802](https://github.com/hub-google/Xtank/actions/runs/48019991802) **1723/1723 PASS、0 FAIL、0 SKIP**，local-matches success。公網WSS仍未部署。
