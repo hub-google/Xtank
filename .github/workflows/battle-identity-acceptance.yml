@@ -1,0 +1,32 @@
+name: XTANK 戰場敵我辨識實拍驗收
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/battle-identity-acceptance.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  actual-battle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: node --test test/battle-nameplate.test.js
+      - run: npm run build:web
+      - run: |
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install --with-deps --only-shell chromium
+      - run: node scripts/web-battle-identity.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xtank-live-battle-identity
+          path: battle-identity-results/
+          if-no-files-found: error
