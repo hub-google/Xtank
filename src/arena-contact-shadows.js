@@ -4,10 +4,13 @@ import * as THREE from 'three';
 // generated once per map, makes props read as resting on the floor even
 // when the player disables expensive real-time shadows. No physics objects.
 export function createArenaContactShadows(mapId,obstacles){
+ const root=new THREE.Group();root.name='arena-baked-contact-shadows';root.userData.collidable=false;
+ for(const shape of ['box','circle']){
+ const valid=obstacles.filter(o=>o.type===shape);if(!valid.length)continue;
  const N=64,data=new Uint8Array(N*N*4);
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
   const u=Math.abs((x+.5)/N*2-1),v=Math.abs((y+.5)/N*2-1);
-  const t=Math.max(u,v),edge=Math.max(0,Math.min(1,(1-t)/.30));
+  const t=shape==='circle'?Math.hypot(u,v):Math.max(u,v),edge=Math.max(0,Math.min(1,(1-t)/.16));
   const a=edge*edge*(3-2*edge);
   const i=(y*N+x)*4;data[i]=data[i+1]=data[i+2]=255;data[i+3]=Math.round(a*255);
  }
@@ -15,9 +18,8 @@ export function createArenaContactShadows(mapId,obstacles){
  tex.magFilter=tex.minFilter=THREE.LinearFilter;tex.needsUpdate=true;
  const mat=new THREE.MeshBasicMaterial({color:0x080c10,map:tex,transparent:true,opacity:mapId==='chess'?.24:mapId==='seoul'?.29:.22,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
  const geo=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2);
- const valid=obstacles.filter(o=>o.type==='box'||o.type==='circle');
  const batch=new THREE.InstancedMesh(geo,mat,valid.length);
- batch.name='arena-baked-contact-shadows';batch.userData.collidable=false;
+ batch.name='arena-contact-'+shape;batch.userData.collidable=false;
  batch.castShadow=false;batch.receiveShadow=false;
  const tmp=new THREE.Object3D();
  valid.forEach((o,i)=>{
@@ -29,5 +31,7 @@ export function createArenaContactShadows(mapId,obstacles){
   tmp.updateMatrix();batch.setMatrixAt(i,tmp.matrix);
  });
  batch.instanceMatrix.setUsage(THREE.StaticDrawUsage);batch.computeBoundingBox();batch.computeBoundingSphere();
- return batch;
+ root.add(batch);
+ }
+ return root;
 }
