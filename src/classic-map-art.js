@@ -258,7 +258,9 @@ export function createClassicFloor(mapId,width,depth){
  if(mapId==='seoul'){
   for(let x=3;x<width;x+=6)for(let z=3;z<depth;z+=6){
    const col=Math.floor(x/6),row=Math.floor(z/6),avenue=Math.abs(x-width/2)<12||Math.abs(z-depth/2)<12;
-   put(avenue?2:(col*7+row*13)%3,x,z,5.84,5.84);
+   // Break the diagonal 3-tile repetition with a deterministic spatial hash.
+   const shade=((Math.imul(col+17,73856093)^Math.imul(row+31,19349663))>>>0)%3;
+   put(avenue?2:shade,x,z,5.84,5.84);
   }
   // Framed courtyard squares and uninterrupted central stone avenues.
   for(const x of [width/2-13,width/2+13])put(3,x,depth/2,.48,depth-2,1);
@@ -272,19 +274,22 @@ export function createClassicFloor(mapId,width,depth){
   }
  }else{
   // Ballasted track beds, sleepers and two rails occupy distinct layers.
-  for(const x of [90,210]){
+  // The redesigned armour rows occupy x=52–66 / 84–100 and their
+  // rotational mirrors. Lay the rails in the actual 18-unit clear lanes.
+  for(const x of [width*.25,width*.75]){
    put(3,x,depth/2,17,depth-2);
    for(let z=3;z<depth-2;z+=3)put(0,x,z,15,.65,1);
    for(const side of [-1,1])put(1,x+side*6,depth/2,.24,depth-2,2);
   }
   // Loading-platform markings and service road, all painted on the floor.
   for(const z of [36,depth-36])for(let x=4;x<width;x+=8)put(2,x,z,5,.20,1);
-  for(const x of [width/2-21,width/2+21])put(2,x,depth/2,.22,depth-4,1);
-  for(let z=5;z<depth;z+=8)put(2,width/2,z,.20,4,1);
+  for(const x of [width/2-40,width/2+40])put(2,x,depth/2,.22,depth-4,1);
+  // Central road markings stop before each of the three solid islands.
+  for(let z=5;z<depth;z+=8)if(![[68,80],[138,162],[220,232]].some(([lo,hi])=>z+2>=lo&&z-2<=hi))put(2,width/2,z,.20,4,1);
   for(const x of [112,188])for(const z of [75,225])
    for(let j=0;j<9;j++)put(2,x,z-8+j*2,3,.55,1);
  }
- const palette=mapId==='seoul'?[mat(0xb2a89a,.86),mat(0xb7ad9e,.86),mat(0xc2b7a4,.86),mat(0x82796b,.92)]:[mat(0x42474a,.88,.18),mat(0x6a757d,.62,.48),mat(0x7f8585,.89),mat(0x31393e,.90,.18)];
+ const palette=mapId==='seoul'?[mat(0xa99f91,.86),mat(0xb9ad9a,.86),mat(0xc4b9a6,.86),mat(0x82796b,.92)]:[mat(0x42474a,.88,.18),mat(0x6a757d,.62,.48),mat(0x7f8585,.89),mat(0x31393e,.90,.18)];
  palette.forEach((m,i)=>applyMapFinish(m,mapId==='seoul'?'stone':['steelplate','steel','paint','steelplate'][i],{repeatX:2,repeatY:2,bump:.055}));
  batches(g,entries,palette,-1,true);
  return g;
