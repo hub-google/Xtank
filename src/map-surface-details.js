@@ -14,7 +14,9 @@ function batch(group,specs,color,{metalness=.25,roughness=.45,emissive=0,name='n
   color,metalness,roughness,
   emissive:emissive||0x000000,emissiveIntensity:emissive?.38:0
  });
- const geometry=new THREE.BoxGeometry(1,1,1);
+ // All markings are flush. Keep their exact top plane and eliminate ten
+ // invisible side/bottom triangles per instance (two instead of twelve).
+ const geometry=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2).translate(0,.5,0);
  const mesh=new THREE.InstancedMesh(geometry,material,specs.length);
  mesh.name=name;
  mesh.castShadow=false;mesh.receiveShadow=true;
@@ -184,7 +186,7 @@ export function createMapSurfaceDetails(mapId,width,depth,obstacles=[]){
    if(!safe(x,z,.65))continue;
    const horizontal=random()>.5;
    const len=2+random()*7;
-   traces.push([x,.026,z,horizontal?len:.045,.015,horizontal?.045:len,0]);
+   traces.push([x,.026,z,horizontal?len:.11,.015,horizontal?.11:len,0]);
    if(i%3===0)luminous.push([x,.043,z,horizontal?len*.52:.025,.012,horizontal?.025:len*.52,0]);
   }
   for(let i=0;i<800;i++){
@@ -260,7 +262,7 @@ export function createMapSurfaceDetails(mapId,width,depth,obstacles=[]){
   }
   batch(root,signalBuses,0xd39d56,{metalness:.60,roughness:.32,name:'circuit-routed-signal-buses'});
   batch(root,silkscreen,0x9abdb1,{metalness:0,roughness:.78,name:'circuit-component-silkscreen'});
-  batch(root,traces,0x87935f,{metalness:.58,roughness:.45});
+  batch(root,traces,0xad915a,{metalness:.58,roughness:.45});
   batch(root,vias,0xc6a45b,{metalness:.75,roughness:.23});
   batch(root,chipPins,0xd5c69c,{metalness:.78,roughness:.24});
   batch(root,luminous,0x90a86b,{metalness:.28,roughness:.52});
