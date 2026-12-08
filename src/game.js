@@ -1257,7 +1257,7 @@ function applyGraphicsQuality(){
  if(contextLost)return;
  const quality=GRAPHICS_PRESETS[graphicsQuality];
  const shadows=quality.shadows&&!qualityReduced;
- arenaProfileReduced=softwareGPU&&qualityReduced&&!qaNativeArt;
+ arenaProfileReduced=qualityReduced&&!qaNativeArt;
  setArenaProfileDetail(levelGroup,arenaProfileReduced);
  renderer.shadowMap.enabled=shadows;
  sun.castShadow=shadows;
@@ -1338,7 +1338,7 @@ function animate(now){
     else slowFrames=Math.max(0,slowFrames-sampleSeconds);
   }else if(!match||paused||document.hidden){slowFrames=0;lastSlowSample=-Infinity;}
   renderedPreviousFrame=false;
-  if(!qaNativeArt&&!qualityReduced&&slowFrames>2){
+  if(!qaNativeArt&&!qualityReduced&&slowFrames>1.2){
     qualityReduced=true;try{sessionStorage.setItem('xtankLowPower','1');}catch{}if(!contextLost)reduceGraphics();
   }
   if(match&&(!paused||online)&&!document.hidden){
