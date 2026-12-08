@@ -8,7 +8,7 @@ import {getLocalRoomSettings,normalizeLocalRoomTeams,normalizeLocalRoomBotKinds}
 import {TouchLookTracker} from './touch-look.js';
 import {yawAfterPlayerRespawn} from './respawn-aim.js';
 import {createArenaBackdrop} from './world-environment.js';
-import {createReferenceBackdrop} from './reference-arena-art.js';
+import {createReferenceBackdrop,createSeoulSky} from './reference-arena-art.js';
 import {applyMapFinish} from './map-materials.js';
 import {isClassicMap} from './classic-maps.js';
 import {createClassicObstacle} from './classic-map-art.js';
@@ -146,6 +146,9 @@ let contextLost=false;
 const gpuContext=renderer.getContext(),gpuDebug=gpuContext.getExtension('WEBGL_debug_renderer_info');
 const gpuRenderer=gpuDebug?gpuContext.getParameter(gpuDebug.UNMASKED_RENDERER_WEBGL):'unknown';
 const softwareGPU=/swiftshader|llvmpipe|software|microsoft basic|warp/i.test(gpuRenderer);
+// Local screenshot QA may explicitly request native art even on software GL.
+// This never affects public gameplay or normal performance samples.
+const qaNativeArt=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&new URLSearchParams(location.search).get('qa_native_art')==='1';
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled = true;
@@ -293,6 +296,7 @@ function buildLevel(mapId,obstacles){
   releaseRenderResources(levelGroup);
   levelGroup.clear();
   levelGroup.add(['desk','chess','railway'].includes(mapId)?createReferenceBackdrop(mapId,WIDTH,DEPTH):createArenaBackdrop(mapId,WIDTH,DEPTH));
+  if(mapId==='seoul')levelGroup.add(createSeoulSky(WIDTH,DEPTH));
   if(mapId!=='chess')levelGroup.add(createMapSurfaceDetails(mapId,WIDTH,DEPTH,obstacles));
   scene.background=new THREE.Color(mapId==='seoul'?0x8396aa:mapId==='railway'?0x071333:mapId==='circuit'?0x193447:0x020305);
   scene.environmentIntensity=mapId==='railway'?.50:['desk','chess'].includes(mapId)?.30:.93;
@@ -1197,7 +1201,7 @@ function drawMap(){
   drawRadarLegend(ctx,w,h-16);
 }
 let savedLowPower=false;try{savedLowPower=sessionStorage.getItem('xtankLowPower')==='1';}catch{}
-let hudAccumulator=0,slowFrames=0,frameMs=0,qualityReduced=softwareGPU||savedLowPower;
+let hudAccumulator=0,slowFrames=0,frameMs=0,qualityReduced=!qaNativeArt&&(softwareGPU||savedLowPower);
 let graphicsQuality=loadGraphicsQuality(window.localStorage);
 let highContrast=loadHighContrast(window.localStorage);
 function applyGraphicsQuality(){
@@ -1221,7 +1225,7 @@ if(graphicsChoice){
  graphicsChoice.value=graphicsQuality;
  graphicsChoice.addEventListener('change',()=>{
   graphicsQuality=saveGraphicsQuality(window.localStorage,graphicsChoice.value);
-  qualityReduced=false;slowFrames=0;try{sessionStorage.removeItem('xtankLowPower');}catch{}
+  qualityReduced=softwareGPU&&!qaNativeArt;slowFrames=0;try{sessionStorage.removeItem('xtankLowPower');}catch{}
   applyGraphicsQuality();
   // A guest's local choice is retained; authenticated players also sync to their account.
   window.xtankAccount?.savePreferences?.({graphics_quality:graphicsQuality})
@@ -1280,7 +1284,7 @@ function animate(now){
     else slowFrames=Math.max(0,slowFrames-sampleSeconds);
   }else if(!match||paused||document.hidden){slowFrames=0;lastSlowSample=-Infinity;}
   renderedPreviousFrame=false;
-  if(!qualityReduced&&slowFrames>2){
+  if(!qaNativeArt&&!qualityReduced&&slowFrames>2){
     qualityReduced=true;try{sessionStorage.setItem('xtankLowPower','1');}catch{}if(!contextLost)reduceGraphics();
   }
   if(match&&(!paused||online)&&!document.hidden){
