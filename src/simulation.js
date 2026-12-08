@@ -467,10 +467,12 @@ export class Game {
   ai(t,dt){
     t.aiThink-=dt;
     const enemies=this.tanks.filter(v=>v.alive&&v.id!==t.id&&(this.mode==='FFA'||v.team!==t.team)&&!(v.kind==='S'&&v.abilityTime>0));
-    if(!enemies.length)return;
+    // A cleared battlefield must not freeze the flag carrier or stop bots
+    // pursuing a dropped flag while opponents are dead or cloaked.
+    if(!enemies.length&&this.mode!=='FLAG_HOLD'){t.vx=0;t.vz=0;return;}
     enemies.sort((a,b)=>Math.hypot(a.x-t.x,a.z-t.z)-Math.hypot(b.x-t.x,b.z-t.z));
     let target=enemies[0];
-    let gx=target.x,gz=target.z;
+    let gx=target?.x??t.x,gz=target?.z??t.z;
     if(this.mode==='FLAG_HOLD'){
       const holder=this.tanks.find(v=>v.alive&&v.id===this.flag.holder);
       if(!holder){
@@ -487,6 +489,7 @@ export class Game {
       }else{
         // Escort allied carrier from a few metres ahead instead of chasing
         // the enemy across the arena and leaving the flag unprotected.
+        if(!target){t.vx=0;t.vz=0;return;}
         const vx=target.x-holder.x,vz=target.z-holder.z;
         const dist=Math.hypot(vx,vz)||1;
         gx=holder.x+vx/dist*Math.min(4,dist);
@@ -515,7 +518,7 @@ export class Game {
       Math.hypot(v.x-t.x,v.z-t.z)<range&&
       this.lineClear(t.x,t.z,v.x,v.z));
     const aimingAt=shootingTarget||target;
-    t.aimYaw=Math.atan2(-(aimingAt.x-t.x),-(aimingAt.z-t.z));
+    if(aimingAt)t.aimYaw=Math.atan2(-(aimingAt.x-t.x),-(aimingAt.z-t.z));
     if(shootingTarget){
       const targetInSmoke=this.smokes.some(s=>s.time>0&&
         Math.hypot(shootingTarget.x-s.x,shootingTarget.z-s.z)<s.radius);
@@ -551,6 +554,7 @@ export class Game {
         if(t.stunTime<=0&&cmd.item)this.useItem(t,cmd.item);
         if(t.stunTime<=0&&cmd.ability)this.useAbility(t);
       }else if(t.stunTime<=0)this.ai(t,dt);
+      else {t.vx=0;t.vz=0;}
     }
     for(const caster of this.tanks){
       if(!caster.alive||caster.vampireTime<=0)continue;
