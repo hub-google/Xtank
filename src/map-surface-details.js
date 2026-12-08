@@ -126,7 +126,18 @@ export function createMapSurfaceDetails(mapId,width,depth,obstacles=[]){
     const u=(i-14)*.82,major=i%4===0,len=major?.97:i%2===0?.58:.38;
     layer(accents,u,edge-1.72+len/2,.065,major?.13:.08,len,.007);
     layer(hairlines,u,edge+1.72-len/2,.065,major?.13:.08,len,.007);
-    if(major)layer(heads,u,edge,.065,.23,.23,.007);
+    if(major){
+     // Real numeric markings using the existing dark ink batch. A compact
+     // seven-segment glyph is only a few flush quads, with no new material.
+     const glyphs=['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'];
+     const value=String(i/4);
+     const strokes={a:[0,-.24,.24,.045],b:[.12,-.12,.045,.24],c:[.12,.12,.045,.24],
+      d:[0,.24,.24,.045],e:[-.12,.12,.045,.24],f:[-.12,-.12,.045,.24],g:[0,0,.24,.045]};
+     for(let digit=0;digit<value.length;digit++)for(const seg of glyphs[Number(value[digit])]){
+      const [dx,dy,w,d]=strokes[seg];
+      layer(heads,u+(digit-(value.length-1)/2)*.33+dx,edge+dy,.066,w,d,.007);
+     }
+    }
    }
   }
   for(let i=0;i<850;i++){
@@ -245,16 +256,19 @@ export function createMapSurfaceDetails(mapId,width,depth,obstacles=[]){
      const z1=C(chipZ,main.z1+4,main.z2-4)+i*.75,z2=chipZ+i*.75;
      const turn=(xA+xB)/2+i*.85;
      const corners=[[xA,z1],[turn,z1],[turn,z2],[xB,z2]];
-     const group=[];
+     const group=[];let valid=true;
      for(let j=1;j<corners.length;j++){
       const [[a,b],[c,d]]=corners.slice(j-1,j+1);
       const length=Math.hypot(c-a,d-b);
-      if(length<.5||!Array.from({length:Math.ceil(length)+1},(_,k)=>{
+      // Perfectly aligned pads legitimately have a zero-length turn.
+      // Skip it rather than discarding the whole otherwise valid bus.
+      if(length<1e-6)continue;
+      if(!Array.from({length:Math.ceil(length)+1},(_,k)=>{
        const f=k/Math.ceil(length);return safe(a+(c-a)*f,b+(d-b)*f,.32);
-      }).every(Boolean))break;
+      }).every(Boolean)){valid=false;break;}
       group.push([(a+c)/2,.055,(b+d)/2,length+.34,.013,.34,-Math.atan2(d-b,c-a)]);
      }
-     if(group.length===3){
+     if(valid&&group.length>0){
       signalBuses.push(...group);
       vias.push([xA,.063,z1,.50,.017,.50,0],[xB,.063,z2,.50,.017,.50,0]);
      }
