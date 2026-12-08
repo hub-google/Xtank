@@ -53,9 +53,9 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
     await page.locator('#startButton').click();
     await page.waitForFunction(()=>window.xtankDiagnostics()?.match?.tick>.3,null,{timeout:60000});
     const initial=await page.evaluate(()=>window.xtankDiagnostics());
-    if(initial.view.mode!==4||initial.match.tanks[0].kind!=='A')
+    if(initial.view.mode!==3||initial.match.tanks[0].kind!=='A')
       throw Error('Wrong camera or A tank model');
-    check('first-person-A-start');
+    check('classic-chase-A-start');
     const before=initial.match.tanks[0];
     await page.keyboard.down('w');
     try{
