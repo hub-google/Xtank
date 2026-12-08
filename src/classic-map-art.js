@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {applyMapFinish} from './map-materials.js';
 import {isClassicMap} from './classic-maps.js';
-import {classicSolidLayers,hasSteppedRoof,railwayArmorProfile} from './classic-map-volumes.js';
+import {classicSolidLayers,hasSteppedRoof,railwayArmorProfile,hasContinuousRoof,continuousRoofRings} from './classic-map-volumes.js';
 const mat=(color,roughness=.72,metalness=.04)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
 function mesh(group,geometry,material,x,y,z,shadow=true){
  const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);m.castShadow=shadow;m.receiveShadow=shadow;group.add(m);return m;
@@ -24,6 +24,31 @@ function batches(group,entries,palette,roofIndex=-1,flat=false){
   inst.castShadow=false;inst.receiveShadow=true;inst.computeBoundingBox();inst.computeBoundingSphere();group.add(inst);
  });
 }
+// The solid roof uses exactly the same cross-sections as projectile collision.
+export function createContinuousRoofGeometry(o){
+ const rings=continuousRoofRings(o),pos=[],uv=[];
+ const corners=r=>[[-r.w/2,r.y,-r.d/2],[-r.w/2,r.y,r.d/2],[r.w/2,r.y,r.d/2],[r.w/2,r.y,-r.d/2]];
+ const tri=(points,tex)=>{for(let i=0;i<3;i++){pos.push(...points[i]);uv.push(...tex[i]);}};
+ let v=0;
+ for(let k=1;k<rings.length;k++){
+  const a=corners(rings[k-1]),b=corners(rings[k]);
+  for(let i=0;i<4;i++){
+   const j=(i+1)%4;
+   // World-space tile course scale is continuous between rings.
+   const u=(p)=>((i%2===0?p[2]:p[0])/3);
+   const va=(p)=>[u(p),p[1]/1.8];
+   tri([a[i],a[j],b[j]],[va(a[i]),va(a[j]),va(b[j])]);
+   tri([a[i],b[j],b[i]],[va(a[i]),va(b[j]),va(b[i])]);
+  }
+ }
+ const top=corners(rings.at(-1)),bottom=corners(rings[0]);
+ for(const [ring,reverse] of [[top,false],[bottom,true]]){
+  for(const ids of reverse?[[0,2,1],[0,3,2]]:[[0,1,2],[0,2,3]]){
+   const pts=ids.map(i=>ring[i]);tri(pts,pts.map(p=>[p[0]/3,p[2]/3]));
+  }
+ }
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.computeVertexNormals();geo.computeBoundingBox();return geo;
+}
 export function createClassicObstacle(mapId,o){
  if(!isClassicMap(mapId)||o.type!=='box')throw Error('INVALID_CLASSIC_OBSTACLE');
  const g=new THREE.Group(),w=o.x2-o.x1,d=o.z2-o.z1,h=o.height;
@@ -39,7 +64,7 @@ export function createClassicObstacle(mapId,o){
  const highlight=mat(seoul?0x82928a:0x8e9b9e,.54,.25),dark=mat(seoul?0x41463d:0x263139,.75,.12);
  const dancheong=seoul&&(hall||gate)?[mat(0x325c54),trim,mat(0xc7a45e),mat(0x40546a)]:[];
  const layers=classicSolidLayers(o),base=layers[0].y1,wallTop=layers[1].y1,roof=h-wallTop,stepped=hasSteppedRoof(o),markings=new Map();
- const ridge=layers.at(-1);
+ const ridge=layers.at(-1),continuous=seoul&&hasContinuousRoof(o);
  applyMapFinish(lower,seoul?'stone':'steel',{repeatX:4,repeatY:2,bump:.06});
  applyMapFinish(body,seoul?(wall?'stone':'paint'):'steel',{repeatX:4,repeatY:2,bump:.045});
  applyMapFinish(top,seoul?'tile':'steel',{repeatX:3,repeatY:2,bump:.07});
@@ -49,9 +74,16 @@ export function createClassicObstacle(mapId,o){
   markings.get(material).push({x,y,z,width,height,rx,ry});
  }
  for(const layer of layers){
+  if(continuous&&layer.kind==='roof')continue;
   const material=layer.kind==='base'?lower:layer.kind==='body'?body:top;
   const part=box(g,material,layer.w,layer.y1-layer.y0,layer.d,0,(layer.y0+layer.y1)/2,0);
   part.name='solid-'+layer.kind;part.userData.solidLayer=true;
+ }
+ if(continuous){
+  const roofMesh=mesh(g,createContinuousRoofGeometry(o),top,0,0,0);
+  roofMesh.name='solid-continuous-roof';roofMesh.userData.continuousRoof=true;
+  // Texture repeats are already expressed in world-space roof UVs.
+  top.map.repeat.set(1,1);top.bumpMap.repeat.set(1,1);
  }
  function face(axis,sign,offset,y,ww,hh,material,layer=0){
   // Nested inlays must not be coplanar (otherwise windows flicker).
@@ -84,6 +116,10 @@ export function createClassicObstacle(mapId,o){
     // Painted pillars, dancheong lintels and wooden lattice panels.
     face(axis,sign,x,h*.56,panelW,h*.36,trim);
     face(axis,sign,x,h*.56,panelW*.78,h*.28,windowMat,1);
+    // Baked relief-like dark jamb and sill using existing inlay materials.
+    face(axis,sign,x-panelW*.38,h*.56,panelW*.055,h*.29,dark,2);
+    face(axis,sign,x,h*.414,panelW*.86,h*.019,dark,2);
+    face(axis,sign,x,h*.708,panelW*.86,h*.012,highlight,2);
     for(let k=-2;k<=2;k++)face(axis,sign,x+k*panelW*.13,h*.56,panelW*.025,h*.28,highlight,2);
     for(let k=-1;k<=1;k++)face(axis,sign,x,h*.56+k*h*.075,panelW*.78,h*.012,highlight,3);
     face(axis,sign,x,h*.81,panelW*.85,h*.035,highlight);
