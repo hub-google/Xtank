@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import {WEAPONS,ITEMS,TANKS,WIDTH,DEPTH,TANK_SIZE} from '../src/simulation.js';
 import {CAMERA_MODES} from '../src/camera-presets.js';
 
-test('目前遊戲內容完整性：八車、25 武器、11 道具、兩種視角',()=>{
+test('目前遊戲內容完整性：八車、25 武器、11 道具、三種視角',()=>{
   assert.equal(Object.keys(TANKS).length,8);
   assert.equal(Object.keys(WEAPONS).length,25);
   assert.equal(Object.keys(ITEMS).length,11);
-  assert.deepEqual(CAMERA_MODES,[4,2]);
+  assert.deepEqual(CAMERA_MODES,[3,4,2]);
   assert.equal(WIDTH,300);
   assert.equal(DEPTH,300);
   assert.equal(TANK_SIZE,1.5);
