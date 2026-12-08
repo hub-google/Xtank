@@ -4,7 +4,7 @@
 const {spawn}=require('node:child_process');
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const {chromium}=require('playwright');
-const {captureBattleScreenshot}=require('./battle-screenshot.cjs');
+const {withParkedBattleFrame}=require('./battle-screenshot.cjs');
 const maps=['railway','chess','desk','circuit','seoul'];
 const map=process.env.XTANK_MAP;
 assert.ok(maps.includes(map),'XTANK_MAP required');
@@ -23,7 +23,7 @@ async function actualScreenshot(page,path){
   fs.writeFileSync(path,png);
  }catch(error){
   console.warn('CDP screenshot failed, retrying with parked frame:',error.message);
-  await captureBattleScreenshot(page,{path,timeout:60000});
+  await page.screenshot({path,timeout:60000});
  }finally{clearTimeout(timer);await cdp.detach().catch(()=>{});}
 }
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4173','--strictPort','--base','/Xtank/'],{stdio:'ignore'});
@@ -44,7 +44,25 @@ const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','
   await page.locator('#startButton').click();
   await page.waitForFunction(()=>window.xtankDiagnostics()?.match?.tick>.3,null,{timeout:90000});
   const state=()=>page.evaluate(()=>{const d=window.xtankDiagnostics(),c=document.querySelector('#viewport canvas');return {map:d.match.mapId,vehicles:d.match.tanks.length,view:d.view,graphics:d.graphics,qualityReduced:d.qualityReduced,softwareGPU:d.softwareGPU,gpu:d.gpuRenderer,framebuffer:[c.width,c.height],render:d.render,tick:d.match.tick,camera:d.camera,player:(()=>{const p=d.match.tanks.find(t=>t.id==='player');return p?{x:p.x,z:p.z,alive:p.alive}:null})()}});
-  const shot=async(name)=>{const d=await state();assert.equal(d.map,map);assert.equal(d.vehicles,8);await actualScreenshot(page,out+'/'+name+'.png');manifest.captures.push({name,...d});fs.writeFileSync(out+'/manifest.json',JSON.stringify(manifest,null,2));console.log(JSON.stringify(manifest.captures.at(-1)));};
+  const shot=async(name)=>{
+   const mode=name==='overhead'?2:name==='close'?4:3;
+   for(let attempt=0;attempt<3;attempt++){
+    await page.waitForFunction(mode=>{const d=window.xtankDiagnostics(),p=d.match?.tanks.find(t=>t.id==='player');return !!p?.alive&&d.view.mode===mode&&Math.abs(d.camera[1]-(mode===2?22:mode===4?1.2:3.7))<(mode===2?1:.2)},mode,{timeout:90000});
+    const captured=await withParkedBattleFrame(page,async()=>{
+     const d=await state();
+     if(!d.player?.alive||d.view.mode!==mode||Math.abs(d.camera[1]-(mode===2?22:mode===4?1.2:3.7))>=(mode===2?1:.2))return false;
+     assert.equal(d.map,map);assert.equal(d.vehicles,8);
+     await actualScreenshot(page,out+'/'+name+'.png');
+     const end=await state();
+     assert.equal(end.render.frame,d.render.frame,'capture must preserve exact rendered frame');
+     assert.equal(end.player?.alive,true,'captured live player');
+     manifest.captures.push({name,...d});fs.writeFileSync(out+'/manifest.json',JSON.stringify(manifest,null,2));console.log(JSON.stringify(manifest.captures.at(-1)));
+     return true;
+    });
+    if(captured)return;
+   }
+   throw Error('No valid living rendered '+name+' frame');
+  };
   await page.waitForFunction(()=>{const d=window.xtankDiagnostics();return d.view.mode===3&&Math.abs(d.camera[1]-3.7)<.2&&d.render.frame>0},null,{timeout:30000});
   await shot('chase');
   // Additional real approach shot, not just three camera angles at spawn.
