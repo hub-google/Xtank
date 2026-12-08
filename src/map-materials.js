@@ -91,8 +91,9 @@ function atlas(kind){
    const oxidation=noise(u*16,v*16,16)-.5,wear=Math.max(0,noise(u*64,v*4,64)-.72)*27;
    const panelX=Math.floor(px/64),panelY=Math.floor(py/64);
    const panelTone=(hash(panelX,panelY)-.5)*22;
-   const gray=border?194:138+panelTone;
-   const scuff=Math.max(0,noise(u*8,v*48,48)-.65)*46;
+   const gray=border?194:138+panelTone+(noise(u*4,v*4,4)-.5)*27;
+   const traffic=noise(u*4+1.7,v*4+.8,4);
+   const scuff=Math.max(0,noise(u*8,v*48,48)-.65)*46*(.35+traffic*1.4);
    const rust=Math.max(0,noise(u*12,v*12,12)-.62)*Math.exp(-edge*.12)*45;
    const patina=a*45+b*25+c*10+oxidation*25+wear+scuff+dome*64-(join?40:0);
    rgb=[gray+patina*.91+rust,gray+patina+rust*.35,gray+(border?-5:5)+patina-rust*.5];
@@ -111,7 +112,8 @@ function atlas(kind){
    const ridge=Math.cos(u*8*Math.PI*2),course=(v*128)%16;
    const edge=Math.min(course,16-course),joint=Math.exp(-edge*1.15);
    const tileVariation=(hash(Math.floor(u*8),Math.floor(v*8))-.5)*22;
-   shade=ridge*25+a*15+b*6+tileVariation-joint*42;relief=ridge*41-joint*44;
+   const weather=Math.max(0,noise(u*16,v*16,16)-.55)*40;
+   shade=ridge*25+a*15+b*6+tileVariation-joint*42-weather;relief=ridge*41-joint*44;
   }else if(kind==='steel'){
    const brush=(hash(0,y)-.5)*15;
    shade=a*17+b*9+brush+c*6;relief=brush*.7+b*9;
@@ -124,8 +126,13 @@ function atlas(kind){
    // UV-local label indentation is baked, not another mesh.
    const dot=Math.hypot(u-.14,v-.14),rim=Math.exp(-Math.pow((dot-.049)/.009,2));
    const dimple=dot<.042?Math.sqrt(Math.max(0,1-(dot/.042)**2)):0;
-   shade=a*8+b*7+c*14-dimple*50+rim*16;
-   relief=b*5+c*12-dimple*45+rim*9;
+   // Engraved manufacturer-style neutral line work and serial glyphs.
+   // This is fictional component artwork, not a real vendor logo.
+   const label=(u>.28&&u<.76&&Math.abs(v-.35)<.008)||(u>.28&&u<.64&&Math.abs(v-.40)<.006);
+   const gx=(u-.30)*29,gy=(v-.50)*44;
+   const glyph=u>.30&&u<.72&&v>.50&&v<.57&&(gx%1<.13||gy%1<.15&&gx%1<.76);
+   shade=a*8+b*7+c*14-dimple*50+rim*16+(label||glyph?25:0);
+   relief=b*5+c*12-dimple*45+rim*9-(label||glyph?6:0);
   }else if(kind==='ceramic'){
    shade=a*5+b*4+c*3;relief=b*4;
   }else if(kind==='pcb'){
