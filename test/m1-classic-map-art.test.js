@@ -44,14 +44,25 @@ for(const id of ['seoul','railway']){
 
 test('railway sleepers and rails have distinct physical surface layers',()=>{
  const root=createClassicFloor('railway',WIDTH,DEPTH),matrix=new THREE.Matrix4(),p=new THREE.Vector3(),q=new THREE.Quaternion(),scale=new THREE.Vector3();
- const layers=new Map();
- for(const mesh of root.children)for(let i=0;i<mesh.count;i++){
-  mesh.getMatrixAt(i,matrix);matrix.decompose(p,q,scale);
-  if(Math.abs(p.x-90)<.001&&scale.x>14&&scale.z<1)layers.set('sleeper',p.y);
-  if(Math.abs(p.x-84)<.001&&scale.z>DEPTH-3)layers.set('rail',p.y);
-  if(Math.abs(p.x-90)<.001&&scale.z>DEPTH-3)layers.set('bed',p.y);
+ for(const center of [WIDTH*.25,WIDTH*.75]){
+  const layers=new Map();let rails=0,sleepers=0;
+  for(const mesh of root.children)for(let i=0;i<mesh.count;i++){
+   mesh.getMatrixAt(i,matrix);matrix.decompose(p,q,scale);
+   const offset=Math.abs(p.x-center),long=scale.z>DEPTH-3;
+   const sleeper=offset<.001&&scale.x>14&&scale.z<1;
+   const rail=Math.abs(offset-6)<.001&&long;
+   const bed=offset<.001&&long&&scale.x>16;
+   if(sleeper){layers.set('sleeper',p.y);sleepers++;}
+   if(rail){layers.set('rail',p.y);rails++;}
+   if(bed)layers.set('bed',p.y);
+   if(sleeper||rail||bed)for(const o of MAPS.railway.obstacles){
+    assert.ok(p.x+scale.x/2<=o.x1||p.x-scale.x/2>=o.x2||p.z+scale.z/2<=o.z1||p.z-scale.z/2>=o.z2,
+      'track layer overlaps solid maze obstacle '+o.name);
+   }
+  }
+  assert.equal(layers.size,3);assert.equal(rails,2);assert.ok(sleepers>90);
+  assert.ok(layers.get('rail')>layers.get('sleeper')&&layers.get('sleeper')>layers.get('bed'));
  }
- assert.equal(layers.size,3);assert.ok(layers.get('rail')>layers.get('sleeper')&&layers.get('sleeper')>layers.get('bed'));
 });
 test('classic facade inlays have separated depth bands and stay on collision surfaces',()=>{
  for(const id of ['seoul','railway'])for(const o of MAPS[id].obstacles){
