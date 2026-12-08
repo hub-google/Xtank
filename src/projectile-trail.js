@@ -63,9 +63,14 @@ export function updateProjectileTrail(trail,projectile,camera,now,samples=null){
   view.subVectors(eye,p);side.crossVectors(tangent,view);
   if(side.lengthSq()<1e-9){side.crossVectors(tangent,up);if(side.lengthSq()<1e-9)side.set(1,0,0);}
   // Keep a distant genuine path readable, with a strict world-space cap.
-  const depth=p.distanceTo(eye),width=Math.min(.32,Math.max(style.width,depth*.0014));
+  const depth=p.distanceTo(eye);
+  // Perspective-aware floor for thin trails. At the normal chase distance
+  // the existing shape is retained; farther away a 3px/1080p target avoids
+  // subpixel loss, bounded by the original .32 world-unit maximum.
+  const pixelFloor=depth*Math.tan((camera.fov||60)*Math.PI/360)*3/1080;
+  const width=Math.min(.32,Math.max(style.width,pixelFloor));
   side.normalize().multiplyScalar(width*(.08+phase*.92));
-  const luminance=phase*phase*.88+.035;
+  const luminance=phase*phase*.88+.075;
   for(let j=0;j<2;j++){edge.copy(p).addScaledVector(side,j?1:-1);pos.setXYZ(i*2+j,edge.x,edge.y,edge.z);col.setXYZ(i*2+j,tint.r*luminance,tint.g*luminance,tint.b*luminance);}
  }
  pos.needsUpdate=true;col.needsUpdate=true;
