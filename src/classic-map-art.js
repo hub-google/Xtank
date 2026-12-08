@@ -64,7 +64,7 @@ export function createClassicObstacle(mapId,o){
  const highlight=mat(seoul?0x82928a:0x8e9b9e,.54,.25),dark=mat(seoul?0x41463d:0x263139,.75,.12);
  const dancheong=seoul&&(hall||gate)?[mat(0x325c54),trim,mat(0xc7a45e),mat(0x40546a)]:[];
  const layers=classicSolidLayers(o),base=layers[0].y1,wallTop=layers[1].y1,roof=h-wallTop,stepped=hasSteppedRoof(o),markings=new Map();
- const ridge=layers.at(-1),continuous=seoul&&hasContinuousRoof(o);
+ const continuous=seoul&&hasContinuousRoof(o),ridge=continuous?continuousRoofRings(o).at(-1):layers.at(-1);
  applyMapFinish(lower,seoul?'stone':'steel',{repeatX:4,repeatY:2,bump:.06});
  applyMapFinish(body,seoul?(wall?'stone':'paint'):'steel',{repeatX:4,repeatY:2,bump:.045});
  applyMapFinish(top,seoul?'tile':'steel',{repeatX:3,repeatY:2,bump:.07});
@@ -169,7 +169,11 @@ export function createClassicObstacle(mapId,o){
  // Distinct roof materials: ceramic tile courses versus steel seams.
  // All detailing is a surface inlay, not an unregistered solid.
  const roofMark=(m,x,z,ww,dd,layer=0)=>mark(m,x,h+.0015+layer*.0014,z,ww,dd,-Math.PI/2,0);
- if(seoul&&!wall){
+ if(continuous){
+  // The continuous tiled surfaces already carry their detail. Retain only a
+  // thin ridge cap on the actual top face (no floating old plateau markings).
+  roofMark(highlight,0,0,ridge.w*.95,ridge.d*.95,0);
+ }else if(seoul&&!wall){
   const rw=ridge.w,rd=ridge.d,n=Math.max(5,Math.round(rd/1.4)),tiles=Math.max(5,Math.round(rw/1.9));
   for(let j=0;j<n;j++){
    const z=rd*((j+.5)/n-.5);
