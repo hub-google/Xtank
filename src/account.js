@@ -66,6 +66,7 @@ const escaped=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>
 const msg=t=>{status.textContent=String(t||'')};
 const show=()=>{overlay.hidden=false;draw()};
 const hide=()=>{
+ if(rosterCreating){if(busy)return;rosterCreating=false;draw();return;}
  if(!qaGuest&&!activeVehicle){show();return;}
  if(disposeGaragePreview){disposeGaragePreview();disposeGaragePreview=null;}
  overlay.hidden=true;msg('');
