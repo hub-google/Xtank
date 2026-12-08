@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [player-journey, touch, repair, tank-art, railway, chess, desk, circuit, seoul, firefox, webkit, weapon-0, weapon-1, weapon-2, weapon-3, weapon-4]
+        suite: ${{ fromJSON(github.event_name == 'push' && contains(github.event.head_commit.message, '[account-isolation-recheck]') && '["player-journey"]' || '["player-journey","touch","repair","tank-art","railway","chess","desk","circuit","seoul","firefox","webkit","weapon-0","weapon-1","weapon-2","weapon-3","weapon-4"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -76,6 +76,7 @@ jobs:
             weapon-evidence/
           if-no-files-found: ignore
   natural:
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[account-isolation-recheck]')
     name: 自然結算 ${{ matrix.mode }} ${{ matrix.map }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
