@@ -4,6 +4,7 @@ export {effectiveUpgrade} from './progression.js';
 import {planGroundRoute,walkableSegment} from './navigation.js';
 import {itemAvailability} from './item-availability.js';
 import {CLASSIC_MAPS} from './classic-maps.js';
+import {nearbyObstacles} from './obstacle-spatial-index.js';
 import {hasSteppedRoof,intersectsClassicRoof} from './classic-map-volumes.js';
 import {legacyShape,intersectsLegacySolid} from './legacy-map-volumes.js';
 export const WIDTH=300, DEPTH=300, TANK_SIZE=1.5, RADIUS=TANK_SIZE/2;
@@ -130,7 +131,7 @@ const len=(x,z)=>Math.hypot(x,z)||1;
 const norm=(x,z)=>{const d=len(x,z);return [x/d,z/d]};
 function blocked(x,z,r=RADIUS,obstacles=OBSTACLES){
   if(x<r+.8||z<r+.8||x>WIDTH-r-.8||z>DEPTH-r-.8)return true;
-  for(const o of obstacles){
+  for(const o of nearbyObstacles(obstacles,x,z,r+.06)){
     if(o.type==='box'){const a=clamp(x,o.x1,o.x2),b=clamp(z,o.z1,o.z2);if((x-a)**2+(z-b)**2<(r+.06)**2)return true;}
     else if(Math.hypot(x-o.x,z-o.z)<r+o.r+.06)return true;
   }
