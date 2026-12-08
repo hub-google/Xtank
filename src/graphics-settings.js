@@ -1,13 +1,13 @@
 export const GRAPHICS_PRESETS=Object.freeze({
  low:Object.freeze({pixelRatioCap:1,shadows:false,shadowSize:512}),
- balanced:Object.freeze({pixelRatioCap:1.35,shadows:true,shadowSize:1024}),
- high:Object.freeze({pixelRatioCap:2,shadows:true,shadowSize:2048})
+ balanced:Object.freeze({pixelRatioCap:1.15,shadows:true,shadowSize:512}),
+ high:Object.freeze({pixelRatioCap:1.5,shadows:true,shadowSize:1024})
 });
 export const GRAPHICS_STORAGE_KEY='xtankGraphicsQualityV1';
 export const CONTRAST_STORAGE_KEY='xtankHighContrastV1';
-export const normalizeGraphicsQuality=value=>Object.hasOwn(GRAPHICS_PRESETS,value)?value:'high';
+export const normalizeGraphicsQuality=value=>Object.hasOwn(GRAPHICS_PRESETS,value)?value :'balanced';
 export function loadGraphicsQuality(storage){
- try{return normalizeGraphicsQuality(storage.getItem(GRAPHICS_STORAGE_KEY))}catch{return 'high'}
+ try{return normalizeGraphicsQuality(storage.getItem(GRAPHICS_STORAGE_KEY))}catch{return 'balanced'}
 }
 export function saveGraphicsQuality(storage,value){
  const normalized=normalizeGraphicsQuality(value);
