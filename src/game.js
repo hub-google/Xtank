@@ -610,8 +610,19 @@ function tankModel(t){
   effectRing.rotation.x=-Math.PI/2;effectRing.position.y=.058;effectRing.visible=false;group.add(effectRing);
   group.userData.effectRing=effectRing;
   if(t.id==='player'){
-   const point=new THREE.Mesh(new THREE.ConeGeometry(.26,.40,4),new THREE.MeshBasicMaterial({color:0xffde69}));
-   point.position.set(0,1.96,0);point.rotation.z=Math.PI;group.add(point);
+   // A camera-facing two-tone marker remains readable over both white stone
+   // and dark marble/steel, with the same single draw call as the old cone.
+   // Keep depth testing: never reveal the tank through solid obstacles.
+   const markerCanvas=document.createElement('canvas');
+   markerCanvas.width=64;markerCanvas.height=64;
+   const markerCtx=markerCanvas.getContext('2d');
+   markerCtx.beginPath();markerCtx.moveTo(8,13);markerCtx.lineTo(56,13);markerCtx.lineTo(32,55);markerCtx.closePath();
+   markerCtx.lineJoin='round';markerCtx.lineWidth=8;markerCtx.strokeStyle='#121820';markerCtx.stroke();
+   markerCtx.fillStyle='#ffde69';markerCtx.fill();
+   const markerTexture=new THREE.CanvasTexture(markerCanvas);
+   markerTexture.colorSpace=THREE.SRGBColorSpace;
+   const point=new THREE.Sprite(new THREE.SpriteMaterial({map:markerTexture,transparent:true,depthWrite:false,depthTest:true,toneMapped:false}));
+   point.name='local-tank-contrast-marker';point.position.set(0,1.96,0);point.scale.set(.72,.72,1);group.add(point);
   }
   if(t.id!=='player'){
    const bar=new THREE.Group();bar.name='npc-health-shield-billboard';
