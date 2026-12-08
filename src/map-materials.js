@@ -38,7 +38,9 @@ function atlas(kind){
    const fiber=noise(u*8,v*128+drift*3,128)-.5;
    const pore=Math.pow(Math.max(0,-fiber*2),5);
    const fine=noise(u*16,v*256+drift*5,256)-.5;
-   shade=growth*29+a*13+b*4+c*3+fiber*13+fine*7-pore*9;
+   // Dark latewood streaks vary along the grain, rather than a blurry uniform wash.
+   const latewood=Math.max(0,-growth*2)**3*(.4+noise(u*8,v*16,16));
+   shade=growth*29+a*13+b*4+c*3+fiber*13+fine*7-pore*9-latewood*12;
    relief=growth*12+fiber*12+fine*6-pore*6;
   }else if(kind==='marble'||kind==='marble-dark'){
    // Two warped, periodic mineral fields: branching veins and diffuse clouds.
@@ -59,7 +61,9 @@ function atlas(kind){
     // Diffuse mineral clouds instead of a luminous-looking thin cyan line.
     const mottling=noise(u*16,v*16,16)-.5;
     const mineral=Math.pow(Math.max(0,cloud+.32),2)*65+Math.max(0,mottling)*24+vein*43;
-    rgb=[12+grain*.64+mineral*.82,23+grain*.76+mineral,23+grain*.70+mineral*.89];
+    // Less green haze and a finer neutral mineral edge on dark polished stone.
+    const calcite=thin*(.25+noise(u*17,v*17,17))*14;
+    rgb=[14+grain*.64+mineral*.75+calcite,21+grain*.76+mineral*.83+calcite,22+grain*.70+mineral*.84+calcite];
    }else{
     const mottling=noise(u*16,v*16,16)-.5;
     const mineral=vein*36+cloud*43+mottling*20;
@@ -76,7 +80,8 @@ function atlas(kind){
    const seam=edge<.013?1:0,grime=Math.exp(-edge*27);
    const scratches=Math.max(0,noise(u*64,v*4,64)-.70)*35;
    const oxidation=noise(u*16,v*16,16)-.5;
-   shade=a*49+b*23+c*9+oxidation*27-seam*89-grime*39+dome*53-recess*20+scratches;
+   const seamWear=Math.exp(-Math.max(0,edge-.019)*92)*(.35+noise(u*32,v*32,32));
+   shade=a*49+b*23+c*9+oxidation*27-seam*89-grime*39+dome*53-recess*20+scratches+(seam?0:seamWear*14);
    relief=b*14+c*3-seam*75+dome*98-recess*28;
   }else if(kind==='steelplate'){
    // Original railway floor: inset dark steel plates in worn, riveted
@@ -103,7 +108,9 @@ function atlas(kind){
    if(kind==='stone'){
     const sx=(u*128+Math.floor(v*4)%2*16)%32,sy=(v*128)%32;
     const edge=Math.min(sx,sy,32-sx,32-sy);
-    shade-=Math.exp(-edge*1.4)*26;relief-=Math.exp(-edge*1.8)*32;
+    const blockX=Math.floor((u*128+Math.floor(v*4)%2*16)/32),blockY=Math.floor(v*4);
+    const blockTone=(hash(blockX%4,blockY)-.5)*16;
+    shade+=blockTone-Math.exp(-edge*1.4)*30;relief-=Math.exp(-edge*1.8)*32;
    }
   }else if(kind==='gravel'){
    const fracture=noise(u*64,v*64,64)-.5;
@@ -144,10 +151,10 @@ function atlas(kind){
    // Repeating etched routing blocks: paired bus tracks, 45-degree bends,
    // plated vias and short junctions. Faint enough not to compete with cover.
    const bx=(u*8)%1,by=(v*8)%1;
-   const route=(Math.abs(by-.22)<.012&&bx>.12&&bx<.72)||(Math.abs(by-.29)<.012&&bx>.12&&bx<.65)||(Math.abs(bx-by-.43)<.017&&bx>.65&&bx<.85)||(Math.abs(bx-.85)<.012&&by>.42&&by<.76);
+   const route=(Math.abs(by-.22)<.023&&bx>.12&&bx<.72)||(Math.abs(by-.29)<.019&&bx>.12&&bx<.65)||(Math.abs(bx-by-.43)<.017&&bx>.65&&bx<.85)||(Math.abs(bx-.85)<.022&&by>.42&&by<.76);
    const trace=route||((Math.floor(sy)%4===1&&fy<.035&&fx<.8)||(Math.floor(sx)%5===2&&fx<.035&&fy>.2));
    const via=Math.hypot(bx-.12,by-.22)<.022||Math.hypot(bx-.85,by-.76)<.022;
-   rgb=via?[223,217,183]:trace?[205+a*12,212+a*12,182+a*12]:[218+a*13+b*7+c*3+weave*2,218+a*13+b*7+c*3+weave*2,218+a*13+b*7+c*3+weave*2];
+   rgb=via?[223,217,183]:trace?[196+a*12,207+a*12,165+a*12]:[218+a*13+b*7+c*3+weave*2,218+a*13+b*7+c*3+weave*2,218+a*13+b*7+c*3+weave*2];
    relief=b*5+weave*2+(trace||via?7:0);
   }else{
    shade=a*17+b*13+c*8;relief=b*14+c*9;
