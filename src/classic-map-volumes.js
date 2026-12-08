@@ -60,7 +60,17 @@ export const hasContinuousRoof=o=>o.type==='box'&&['hall','gate','palace'].inclu
 export function continuousRoofRings(o){
  if(!hasContinuousRoof(o))return [];
  const roof=classicSolidLayers(o).filter(v=>v.kind==='roof');
- return [...roof.map(v=>({y:v.y0,w:v.w,d:v.d})),{y:roof.at(-1).y1,w:roof.at(-1).w,d:roof.at(-1).d}];
+ const rings=[...roof.map(v=>({y:v.y0,w:v.w,d:v.d})),{y:roof.at(-1).y1,w:roof.at(-1).w,d:roof.at(-1).d}];
+ // The last former course had a flat, tall plateau. Taper the upper
+ // quarter into a narrow traditional ridge while keeping the long axis.
+ const last=rings.at(-1),first=rings[0],alongX=first.w>=first.d;
+ const start=rings.length-4,base=rings[start],ridge=Math.min(first.w,first.d)*.075;
+ for(let i=start+1;i<rings.length;i++){
+  const t=(rings[i].y-base.y)/(last.y-base.y);
+  if(alongX)rings[i].d=base.d+(ridge-base.d)*t;
+  else rings[i].w=base.w+(ridge-base.w)*t;
+ }
+ return rings;
 }
 // Squared point distance to the union of rectangular cross sections of one
 // frustum. Within each interval the clamped horizontal distances are affine,
