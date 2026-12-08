@@ -17,9 +17,9 @@ const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','
  try{
   for(let i=0;i<60;i++){try{if((await fetch(url)).ok)break}catch{}if(i===59)throw Error('preview unavailable');await new Promise(r=>setTimeout(r,300))}
   browser=await chromium.launch({headless:true,args:process.env.XTANK_HARDWARE==='1'?[]:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl','--disable-dev-shm-usage']});
-  const page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:1});
+  let page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:1});
   page.on('pageerror',e=>manifest.errors.push(e.message));
-  await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
+  await page.goto(url+'&qa_native_art=1',{waitUntil:'domcontentloaded',timeout:45000});
   await page.waitForFunction(()=>typeof window.xtankDiagnostics==='function',null,{timeout:45000});
   await page.selectOption('#graphicsQuality','high');
   await page.selectOption('#tankSelect','X');
@@ -28,18 +28,37 @@ const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','
   await page.selectOption('#modeSelect',map==='railway'?'FLAG_HOLD':'TDM');
   await page.locator('#startButton').click();
   await page.waitForFunction(()=>window.xtankDiagnostics()?.match?.tick>.3,null,{timeout:90000});
-  const state=()=>page.evaluate(()=>{const d=window.xtankDiagnostics(),c=document.querySelector('#viewport canvas');return {map:d.match.mapId,vehicles:d.match.tanks.length,view:d.view,graphics:d.graphics,qualityReduced:d.qualityReduced,softwareGPU:d.softwareGPU,gpu:d.gpuRenderer,framebuffer:[c.width,c.height],render:d.render,tick:d.match.tick}});
+  const state=()=>page.evaluate(()=>{const d=window.xtankDiagnostics(),c=document.querySelector('#viewport canvas');return {map:d.match.mapId,vehicles:d.match.tanks.length,view:d.view,graphics:d.graphics,qualityReduced:d.qualityReduced,softwareGPU:d.softwareGPU,gpu:d.gpuRenderer,framebuffer:[c.width,c.height],render:d.render,tick:d.match.tick,camera:d.camera}});
   const shot=async(name)=>{const d=await state();assert.equal(d.map,map);assert.equal(d.vehicles,8);await captureBattleScreenshot(page,{path:out+'/'+name+'.png',timeout:60000});manifest.captures.push({name,...d});console.log(JSON.stringify(manifest.captures.at(-1)));};
+  await page.waitForFunction(()=>{const d=window.xtankDiagnostics();return d.view.mode===3&&Math.abs(d.camera[1]-3.7)<.2&&d.render.frame>0},null,{timeout:30000});
   await shot('chase');
-  await page.keyboard.press('c');
-  await page.waitForFunction(()=>window.xtankDiagnostics()?.view?.mode===4,null,{timeout:30000});
+  const switchView=async(mode,height,tolerance)=>{
+   const frame=(await state()).render.frame;
+   await page.keyboard.press('c');
+   await page.waitForFunction(({mode,height,tolerance,frame})=>{const d=window.xtankDiagnostics();return d.view.mode===mode&&Math.abs(d.camera[1]-height)<tolerance&&d.render.frame>frame}, {mode,height,tolerance,frame},{timeout:60000});
+  };
+  await switchView(4,1.2,.2);
   await shot('close');
-  await page.keyboard.press('c');
-  await page.waitForFunction(()=>window.xtankDiagnostics()?.view?.mode===2,null,{timeout:30000});
+  await switchView(2,22,1);
   await shot('overhead');
+  // Start a second normal session without the native-art QA override.
+  // Performance is measured with the actual public balanced setting and
+  // automatic software-GPU reduction, never from deliberately forced HD.
+  await page.close();
+  page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:1});
+  page.on('pageerror',e=>manifest.errors.push(e.message));
+  await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
+  await page.waitForFunction(()=>typeof window.xtankDiagnostics==='function',null,{timeout:45000});
+  await page.selectOption('#graphicsQuality','balanced');
+  await page.selectOption('#tankSelect','X');
+  await page.selectOption('#roomCapacity','8');
+  await page.selectOption('#mapSelect',map);
+  await page.selectOption('#modeSelect',map==='railway'?'FLAG_HOLD':'TDM');
+  await page.locator('#startButton').click();
+  await page.waitForFunction(()=>window.xtankDiagnostics()?.match?.tick>1,null,{timeout:90000});
   // Measure actual render counts, elapsed wall time and simulation progress
   // without screenshot parking during the sampling period.
-  manifest.performance=await page.evaluate(async()=>{const first=window.xtankDiagnostics(),start=performance.now(),frames=[];let prior=first.render.frame,last=start;await new Promise(resolve=>{const sample=t=>{const d=window.xtankDiagnostics();if(d.render.frame!==prior){frames.push(t-last);prior=d.render.frame;last=t;}if(t-start>=5000)resolve();else requestAnimationFrame(sample);};requestAnimationFrame(sample);});const end=window.xtankDiagnostics(),elapsed=performance.now()-start;frames.sort((a,b)=>a-b);return {elapsedMs:elapsed,frames:frames.length,fps:(end.render.frame-first.render.frame)*1000/elapsed,p95FrameMs:frames.length?frames[Math.min(frames.length-1,Math.floor(frames.length*.95))]:null,simulationSeconds:end.match.tick-first.match.tick,softwareGPU:end.softwareGPU,qualityReduced:end.qualityReduced,pixelRatio:end.graphics.pixelRatio,gpu:end.gpuRenderer};});
+  manifest.performance=await page.evaluate(async()=>{const first=window.xtankDiagnostics(),start=performance.now(),frames=[];let prior=first.render.frame,last=start;await new Promise(resolve=>{const sample=t=>{const d=window.xtankDiagnostics();if(d.render.frame!==prior){frames.push(t-last);prior=d.render.frame;last=t;}if(t-start>=5000)resolve();else requestAnimationFrame(sample);};requestAnimationFrame(sample);});const end=window.xtankDiagnostics(),elapsed=performance.now()-start;frames.sort((a,b)=>a-b);return {elapsedMs:elapsed,frames:frames.length,fps:(end.render.frame-first.render.frame)*1000/elapsed,p95FrameMs:frames.length?frames[Math.min(frames.length-1,Math.floor(frames.length*.95))]:null,simulationSeconds:end.match.tick-first.match.tick,softwareGPU:end.softwareGPU,qualityReduced:end.qualityReduced,pixelRatio:end.graphics.pixelRatio,gpu:end.gpuRenderer,graphics:end.graphics,render:end.render,camera:end.camera};});
   console.log(JSON.stringify(manifest.performance));
   assert.equal(manifest.errors.length,0,manifest.errors.join('\n'));
  }finally{fs.writeFileSync(out+'/manifest.json',JSON.stringify(manifest,null,2));if(browser)await browser.close();server.kill('SIGTERM')}
