@@ -2,6 +2,9 @@
 
 <!-- XTANK_PROGRESS_START -->
 
+- **第五輪即時驗收更新：** [單元及碰撞工作 #147254363420](https://github.com/hub-google/Xtank/actions/runs/48000560833/job/147254363420) 1286/1286 PASS、0 FAIL、0 SKIP；八種坦克合批均通過三角數、精確模型界限及動態零件引用測試。[正式網站發布 #48000527782](https://github.com/hub-google/Xtank/actions/runs/48000527782) 成功。五圖新截圖及效能數據仍未取得，不能把單元回歸當成美術或硬體 FPS 驗收。
+
+
 - **2026-12-08｜第四輪完整驗收與第五輪精修：** [#47999073251](https://github.com/hub-google/Xtank/actions/runs/47999073251) 全部 success，1278/1278 單元測試；鐵路、棋盤、京城三視角皆成功，與上一輪 [#47998235533](https://github.com/hub-google/Xtank/actions/runs/47998235533) 已成功且未受該輪修改的桌上、電路板合計 15 張八車原生 1920×1080 PNG。所有圖已實際下載逐張目視，不以自動通過代替美術判斷。[正式發布 #47999041375](https://github.com/hub-google/Xtank/actions/runs/47999041375) success。鐵路金屬鑲框與鉚釘已接近原圖，板片色差和磨耗仍可加強；棋盤礦脈仍有規律波紋，桌面木紋過直，電路板空白區較多，京城瓦片及階梯屋頂仍需精修（後者涉及共同碰撞體，不能直接用裝飾遮掩）。正常平衡設定 SwiftShader／0.75 DPR／無陰影：鐵路 4.90 FPS、P95 616.6ms、5.30秒內模擬4.65秒；京城4.47 FPS、600ms、5.37秒內模擬5.20秒；棋盤2.40 FPS、833.3ms、5.00秒內模擬5.00秒。桌上及電路板沿用前輪測量，CI 軟體 GPU 與一般硬體不可等同，未達硬體效能驗收條件。
   - **第五輪修改（已提交，尚待新圖及回歸）：** [e410af8](https://github.com/hub-google/Xtank/commit/e410af81fd011261b5c486c446981927145e9b4f)、[fcb3df8](https://github.com/hub-google/Xtank/commit/fcb3df86201b93bd78017ad7fae4fde8e2a1f3d9) 為全部地圖戰鬥坦克加入靜態零件同材質合批；僅合併同父層無名、不透明、無動畫引用的葉節點，保留原幾何位置/UV/三角面/陰影設定，排除炮管後座、輪、履帶、雷達、風扇、發光物件及具名零件，車庫不改。[e3f0713](https://github.com/hub-google/Xtank/commit/e3f07138242f91f25c9e0ef0b7e1421e5ef8fc2d) 八車測試確認三角數、精確包圍盒及動畫引用（待 CI）。[0e6cc64](https://github.com/hub-google/Xtank/commit/0e6cc6486448646e1cb2e6cfedc0ddbe8020ed5a) 五圖現有貼圖精修：自然不規則礦脈、木材生長紋、鋼板色差刮痕、瓦色及電路板微蝕刻，未增加貼圖尺寸或場景 draw call。最新 [發布 #48000527782](https://github.com/hub-google/Xtank/actions/runs/48000527782)、[獨立五圖驗收 #48000560833](https://github.com/hub-google/Xtank/actions/runs/48000560833) 已啟動。新版本須下載五圖截圖與 manifest，確認模型未變形、效能實測、屋頂下一輪規劃；不可宣稱硬體流暢度已通過。無新增排程、未使用 Work/Codex。
 
