@@ -18,17 +18,17 @@ export function createReferenceBackdrop(mapId,width,depth){
  sky.position.set(width/2,0,depth/2);sky.renderOrder=-100;g.add(sky);
  // Continuous stratified rock walls replace the repeated boulder silhouettes.
  // Everything is outside the collision rectangle, with no invisible obstacles.
- const stone=applyMapFinish(new THREE.MeshStandardMaterial({color:0x75808a,roughness:.94,vertexColors:true,side:THREE.DoubleSide}),'gravel',{repeatX:7,repeatY:3,bump:.16});
+ const stone=applyMapFinish(new THREE.MeshStandardMaterial({color:0x72776f,roughness:.94,vertexColors:true,side:THREE.DoubleSide}),'gravel',{repeatX:7,repeatY:3,bump:.16});
  for(let side=0;side<4;side++){
   const span=side%2?depth:width,cols=144,rows=12,pos=[],uv=[],colors=[],idx=[];
   for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
    const u=i/cols,v=j/rows,t=u*span;
-   const height=16+6*Math.sin(u*13+side)+3.2*Math.sin(u*31+side*1.7)+2*Math.cos(u*79);
-   const strata=Math.sin(u*68+v*16+Math.sin(u*9)*2)*1.6+Math.sin(u*173-v*31)*.65;
+   const height=24+7*Math.sin(u*13+side)+4.2*Math.sin(u*31+side*1.7)+2.8*Math.cos(u*79);
+   const strata=Math.sin(u*68+v*16+Math.sin(u*9)*2)*2.3+Math.sin(u*173-v*31)*1.15;
    const out=2+v*18+Math.max(0,strata)*v,along=t+(j%2?.15:0);
    const y=-.2+height*v+strata*Math.sin(v*Math.PI)*.72;
    pos.push(side===1?width+out:side===3?-out:along,y,side===0?-out:side===2?depth+out:along);
-   uv.push(u*3,v);const tint=.66+.18*Math.sin(u*29+v*15)+.10*Math.cos(u*113-v*25);
+   uv.push(u*3,v);const tint=.65+.20*Math.sin(u*29+v*15)+.14*Math.cos(u*113-v*25);
    colors.push(tint,tint,tint*1.04);
   }
   for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
