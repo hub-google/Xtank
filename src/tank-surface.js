@@ -18,10 +18,13 @@ function surfaceAtlas(kind){
   const x=i%w,y=Math.floor(i/w),grain=random()-.5;
   const brush=Math.sin(x*.13+y*.055)*3.0+Math.sin(y*.4)*2.0;
   const mottled=Math.sin(x*.038)*Math.cos(y*.042)*4+Math.sin((x+y)*.09)*2;
-  const shade=Math.max(194,Math.min(254,230+grain*30+brush+mottled)),p=i*4;
+  // Broad irregular finish variation remains legible at game distance,
+  // unlike isolated subpixel scratches. Same 512px atlas and shader inputs.
+  const wear=Math.sin(x*.028+Math.sin(y*.031)*1.7)*Math.cos(y*.046+Math.sin(x*.019))*8;
+  const shade=Math.max(188,Math.min(254,226+grain*26+brush+mottled+wear)),p=i*4;
   albedo.data[p]=albedo.data[p+1]=albedo.data[p+2]=shade;albedo.data[p+3]=255;
   surface.data[p]=Math.max(24,Math.min(230,128+grain*64+brush*5+mottled*2));
-  surface.data[p+1]=Math.max(165,Math.min(255,229+grain*43+brush*3+mottled*2));
+  surface.data[p+1]=Math.max(165,Math.min(255,211+grain*39+brush*3+mottled*2+wear*2));
   surface.data[p+2]=255;surface.data[p+3]=255;
  }
  ctx.putImageData(albedo,0,0);dc.putImageData(surface,0,0);
@@ -93,7 +96,7 @@ export function textureTankGeometry(root,kind){
   // raised finish without loading copied source-art textures or extra maps.
   o.material.roughnessMap=data;
   o.material.bumpMap=data;
-  o.material.bumpScale=o.material.metalness>.5?.005:.003;
+  o.material.bumpScale=o.material.metalness>.5?.008:.0045;
   o.material.needsUpdate=true;
  });
  root.userData.surfaceMap=finish;
