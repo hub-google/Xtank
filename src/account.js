@@ -339,8 +339,8 @@ function panel(){
  const art=o=>equipmentIcon(String(o.weapon_id||o.item_id||''));
  const tiles=kind=>offers.map((o,i)=>({o,i})).filter(({o})=>(o.weapon_id?'weapon':'item')===kind).map(({o,i})=>`<button type="button" class="shop-tile" data-shop-select="${i}" data-shop-category="${kind}" title="${name(o)}" aria-pressed="false">${art(o)}<strong>${name(o)}</strong><small>${escaped(o.unit_price)} ${escaped(o.currency_code)}</small></button>`).join('')||'<p class="shop-no-stock">暫無商品</p>';
  const panels=offers.map((o,i)=>{
-  const item=lookup(o),w=WEAPONS[o.weapon_id],detail=[item?.category&&'類型：'+item.category,item?.cooldown_ms!=null&&'冷卻：'+item.cooldown_ms+' 毫秒',item?.max_stack!=null&&'堆疊上限：'+item.max_stack].filter(Boolean).join('／');
-  return `<article class="shop-detail" data-shop-detail="${i}" hidden><div class="shop-product-art">${art(o)}</div><h3>${name(o)}</h3><p>${escaped(detail||'詳情以遊戲內裝備欄為準')}</p><dl>${w?`<dt>傷害</dt><dd>${w.damage}</dd><dt>射程</dt><dd>${w.mine?"接觸觸發":w.range+" m"}</dd><dt>冷卻</dt><dd>${w.cooldown} 秒</dd><dt>初始彈量</dt><dd>${w.ammo<0?"∞":w.ammo}</dd>${w.splash?`<dt>爆炸半徑</dt><dd>${w.splash} m</dd>`:""}`:""}<dt>單次獲得</dt><dd>${escaped(o.quantity)}</dd><dt>售價</dt><dd>${escaped(o.unit_price)} ${escaped(o.currency_code)}</dd></dl>${button('購買','buy:'+o.offer_id,'shop-buy')}</article>`;
+  const potion=o.item_id==='level_potion',item=lookup(o),w=WEAPONS[o.weapon_id],detail=[item?.category&&'類型：'+item.category,item?.cooldown_ms!=null&&'冷卻：'+item.cooldown_ms+' 毫秒',item?.max_stack!=null&&'堆疊上限：'+item.max_stack].filter(Boolean).join('／');
+  return `<article class="shop-detail" data-shop-detail="${i}" hidden><div class="shop-product-art">${art(o)}</div><h3>${name(o)}</h3><p>${potion?'購買後立即讓目前選用的坦克提升 5 級，並獲得對應升級點。不放入背包，最高 999 級。':escaped(detail||'詳情以遊戲內裝備欄為準')}</p>${potion?`<p><strong>目前坦克：${escaped(activeVehicle?.tank_id||'未選擇')}${activeVehicle?' · LV. '+(activeVehicle.level||1)+' → '+Math.min(999,(activeVehicle.level||1)+5):''}</strong></p>`:''}<dl>${w?`<dt>傷害</dt><dd>${w.damage}</dd><dt>射程</dt><dd>${w.mine?"接觸觸發":w.range+" m"}</dd><dt>冷卻</dt><dd>${w.cooldown} 秒</dd><dt>初始彈量</dt><dd>${w.ammo<0?"∞":w.ammo}</dd>${w.splash?`<dt>爆炸半徑</dt><dd>${w.splash} m</dd>`:""}`:""}<dt>單次獲得</dt><dd>${escaped(o.quantity)}</dd><dt>售價</dt><dd>${escaped(o.unit_price)} ${escaped(o.currency_code)}</dd></dl>${potion&&(!activeVehicle||activeVehicle.level>=999)?'<button type="button" class="shop-buy" disabled>未選坦克或已滿級</button>':button(potion?'購買並立即升級':'購買','buy:'+o.offer_id,'shop-buy')}</article>`;
  }).join('');
  const inventory=(dashboard.inventory||[]).map(x=>{const item=catalog.weapons.find(v=>v.weapon_id===x.weapon_id)||catalog.items.find(v=>v.item_id===x.item_id);const label=escaped(item?.display_name||x.weapon_id||x.item_id||x.cosmetic_id),kind=x.weapon_id||x.item_id;return '<div class="shop-owned" title="'+label+'" aria-label="'+label+' × '+escaped(x.quantity)+'">'+(kind?equipmentIcon(kind):'<span class="shop-unknown-item">?</span>')+'<b>×'+escaped(x.quantity)+'</b><span class="shop-owned-caption">'+label+'</span></div>';}).join('')||'<p class="shop-owned-empty">目前沒有已購買物品</p>';
  const balance=dashboard.wallet.find(x=>x.currency_code==='COIN')?.balance??0;
@@ -668,8 +668,11 @@ function draw(){
   if(!offer)throw Error('商品已下架或尚未載入');
   const item=catalog.weapons.find(x=>x.weapon_id===offer.weapon_id)||
     catalog.items.find(x=>x.item_id===offer.item_id);
+  const potion=offer.item_id==='level_potion',target=activeVehicle;
+  if(potion&&(!target||target.level>=999)){msg('請選擇尚未滿級的坦克');return;}
+  const effect=potion?'；'+target.tank_id+'-TANK LV. '+(target.level||1)+' → '+Math.min(999,(target.level||1)+5)+'，購買後立即生效':'';
   if(!confirm('確定購買 '+(item?.display_name||offer.offer_key)+' × '+offer.quantity+
-    '，支付 '+offer.unit_price+' '+offer.currency_code+'？')){msg('已取消購買，沒有扣款');return;}
+    '，支付 '+offer.unit_price+' '+offer.currency_code+effect+'？')){msg('已取消購買，沒有扣款');return;}
   const playerId=dashboard?.profile?.player_id;
   if(!playerId)throw Error('尚未取得正式玩家帳號');
   const key=pendingPurchaseId(playerId,parts[1]);
@@ -677,7 +680,7 @@ function draw(){
   // Only a confirmed paid order may clear it.
   await rpc('buy',{offer_id:parts[1],quantity:1,key});
   clearPendingPurchase(playerId,parts[1],key);
-  await reload();msg('購買成功，金幣與背包已更新；可在交易紀錄查看');return});
+  await reload();msg(potion?'升級藥購買成功，目前坦克 LV. '+(activeVehicle?.level||'—')+'；可在交易紀錄查看':'購買成功，金幣與背包已更新；可在交易紀錄查看');return});
  }));
 }
 async function run(fn){
