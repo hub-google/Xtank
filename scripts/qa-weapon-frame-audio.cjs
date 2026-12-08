@@ -7,7 +7,9 @@ const {chromium}=require('playwright');
 const shard=Number(process.env.XTANK_WEAPON_SHARD||0);
 assert.ok(Number.isInteger(shard)&&shard>=0&&shard<5);
 const output='weapon-evidence';fs.mkdirSync(output,{recursive:true});
-const results=[],url='http://127.0.0.1:4173/Xtank/?qa_guest=1&qa_effects=1&qa_projectiles=1';
+const native=process.env.XTANK_NATIVE_WEAPON_ART==='1';
+const viewport=native?{width:1920,height:1080}:{width:1280,height:720};
+const results=[],url='http://127.0.0.1:4173/Xtank/?qa_guest=1&qa_effects=1&qa_projectiles=1'+(native?'&qa_native_art=1':'');
 (async()=>{
  const {WEAPONS}=await import('../src/simulation.js');
  const ids=Object.keys(WEAPONS).filter((_,i)=>i%5===shard);
@@ -17,7 +19,7 @@ const results=[],url='http://127.0.0.1:4173/Xtank/?qa_guest=1&qa_effects=1&qa_pr
   for(let i=0;;i++){try{if((await fetch(url)).ok)break}catch{}if(i===59)throw Error('preview unavailable');await new Promise(r=>setTimeout(r,300));}
   browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-gpu-compositing','--disable-dev-shm-usage']});
   for(const weapon of ids){
-   const page=await browser.newPage({viewport:{width:1280,height:720}});
+   const page=await browser.newPage({viewport});
    const result={weapon,status:'FAIL'},errors=[];
    page.on('pageerror',e=>errors.push(e.message));
    try{
@@ -60,6 +62,7 @@ const results=[],url='http://127.0.0.1:4173/Xtank/?qa_guest=1&qa_effects=1&qa_pr
     const {image,...frame}=evidence.frame;
     const png=Buffer.from(image.split(',')[1],'base64');
     assert.ok(png.length>1000);
+    if(native)assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[1920,1080],'native evidence may not silently downgrade resolution');
     fs.writeFileSync(output+'/'+weapon+'.png',png);
     Object.assign(result,{frame,audio:evidence.audio,event:evidence.event,framebuffer:[png.readUInt32BE(16),png.readUInt32BE(20)]});
     assert.deepEqual(errors,[]);result.status='PASS';
