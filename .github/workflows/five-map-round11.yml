@@ -4,6 +4,11 @@ on:
     branches: [main]
     paths: ['.github/workflows/five-map-round11.yml']
   workflow_dispatch:
+    inputs:
+      regression_only:
+        description: '只重測單元與碰撞，不重拍未變動的遊戲程式'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -21,6 +26,7 @@ jobs:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       - run: npm test
   visual:
+    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.regression_only || github.event_name == 'push' && !contains(github.event.head_commit.message, '[regression-only]') }}
     name: 實拍 ${{ matrix.map }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
