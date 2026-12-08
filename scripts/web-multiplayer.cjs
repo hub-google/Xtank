@@ -4,9 +4,26 @@
 const {spawn}=require('node:child_process');
 const {chromium}=require('playwright');
 const {createHost}=require('../server/host.cjs');
+const {withParkedBattleFrame}=require('./battle-screenshot.cjs');
 const fs=require('node:fs'),path=require('node:path');
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 const out='multiplayer-results';
+async function evidence(page,name){
+ await page.bringToFront();
+ const target=path.join(out,name+'.png');
+ // Park real battle animation while the compositor captures the actual image.
+ // Network authority and other clients keep running; no simulated evidence.
+ await withParkedBattleFrame(page,async()=>{
+  const cdp=await page.context().newCDPSession(page);let timer;
+  try{
+   const result=await Promise.race([cdp.send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false,optimizeForSpeed:true}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('CDP screenshot timeout')),30000)})]);
+   const png=Buffer.from(result.data,'base64');
+   if(png.readUInt32BE(16)!==1366||png.readUInt32BE(20)!==768)throw Error('Unexpected screenshot size');
+   fs.writeFileSync(target,png);
+  }catch(error){console.warn('CDP fallback',String(error));await page.screenshot({path:target,timeout:60000});}
+  finally{clearTimeout(timer);await cdp.detach().catch(()=>{});}
+ });
+}
 async function main(){
  fs.mkdirSync(out,{recursive:true});
  const report={scope:'3 isolated Chromium contexts + real localhost WebSocket authority (LAN only)',status:'FAIL',checks:[],errors:[]};
@@ -19,7 +36,7 @@ async function main(){
   preview=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4173','--strictPort','--base','/Xtank/'],{stdio:'ignore'});
   const url='http://127.0.0.1:4173/Xtank/?qa_guest=1';
   for(let i=0;;i++){try{if((await fetch(url)).ok)break}catch{}if(i===75)throw Error('preview failed');await delay(200)}
-  browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl','--disable-dev-shm-usage']});
+  browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--disable-gpu-compositing','--enable-unsafe-swiftshader','--enable-webgl','--disable-dev-shm-usage']});
   async function open(name,tank){
    const context=await browser.newContext({viewport:{width:1366,height:768}});
    const page=await context.newPage();
@@ -91,8 +108,8 @@ async function main(){
     await owner.waitForFunction(()=>window.xtankDiagnostics().events.some(e=>e.type==='fire'&&e.owner==='player'),null,{timeout:15000});
    }finally{await owner.keyboard.up('Space')}
    if(await owner.locator('#hud').isHidden()||await guest.locator('#hud').isHidden())throw Error('battle HUD hidden');
-   await owner.screenshot({path:path.join(out,'host.png'),timeout:25000});
-   await guest.screenshot({path:path.join(out,'guest.png'),timeout:25000});
+   await evidence(owner,'host');
+   await evidence(guest,'guest');
   });
   const spectator=await open('BrowserSpectator','S');
   await check('third-browser-spectates-without-taking-player-seat',async()=>{
@@ -102,7 +119,7 @@ async function main(){
    const game=host.rooms.get(roomId);
    if(!game||game.spectators.size!==1||[...game.people.values()].filter(p=>p.ws).length!==2)throw Error('spectator changed live player count');
    if(!(await spectator.locator('#battleChat').isHidden()))throw Error('spectator has active combat chat controls');
-   await spectator.screenshot({path:path.join(out,'spectator.png'),timeout:25000});
+   await evidence(spectator,'spectator');
   });
   await check('spectator-recovers-after-authority-websocket-disconnect',async()=>{
    const room=host.rooms.get(roomId);
@@ -120,7 +137,7 @@ async function main(){
     throw Error('spectator not re-subscribed to original room');
    if([...room.people.values()].filter(p=>p.ws).length!==2)
     throw Error('spectator recovery allocated a player seat');
-   await spectator.screenshot({path:path.join(out,'spectator-reconnected.png'),timeout:25000});
+   await evidence(spectator,'spectator-reconnected');
   });
   if(report.errors.length)throw Error('uncaught browser errors: '+report.errors.join('; '));
   report.status='PASS';
