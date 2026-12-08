@@ -1885,6 +1885,8 @@ function captureProjectileFrame(){
  if(!qaProjectileCapture||!match)return;
  for(const projectile of match.projectiles){
   if(projectile.owner!=='player')continue;
+  const pilot=match.tanks.find(t=>t.id==='player');
+  if(WEAPONS[projectile.kind]?.mine&&pilot&&Math.hypot(pilot.x-projectile.x,pilot.z-projectile.z)<1.5)continue;
   const key='projectile-'+projectile.kind,model=bulletModels.get(projectile.id);
   if(qaEffectFrames.has(key)||!model?.visible)continue;
   let visible=false;
