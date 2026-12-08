@@ -10,17 +10,27 @@ if(!qa){
  for(const selector of ['.web-audio-display','.control-settings','.display-settings'])settings.append(root.querySelector(selector));
  settings.querySelector('.control-settings').open=true;
  const brand=document.createElement('header');brand.className='lobby-header';brand.innerHTML='<div class="lobby-brand">X-TANK <span>REVIVAL</span></div><div class="lobby-profile"><span id="lobbyLevel"></span><strong id="lobbyWallet">—</strong><small>金幣</small><span id="lobbyIdentity"></span></div>';
- const side=document.createElement('aside');side.className='lobby-sidebar';side.innerHTML='<nav class="lobby-tabs"><button type="button" data-view="battle" class="selected">對戰大廳</button><button type="button" data-view="settings">遊戲操作與畫面設定</button></nav>';
+ const side=document.createElement('aside');side.className='lobby-sidebar';side.innerHTML='<nav class="lobby-tabs"><button type="button" data-view="battle" class="selected">對戰大廳</button></nav>';
  side.append(nav);const statsButton=document.createElement('button');statsButton.type='button';statsButton.textContent='戰績查詢';statsButton.onclick=()=>window.xtankAccount?.showBattleStats?.();nav.append(statsButton);const more=document.createElement('div');more.className='lobby-more';for(const id of ['xtankCommunityOpen','xtankQuestsOpen','xtankAdminOpen']){const e=$('#'+id);if(e){if(id==='xtankCommunityOpen')e.textContent='社群';if(id==='xtankQuestsOpen')e.textContent='任務與獎勵';more.append(e);}}side.append(more);
- const center=document.createElement('section');center.className='lobby-center';const battle=document.createElement('section');battle.className='lobby-battle';root.append(battle);battle.innerHTML='<div class="lobby-heading"><div><h1>對戰大廳</h1><p>選擇戰場，建立或加入房間。</p></div><button type="button" id="lobbyCreateToggle" class="lobby-action">建立房間</button><button type="button" class="lobby-action" id="lobbyGameSettings">操作按鍵／全螢幕設定</button></div><section class="lobby-rooms"><div class="lobby-section-title"><h2>公開房間</h2></div><p id="lobbyEmpty">目前沒有已讀取的房間。</p></section>';
+ const center=document.createElement('section');center.className='lobby-center';const battle=document.createElement('section');battle.className='lobby-battle';root.append(battle);battle.innerHTML='<div class="lobby-heading"><div><h1>對戰大廳</h1><p>選擇模式與地圖，即可開始 AI 對戰。</p></div><button type="button" id="lobbyCreateToggle" class="lobby-action">建立房間</button><button type="button" class="lobby-action" id="lobbyGameSettings">遊戲設定</button></div><section class="lobby-rooms"><div class="lobby-section-title"><h2>公開房間</h2></div><p id="lobbyEmpty">目前沒有已讀取的房間。</p></section>';
  // Move the notice slot with the rest of the lobby when rebuilding its layout.
  battle.prepend($('#lobbyStartupNotice'));
- const modes=document.createElement('section');modes.className='lobby-modes';modes.innerHTML='<div class="lobby-modes-title"><h2>選擇對戰模式</h2><span>GAME MODES</span></div><div class="lobby-mode-grid"><button type="button" data-mode="TDM" class="lobby-mode-card"><small>01 / TEAM DEATHMATCH</small><strong>人頭數</strong><p>自由分成 2–8 隊，最多一人一隊；最先達到擊殺數的隊伍獲勝。</p><span>建立此模式　›</span></button><button type="button" data-mode="FLAG_HOLD" class="lobby-mode-card"><small>02 / FLAG CONTROL</small><strong>奪旗戰</strong><p>搶下唯一旗幟，帶回己方基地取得一分。</p><span>建立此模式　›</span></button></div>';battle.querySelector('.lobby-heading').after(modes);
+ const modes=document.createElement('section');modes.className='lobby-modes';modes.innerHTML='<div class="lobby-modes-title"><h2>選擇對戰模式</h2><span>GAME MODES</span></div><div class="lobby-mode-grid"><button type="button" data-mode="TDM" class="lobby-mode-card"><small>01 / TEAM DEATHMATCH</small><strong>團隊死鬥</strong><p>自由分成 2–8 隊，最多一人一隊；最先達到擊殺數的隊伍獲勝。</p><span>選擇此模式</span></button><button type="button" data-mode="FLAG_HOLD" class="lobby-mode-card"><small>02 / FLAG CONTROL</small><strong>奪旗戰</strong><p>搶下唯一旗幟，帶回己方基地取得一分。</p><span>選擇此模式</span></button></div>';battle.querySelector('.lobby-heading').after(modes);
  const rooms=battle.querySelector('.lobby-rooms');rooms.querySelector('.lobby-section-title').append($('#listRoomsButton'));rooms.append($('#publicRoomList'));
  const create=document.createElement('section');create.className='lobby-create';create.hidden=true;create.innerHTML='<div class="lobby-section-title"><h2>建立房間</h2><button type="button" id="lobbyCreateClose">返回</button></div>';battle.append(create);
  const summary=online.querySelector('summary');summary.hidden=true;online.open=true;online.querySelector('h2').hidden=true;
  const ng=online.querySelector('.network-grid');ng.prepend(...[...fields.children]);fields.remove();
- const map=root.querySelector('.map-preview');create.append(online);modes.after(map);
+ const map=root.querySelector('.map-preview');create.append(online);
+ const quick=document.createElement('section');quick.className='lobby-quick';quick.setAttribute('aria-label','快速開始 AI 對戰');
+ const pickers=document.createElement('div');pickers.className='lobby-quick-pickers';
+ pickers.append($('#mapSelect').closest('label'),$('#tankTypeField'));
+ const modeField=$('#modeSelect').closest('label');modeField.hidden=true;
+ quick.append(pickers,map);
+ const quickActions=document.createElement('div');quickActions.className='lobby-quick-actions';
+ quickActions.innerHTML='<button type="button" class="primary" id="lobbyQuickStart">立即開始 AI 對戰</button><p>不用等待其他玩家。練習不計入正式戰績。</p>';
+ quick.append(quickActions);modes.after(quick);
+ const quickStart=quickActions.querySelector('button');
+ quickStart.addEventListener('click',()=>{if(!quickStart.disabled)start.click();});
  const cap=$('#roomCapacity');const ai=document.createElement('p');ai.className='lobby-ai-note';const update=()=>ai.textContent='房間容量 '+cap.value+' 人；真人不足時，由 AI 補足空位。';cap.addEventListener('change',update);update();ng.after(ai);
  create.append(start);start.textContent='開始 AI 對戰';$('#makeRoomButton').textContent='建立房間';$('#joinRoomButton').textContent='加入';$('#quickMatchButton').textContent='快速配對';$('#spectateRoomButton').textContent='觀戰';$('#listRoomsButton').textContent='重新整理';
  const join=document.createElement('div');join.className='lobby-join';join.innerHTML='<h2>加入房間</h2>';const jc=$('#roomCode').closest('label'),pw=$('#roomPassword').closest('label');join.append(jc,pw,$('#joinRoomButton'),$('#quickMatchButton'),$('#spectateRoomButton'));battle.append(join);
@@ -52,7 +62,16 @@ if(!qa){
   '<div class="local-settings-actions"><button type="submit">套用設定</button><button type="button" id="localSettingCancel">取消修改</button></div></form></details>'+
   '<p class="lobby-ai-note" id="localRoomBadSettings" role="status" hidden></p>'+
   '<div id="localRoomSeats"></div><p class="lobby-ai-note" id="localTeamWarning" role="status"></p><p class="lobby-ai-note">AI 練習不發放正式戰績或金幣。</p>';
- battle.append(create,room,localRoom);localRoom.append(start);center.append(battle,settings);const right=document.createElement('aside');right.className='lobby-right';right.innerHTML='<div class="lobby-selected"><small>目前坦克</small><strong id="lobbyVehicleName">—</strong></div>';right.append(chat);
+ battle.append(create,room,localRoom);localRoom.append(start);center.append(battle,settings);const right=document.createElement('aside');right.className='lobby-right';right.innerHTML='<div class="lobby-selected"><small>目前坦克</small><strong id="lobbyVehicleName">—</strong></div>';const chatDetails=document.createElement('details');chatDetails.className='lobby-chat-details';
+ const chatSummary=document.createElement('summary');chatSummary.textContent='大廳聊天室';chatDetails.append(chatSummary,chat);
+ chat.querySelector('h2').hidden=true;
+ right.append(chatDetails);
+ const changeTank=document.createElement('button');changeTank.type='button';changeTank.className='lobby-change-tank';changeTank.textContent='更換坦克';changeTank.onclick=()=>$('#hubGarageButton').click();right.querySelector('.lobby-selected').append(changeTank);
+ brand.append($('#lobbyGameSettings'));
+ const syncQuick=()=>{quickStart.disabled=start.disabled||!room.hidden||!localRoom.hidden;quickActions.hidden=!room.hidden||!localRoom.hidden;pickers.hidden=!room.hidden||!localRoom.hidden;modes.hidden=!room.hidden||!localRoom.hidden;};
+ const watchQuick=new MutationObserver(syncQuick);for(const node of [start,room,localRoom])watchQuick.observe(node,{attributes:true,attributeFilter:['hidden','disabled']});syncQuick();
+ const chatSend=$('#globalChatSend'),chatInput=$('#globalChatInput');
+ const syncChatInput=()=>{chatInput.disabled=chatSend.disabled;chatInput.placeholder=chatSend.disabled?'連線後才能聊天':'輸入大廳訊息';};new MutationObserver(syncChatInput).observe(chatSend,{attributes:true,attributeFilter:['disabled']});syncChatInput();
  const active=$('#activeVehicleLabel');active.hidden=true;brand.append(active);const body=document.createElement('div');body.className='lobby-body';body.append(side,center,right);root.replaceChildren(brand,body);
  const localEditor=$('#localRoomEdit'),editorFields=localEditor.querySelector('.network-grid');
  const editorForm=localEditor.querySelector('form'),editorSummary=localEditor.querySelector('summary');
@@ -122,7 +141,9 @@ if(!qa){
  const leaveLocalRoom=()=>{localRoom.hidden=true;closeLocalRoomSettings();start.disabled=!$('#startupWarning').hidden;document.dispatchEvent(new Event('xtank-local-room-layout'));};
  side.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>switchView(b.dataset.view));
  $('#lobbyGameSettings').onclick=()=>switchView('settings');
- modes.querySelectorAll('[data-mode]').forEach(button=>button.onclick=()=>{const select=$('#modeSelect');select.value=button.dataset.mode;select.dispatchEvent(new Event('change',{bubbles:true}));modes.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('is-active',b===button));leaveLocalRoom();create.hidden=false;create.scrollIntoView({block:'nearest'});});
+ const syncModeCards=()=>modes.querySelectorAll('[data-mode]').forEach(b=>{const selected=b.dataset.mode===$('#modeSelect').value;b.classList.toggle('is-active',selected);b.setAttribute('aria-pressed',String(selected));});
+ $('#modeSelect').addEventListener('change',syncModeCards);syncModeCards();
+ modes.querySelectorAll('[data-mode]').forEach(button=>button.onclick=()=>{const select=$('#modeSelect');select.value=button.dataset.mode;select.dispatchEvent(new Event('change',{bubbles:true}));});
  $('#lobbyCreateToggle').onclick=()=>{leaveLocalRoom();create.hidden=false;create.scrollIntoView({block:'nearest'});};$('#lobbyCreateClose').onclick=()=>{create.hidden=true;};
  $('#localRoomBack').onclick=()=>{leaveLocalRoom();create.hidden=true;};
  $('#makeRoomButton').addEventListener('click',event=>{if($('#serverAddress').value.trim())return;event.preventDefault();event.stopImmediatePropagation();const v=window.xtankAccount?.getActiveVehicle?.()||(window.xtankAccount?.isQaGuest?.()?{name:$('#playerName').value.trim()||'遊客',tank_id:$('#tankSelect').value}:null);if(!v)return;const count=Number(cap.value),mode=$('#modeSelect').value;
@@ -178,10 +199,10 @@ if(!qa){
  new MutationObserver(()=>{if(!room.hidden){create.hidden=true;leaveLocalRoom();room.scrollIntoView({block:'nearest'});}}).observe(room,{attributes:true,attributeFilter:['hidden']});
  const syncIdentity=()=>{
   const v=window.xtankAccount?.getActiveVehicle?.();
-  if(v){const nickname=window.xtankAccount.getNickname();$('#lobbyVehicleName').textContent=nickname+' / '+v.tank_id+'-TANK';$('#lobbyIdentity').textContent=nickname;}
+  if(v){const nickname=window.xtankAccount.getNickname();$('#lobbyVehicleName').textContent=v.tank_id+'-TANK · Lv. '+(v.level||1);$('#lobbyIdentity').textContent=nickname||v.name||'玩家';$('#tankTypeField').hidden=true;}
   else if(window.xtankAccount?.isQaGuest?.()){
    $('#lobbyVehicleName').textContent=($('#tankSelect').value||'X')+'-TANK · 遊客練習';
-   $('#lobbyIdentity').textContent='遊客（正式進度不保存）';
+   $('#lobbyIdentity').textContent='遊客（正式進度不保存）';$('#tankTypeField').hidden=false;
   }else return false;
   return true;
  };
@@ -190,5 +211,5 @@ if(!qa){
  document.addEventListener('xtank-guest-entered',sync);
  $('#tankSelect').addEventListener('change',()=>{if(window.xtankAccount?.isQaGuest?.())syncIdentity();});
  sync();
- const styleNav=()=>{const labels={hubGarageButton:'坦克',hubEquipmentButton:'裝備',hubShopButton:'商城',xtankAccountOpen:'帳號'};Object.entries(labels).forEach(([id,text])=>{const e=$('#'+id);if(e)e.textContent=text;});};styleNav();
+ const styleNav=()=>{const labels={hubGarageButton:'我的坦克',hubEquipmentButton:'裝備背包',hubShopButton:'軍需商城',xtankAccountOpen:'帳號'};Object.entries(labels).forEach(([id,text])=>{const e=$('#'+id);if(e)e.textContent=text;});};styleNav();
 }

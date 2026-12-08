@@ -20,11 +20,11 @@
       <div id="aimReticle" aria-hidden="true"></div>
       <div class="classic-hud-wing classic-hud-left" aria-label="武器及裝甲儀表">
         <div class="classic-hud-icon"><span id="hudWeaponIcon"></span><strong id="hudWeaponAmmo">—</strong></div>
-        <div class="classic-hud-health"><div class="classic-hud-meter-title"><span>ENERGY / ARMOR</span><strong id="hpText">100/100</strong></div><div class="meter"><div id="hpBar" class="fill hp"></div></div></div>
+        <div class="classic-hud-health"><div class="classic-hud-meter-title"><span>能量／裝甲</span><strong id="hpText">100/100</strong></div><div class="meter"><div id="hpBar" class="fill hp"></div></div></div>
         <span id="hudWeaponName" class="classic-hud-name">武器</span>
       </div>
       <div class="classic-hud-wing classic-hud-right" aria-label="道具及護盾儀表">
-        <div class="classic-hud-health"><div class="classic-hud-meter-title"><span>SHIELD</span><strong id="shieldText">65/65</strong></div><div class="meter"><div id="shieldBar" class="fill shield"></div></div></div>
+        <div class="classic-hud-health"><div class="classic-hud-meter-title"><span>護盾</span><strong id="shieldText">65/65</strong></div><div class="meter"><div id="shieldBar" class="fill shield"></div></div></div>
         <div class="classic-hud-icon"><span id="hudItemIcon"></span><strong id="hudItemCount">—</strong></div>
         <span class="classic-hud-name"><span id="hudItemName">道具</span><small id="hudItemStatus" hidden></small></span>
       </div>
@@ -50,7 +50,7 @@
       </div>
     </section>
     <aside id="battleChat" class="xtank-battle-chat" hidden aria-label="線上戰鬥聊天室">
-      <details open><summary>戰鬥聊天室</summary>
+      <details><summary>戰鬥聊天室</summary>
         <div id="battleChatLog" role="log" aria-live="polite"></div>
         <form id="battleChatForm">
           <input id="battleChatInput" autocomplete="off" maxlength="140" placeholder="輸入訊息（最多 140 字）" required>
@@ -79,7 +79,7 @@
           </select></label>
           <label>對戰模式 <select id="modeSelect">
             <option value="FFA" hidden>舊版個人混戰</option>
-            <option value="TDM" selected>人頭數（自由分隊）</option>
+            <option value="TDM" selected>團隊死鬥（自由分隊）</option>
             <option value="FLAG_HOLD">奪旗（紅藍兩隊）</option>
           </select></label>
           <label>對戰地圖 <select id="mapSelect">
@@ -91,7 +91,7 @@
           </select></label>
         </div>
         <div id="modeCards" class="xtank-mode-cards" role="group" aria-label="選擇對戰模式">
-          <button type="button" data-mode-choice="TDM" aria-pressed="true"><strong>人頭數</strong><small>自行分成 2–8 隊，先達擊殺數獲勝</small></button>
+          <button type="button" data-mode-choice="TDM" aria-pressed="true"><strong>團隊死鬥</strong><small>自行分成 2–8 隊，先達擊殺數獲勝</small></button>
           <button type="button" data-mode-choice="FLAG_HOLD" aria-pressed="false"><strong>奪旗戰</strong><small>帶旗回基地得分，先達指定旗分獲勝</small></button>
         </div>
         <nav id="hubNav" class="hub-nav" aria-label="遊戲主要功能">
@@ -153,7 +153,7 @@
 <label>對戰時間（分鐘） <input id="roomMinutes" type="number" min="1" max="60" step="1" value="10"></label>
 <label>奪旗獲勝分數 <input id="roomFlagTarget" type="number" min="1" max="20" step="1" value="5"></label>
             <label>先達擊殺數 <input id="roomKillTarget" type="number" min="1" max="200" step="1" value="30"></label>
-            <label>人頭數分隊 <select id="roomTeamCount"><option value="2">2 隊</option><option value="3">3 隊</option><option value="4">4 隊</option><option value="5">5 隊</option><option value="6">6 隊</option><option value="7">7 隊</option><option value="8">8 隊（每人一隊）</option></select></label>
+            <label>團隊死鬥分隊 <select id="roomTeamCount"><option value="2">2 隊</option><option value="3">3 隊</option><option value="4">4 隊</option><option value="5">5 隊</option><option value="6">6 隊</option><option value="7">7 隊</option><option value="8">8 隊（每人一隊）</option></select></label>
 <label>房間規則 <select id="ruleClass"><option value="growth">經典成長房（套用坦克升級）</option><option value="standard">標準競技房（不套用升級）</option></select></label>
             <label id="roomCodeField">房間代碼（加入時填寫） <input id="roomCode" maxlength="6" placeholder="例如 A1B2C3" spellcheck="false"></label>
             <label id="roomPasswordField">加入密碼（選填） <input id="roomPassword" type="password" maxlength="40" autocomplete="off" placeholder="公開房間留空"></label>
@@ -182,12 +182,12 @@
             <form id="xtankRoomSettings" hidden>
               <strong>房主：修改房間設定</strong>
               <label>房間名稱 <input name="name" maxlength="32" minlength="2" required></label>
-              <label>模式 <select name="mode"><option value="TDM">人頭數</option><option value="FLAG_HOLD">奪旗</option></select></label>
+              <label>模式 <select name="mode"><option value="TDM">團隊死鬥</option><option value="FLAG_HOLD">奪旗</option></select></label>
               <label>房間人數 <input name="capacity" type="number" min="2" max="8" step="1" required></label>
 <label>對戰時間（分鐘） <input name="minutes" type="number" min="1" max="60" step="1" required></label>
 <label>奪旗獲勝分數 <input name="flagTarget" type="number" min="1" max="20" step="1" required></label>
               <label>先達擊殺數 <input name="killTarget" type="number" min="1" max="200" step="1" required></label>
-              <label>人頭數分隊 <select name="teamCount"><option value="2">2 隊</option><option value="3">3 隊</option><option value="4">4 隊</option><option value="5">5 隊</option><option value="6">6 隊</option><option value="7">7 隊</option><option value="8">8 隊（每人一隊）</option></select></label>
+              <label>團隊死鬥分隊 <select name="teamCount"><option value="2">2 隊</option><option value="3">3 隊</option><option value="4">4 隊</option><option value="5">5 隊</option><option value="6">6 隊</option><option value="7">7 隊</option><option value="8">8 隊（每人一隊）</option></select></label>
 <label>房間規則 <select name="ruleClass"><option value="growth">經典成長房</option><option value="standard">標準競技房</option></select></label>
               <label>地圖 <select name="mapId"><option value="desk">書桌</option><option value="chess">棋盤</option><option value="circuit">電路板</option><option value="seoul">韓國京城</option><option value="railway">鐵路迷宮</option></select></label>
               <div id="networkTeamColors" class="local-team-colors" aria-label="隊伍顏色"></div><button type="submit" class="secondary">儲存房間設定（取消原準備）</button>

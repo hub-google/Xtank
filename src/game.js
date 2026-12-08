@@ -1195,7 +1195,7 @@ function updateHUD(){
   el('shieldText').textContent=Math.ceil(p.shield)+'/'+p.maxShield;
   el('hpBar').style.width=(100*p.hp/p.maxHp)+'%';
   el('shieldBar').style.width=(100*p.shield/p.maxShield)+'%';
-  const mode=match.mode==='FFA'?'個人死鬥':match.mode==='TDM'?'人頭數':'奪旗';
+  const mode=match.mode==='FFA'?'個人死鬥':match.mode==='TDM'?'團隊死鬥':'奪旗';
   el('matchInfo').textContent=mode+' · '+MAPS[match.mapId].name+' · '+match.tanks.length+' 台坦克';
   const score=matchScoreboard(match,p);
   const scoreEntries=el('scoreEntries'),scoreKey=score.entries.join('|');
@@ -1209,7 +1209,7 @@ function updateHUD(){
   if(target.textContent!==score.target)target.textContent=score.target;
   target.hidden=!score.target;
   if(clock.textContent!==score.clock)clock.textContent=score.clock;
-  const abilityButton=el('hudAbilityButton');if(abilityButton){abilityButton.disabled=spectating||paused||!p.alive||(p.abilityTime<=0&&p.hp<=1);abilityButton.textContent='特殊技能 ['+displayCode(bindings.ability)+'] '+(p.abilityTime>0?'關閉':p.hp<=1?'能量不足':'啟用');}
+  const abilityButton=el('hudAbilityButton');if(abilityButton){abilityButton.disabled=spectating||paused||!p.alive||(p.abilityTime<=0&&p.hp<=1);abilityButton.textContent='特殊技能 ['+displayCode(bindings.ability)+'] '+(p.abilityTime>0?'已啟用 · 關閉':p.hp<=1?'能量不足':'啟用');abilityButton.setAttribute('aria-pressed',String(p.abilityTime>0));}
   if(!p.alive)el('statusText').textContent='重生倒數 '+Math.ceil(p.respawn)+' 秒';
   else if(p.abilityTime>0)el('statusText').textContent='特殊技能啟用中 · 消耗能量';
   else if(performance.now()<lastHitUntil)el('statusText').textContent=lastHitText;

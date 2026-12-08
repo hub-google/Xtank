@@ -176,3 +176,50 @@
 .local-team-colors{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:8px 0}.local-team-colors label{display:flex;align-items:center;gap:4px}.local-team-colors input[type=color]{width:44px;height:30px;padding:1px;cursor:pointer}.lobby-heading{flex-wrap:wrap}#hudAbilityButton{pointer-events:auto;font-size:12px;padding:4px 8px}#hudExperienceBar{display:block;width:100%;height:6px;accent-color:#eac24c}
 
 .player-stats-link{border:0!important;background:transparent!important;color:#e8bd55!important;text-decoration:underline;cursor:pointer;padding:0;font:inherit}#hudExperience{display:block;white-space:normal}#hud .stats:has(#hudExperience){height:auto;min-height:36px;flex-wrap:wrap}#hudExperienceBar{min-width:64px}
+
+/* Player-first navigation: real existing controls, not a second game state. */
+#startMenu .lobby-header{padding-right:110px;gap:14px}
+#startMenu .lobby-header #lobbyGameSettings{flex-shrink:0;min-height:40px;background:#292e34!important;color:#f3f5f7!important;border:1px solid #717b84!important;font-size:14px}
+#startMenu .lobby-center{padding:clamp(14px,2vw,28px)}
+#startMenu .lobby-heading h1{font-size:26px}
+#startMenu .lobby-heading p,#startMenu .lobby-ai-note,#startMenu #lobbyEmpty{font-size:15px;line-height:1.5;color:#d1d5da}
+#startMenu .lobby-mode-card strong{font-size:19px;color:#fff}
+#startMenu .lobby-mode-card p{font-size:14px;line-height:1.5;color:#d4d8dc}
+#startMenu .lobby-mode-card[aria-pressed=true]{border-color:#f2c65b!important;box-shadow:inset 0 -3px #f2c65b!important}
+#startMenu .lobby-quick{display:grid;gap:12px;margin:12px 0}
+#startMenu .lobby-quick-pickers{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+#startMenu .lobby-quick-pickers label{display:grid;flex:1 1 170px;gap:5px;font-size:15px;color:#f0f3f6}
+#startMenu .lobby-quick-pickers select{width:100%;min-height:44px;font-size:16px}
+#startMenu .lobby-quick-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+#startMenu #lobbyQuickStart{flex:1 1 230px;min-height:48px;font-size:18px;color:#171717!important;background:#efc253!important}
+#startMenu #lobbyQuickStart:disabled{opacity:.5;cursor:not-allowed}
+#startMenu .lobby-quick-actions p{font-size:13px;color:#d1d5da;flex:1 1 180px;margin:0}
+#startMenu .lobby-quick .map-preview{margin:0;grid-template-columns:minmax(0,1fr);gap:8px}
+#startMenu .lobby-quick .map-preview canvas{width:100%;max-width:480px;grid-column:1;grid-row:auto}
+#startMenu .lobby-quick .map-preview-legend{grid-column:1;color:#d3d9df}
+#startMenu .lobby-rooms{margin:14px 0;padding:12px}
+#startMenu .lobby-chat-details{margin:12px 0;border:1px solid #636a72;border-radius:6px;padding:10px}
+#startMenu .lobby-chat-details>summary{font-size:16px;font-weight:700;cursor:pointer;color:#f1f3f5;padding:6px}
+#startMenu .lobby-right .lobby-chat{margin:8px 0}
+#startMenu .lobby-right #globalChatLog{height:clamp(100px,24vh,240px)}
+#startMenu .lobby-change-tank{min-height:42px;font-size:15px}
+#startMenu #globalChatInput:disabled{opacity:.7;cursor:not-allowed}
+#startMenu .lobby-sidebar button{font-size:15px}
+#startMenu .lobby-quick [hidden]{display:none!important}
+.xtank-account-layer[data-screen="login"] .xtank-welcome{display:grid;gap:8px;text-align:left;margin:0 0 20px;padding-bottom:18px;border-bottom:1px solid #62686e}
+.xtank-account-layer[data-screen="login"] .xtank-welcome-title{font-size:23px;line-height:1.3;font-weight:800;color:#fff;margin:0}
+.xtank-account-layer[data-screen="login"] .xtank-welcome p:not(.xtank-welcome-title){font-size:15px;line-height:1.5;color:#d4dbe0;margin:0}
+.xtank-account-layer[data-screen="login"] .xtank-welcome small{font-size:13px;color:#d0d5da}
+.xtank-account-layer[data-screen="login"] .xtank-welcome #xtankGuestContinue:not([hidden]){background:#edc357!important;color:#16191c!important;border-color:#edc357!important;min-height:48px;font-size:17px}
+#hud #hudAbilityButton[aria-pressed="true"]{background:#206b48!important;border-color:#a0edbe!important;color:#fff!important;box-shadow:inset 0 0 0 1px #a0edbe}
+#hud #hudAbilityButton{min-height:32px;font-size:13px}
+#hud .classic-hud-meter-title{font-size:12px}
+@media(min-width:1001px){#startMenu .lobby-body{grid-template-columns:180px minmax(0,1fr) 228px}}
+@media(min-width:1001px) and (max-height:850px){#startMenu .lobby-quick .map-preview canvas{max-width:360px}#startMenu .lobby-center{padding-top:14px}#startMenu .lobby-mode-card{min-height:0;padding:12px!important}}
+@media(max-width:1000px){#startMenu .lobby-header{height:auto;min-height:72px;flex-wrap:wrap;padding:10px 105px 10px 15px}#startMenu .lobby-header #lobbyGameSettings{margin:0}}
+@media(max-width:620px){#startMenu .lobby-profile{flex-wrap:wrap;gap:6px}#startMenu .lobby-brand{font-size:20px}#startMenu .lobby-quick-actions{display:grid}#startMenu .lobby-quick-pickers{display:grid;grid-template-columns:1fr}}
+.classic-shop-screen .shop-tile strong{font-size:15px;line-height:1.35;color:#fff}
+.classic-shop-screen .shop-tile small{font-size:13px}
+.classic-shop-screen .shop-detail dt,.classic-shop-screen .shop-detail dd{font-size:15px}
+.classic-shop-screen .shop-cart-row input{min-height:42px}
+.classic-shop-screen .shop-purchase-buttons button,.classic-shop-screen #shopCheckout{min-height:44px;font-size:15px}

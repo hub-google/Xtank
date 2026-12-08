@@ -250,6 +250,7 @@ function setAuthMode(mode,{keepStatus=false}={}){
 }
 function authView(){
  content.innerHTML=`<div class="xtank-auth">
+ <section class="xtank-welcome" aria-label="開始遊戲"><p class="xtank-welcome-title">免費 3D 坦克對戰</p><p>選擇坦克、配裝武器，在五座戰場與 AI 練習或加入多人房間。</p><button type="button" id="xtankGuestContinue" hidden>免登入 · 立即練習</button><small>遊客練習不保存正式戰績。</small></section>
  <nav id="xtankAuthModeTabs" class="xtank-auth-tabs" role="tablist" aria-label="帳號登入或註冊">
   <button type="button" id="xtankAuthModeLogin" role="tab" aria-selected="true">登入</button>
   <button type="button" id="xtankAuthModeSignup" role="tab" aria-selected="false">建立新帳號</button>
@@ -263,7 +264,6 @@ function authView(){
  <button id="xtankAuthSubmit" type="submit" name="mode" value="login">登入</button>
  </form>
  <button type="button" id="xtankRecoverPassword">忘記密碼</button>
- <button type="button" id="xtankGuestContinue" hidden>以遊客身分練習（不保存正式戰績）</button>
  <button type="button" id="xtankAnonymousAccount" hidden>建立可升級的匿名遊客帳號</button>
  </div>`;
  $('#xtankAuthModeLogin').onclick=()=>setAuthMode('login');
