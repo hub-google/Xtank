@@ -30,6 +30,7 @@ import * as THREE from 'three';
 import './style.css';
 import {equipmentIcon} from './equipment-icon.js';
 import {createTankVisual,animateTankVisual} from './tank-visuals.js';
+import {batchBattleTank} from './battle-tank-batch.js';
 import {createProjectileVisual} from './projectile-visuals.js';
 import {createProjectileTrail,updateProjectileTrail,trailStyle,recordTrailPoint} from './projectile-trail.js';
 import {localRoomRoster,localRoomSummary} from './local-room.js';
@@ -534,6 +535,7 @@ function refreshFirstPersonModel(kind){
   camera.remove(firstPersonModel);releaseRenderResources(firstPersonModel);
  }
  firstPersonModel=createTankVisual(kind);
+ batchBattleTank(firstPersonModel);
  placeFirstPersonModel(firstPersonModel);
  firstPersonModel.traverse(object=>{if(object.isMesh){object.castShadow=false;object.receiveShadow=false;}});
  camera.add(firstPersonModel);firstPersonKind=kind;
@@ -575,6 +577,7 @@ function updateNameplate(sprite,t){const name=String(t.name||(t.id==='player'?el
 let weaponKeys=[...LEGACY_WEAPON_KEYS];
 function tankModel(t){
   const group=createTankVisual(t.kind);
+  batchBattleTank(group);
   const teamRing=new THREE.Mesh(new THREE.RingGeometry(.92,1.06,32),new THREE.MeshBasicMaterial({color:TEAM_COLORS[t.team%TEAM_COLORS.length],side:THREE.DoubleSide,transparent:true,opacity:.9}));
   teamRing.rotation.x=-Math.PI/2;teamRing.position.y=.052;group.add(teamRing);
   // Persistent status effects use a second ring so team affiliation stays legible.
