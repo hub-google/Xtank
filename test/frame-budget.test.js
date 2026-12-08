@@ -53,7 +53,9 @@ test('adaptive redraw throttles only slow/software GPUs, never the fixed 20 Hz s
  assert.equal(renderCadenceMs({softwareGPU:true,renderFrameLagMs:16}),48);
  assert.equal(renderCadenceMs({qualityReduced:true,renderFrameLagMs:200}),500);
  assert.equal(renderCadenceMs({softwareGPU:true,renderFrameLagMs:10000}),950);
- assert.equal(renderCadenceMs({qualityReduced:true,renderFrameLagMs:NaN}),48);
+ assert.equal(renderCadenceMs({qualityReduced:true,renderFrameLagMs:NaN}),0);
+ assert.equal(renderCadenceMs({qualityReduced:true,renderFrameLagMs:16}),0);
+ assert.equal(renderCadenceMs({qualityReduced:true,renderFrameLagMs:33}),0);
  const tick=frameBudget(.2,0,{frequency:20,maxSteps:6});
  assert.equal(tick.steps,4,'render throttling must not change authoritative physics steps');
 });
