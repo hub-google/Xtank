@@ -23,7 +23,9 @@ export function planGroundRoute(start,goal,{width,depth,walkable,step=1.75}){
     const ix=cx+dx,iz=cz+dz;
     if(ix<0||iz<0||ix>=nx||iz>=nz)continue;
     const px=ix*step,pz=iz*step;
-    if(!walkable(px,pz))continue;
+    // A grid cell across a thin wall is not a usable connector even if
+    // its center is walkable. Attach the exact endpoint by a clear segment.
+    if(!walkable(px,pz)||!walkableSegment(x,z,px,pz,walkable))continue;
     const dist=Math.hypot(px-x,pz-z);
     if(dist<bestD){bestD=dist;best=iz*nx+ix;}
    }
@@ -58,6 +60,7 @@ export function planGroundRoute(start,goal,{width,depth,walkable,step=1.75}){
   while(candidate>i&&!walkableSegment(origin.x,origin.z,path[candidate].x,path[candidate].z,walkable))candidate--;
   const point=path[candidate];route.push(point);origin.x=point.x;origin.z=point.z;i=candidate+1;
  }
- if(walkableSegment(origin.x,origin.z,goal.x,goal.z,walkable))route.push({x:goal.x,z:goal.z});
+ if(!walkableSegment(origin.x,origin.z,goal.x,goal.z,walkable))return [];
+ route.push({x:goal.x,z:goal.z});
  return route;
 }
