@@ -35,6 +35,7 @@ import {equipmentIcon} from './equipment-icon.js';
 import {createTankVisual,animateTankVisual} from './tank-visuals.js';
 import {batchBattleTank} from './battle-tank-batch.js';
 import {setLocalStealthVisual} from './local-stealth-visual.js';
+import {battleIdentity,plateWorldScale,tankLabelOccluded} from './battle-nameplate.js';
 import {createProjectileAssetCache} from './projectile-visuals.js';
 import {createProjectileTrail,updateProjectileTrail,trailStyle,recordTrailPoint} from './projectile-trail.js';
 import {localRoomRoster,localRoomSummary} from './local-room.js';
@@ -600,12 +601,79 @@ const TEAM_COLORS=Object.freeze([0xff8b7b,0x77b3fa,0x6cd8ad,0xf4c36a,0xc39dff,0x
 let activeTeamColors=TEAM_COLORS;
 const normalizeTeamColors=colors=>TEAM_COLORS.map((c,i)=>/^#[0-9a-f]{6}$/i.test(colors?.[i]||'')?parseInt(colors[i].slice(1),16):c);
 function tankTeamColor(t){return match?.mode==='FFA'?(t.id==='player'?0xffde69:0xff7b70):activeTeamColors[t.team%activeTeamColors.length]??TEAM_COLORS[0];}
-function updateNameplate(sprite,t){const name=String(t.name||(t.id==='player'?el('playerName').value:('AI '+t.id))).slice(0,32);const color='#'+tankTeamColor(t).toString(16).padStart(6,'0');const level=Number(t.level)||1;const key=name+'|'+color+'|'+level;if(sprite.userData.key===key)return;sprite.userData.key=key;const canvas=sprite.material.map.image,ctx=canvas.getContext('2d');ctx.clearRect(0,0,512,96);ctx.fillStyle='rgba(0,0,0,.85)';ctx.fillRect(0,0,512,96);ctx.fillStyle=color;ctx.fillRect(0,0,512,13);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 38px sans-serif';ctx.fillText('Lv.'+level+' '+name,256,55,490);sprite.material.map.needsUpdate=true;}
+function identityFor(t){return battleIdentity(t,match?.tanks[0],match?.mode,spectating,tankTeamColor(t));}
+function updateNameplate(sprite,t,identity){
+ const name=String(t.name||(t.id==='player'?el('playerName').value:('AI '+t.id))).trim().slice(0,32);
+ const accent='#'+identity.color.toString(16).padStart(6,'0'),level=Math.max(1,Number(t.level)||1);
+ const hp=Math.round(20*Math.max(0,Math.min(1,t.hp/Math.max(1,t.maxHp))))/20;
+ const shield=Math.round(20*Math.max(0,Math.min(1,t.shield/Math.max(1,t.maxShield))))/20;
+ const self=identity.kind==='self',key=[name,level,identity.relation,accent,self?'':hp,self?'':shield].join('|');
+ if(sprite.userData.key===key)return;
+ sprite.userData.key=key;
+ const canvas=sprite.material.map.image,ctx=canvas.getContext('2d');
+ const w=416,h=self?68:100;
+ if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+ ctx.clearRect(0,0,w,h);
+ ctx.fillStyle='#0a1018';ctx.fillRect(2,2,w-4,h-10);
+ ctx.strokeStyle='#e8eef5';ctx.lineWidth=2;ctx.strokeRect(2,2,w-4,h-10);
+ ctx.fillStyle=accent;ctx.fillRect(4,4,8,h-14);
+ ctx.fillStyle=accent;ctx.font='bold 27px sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';
+ ctx.fillText(identity.symbol+' '+identity.relation,22,21,145);
+ ctx.fillStyle='#e6edf5';ctx.font='bold 25px sans-serif';ctx.textAlign='right';ctx.fillText('Lv.'+level,w-15,21);
+ ctx.fillStyle='#fff';ctx.font='bold 32px sans-serif';ctx.textAlign='left';
+ let label=name;while(label.length>1&&ctx.measureText(label).width>w-39)label=label.slice(0,-1);
+ if(label!==name){while(label.length>1&&ctx.measureText(label+'…').width>w-39)label=label.slice(0,-1);label+='…';}
+ ctx.fillText(label,22,49);
+ if(!self){
+  const bar=(y,fraction,color)=>{ctx.fillStyle='#34404e';ctx.fillRect(22,y,w-44,9);ctx.fillStyle=color;ctx.fillRect(22,y,(w-44)*fraction,9);};
+  bar(68,hp,'#62df8d');bar(80,shield,'#a7b5ff');
+ }
+ ctx.beginPath();ctx.moveTo(w/2-9,h-9);ctx.lineTo(w/2+9,h-9);ctx.lineTo(w/2,h);ctx.closePath();ctx.fillStyle=accent;ctx.fill();
+ sprite.userData.identity={relation:identity.relation,name,level,kind:identity.kind};
+ sprite.material.map.needsUpdate=true;
+}
+const labelPositionScratch=new THREE.Vector3(),labelViewScratch=new THREE.Vector3(),labelNdcScratch=new THREE.Vector3();
+function placeBattleNameplates(){
+ if(!match)return;
+ camera.updateMatrixWorld();
+ const height=renderer.domElement.clientHeight||innerHeight,width=renderer.domElement.clientWidth||innerWidth;
+ const labelWidth=width<600?152:208;
+ const candidates=[];
+ for(const t of match.tanks){
+  const model=models.get(t.id),plate=model?.userData.nameplate;if(!plate)continue;
+  plate.visible=false;
+  if(!model.visible||!t.alive)continue;
+  const identity=identityFor(t),self=identity.kind==='self';
+  if(!self&&tankLabelOccluded(camera.position,{x:model.position.x,y:.9,z:model.position.z},match.obstacles))continue;
+  if(identity.kind==='enemy'&&(match.smokes||[]).some(s=>s.time>0&&Math.hypot(t.x-s.x,t.z-s.z)<s.radius))continue;
+  updateNameplate(plate,t,identity);
+  plate.getWorldPosition(labelPositionScratch);labelViewScratch.copy(labelPositionScratch).applyMatrix4(camera.matrixWorldInverse);
+  const depth=-labelViewScratch.z;
+  const pixelHeight=labelWidth*(self?68:100)/416;
+  const scale=plateWorldScale(depth,camera.getEffectiveFOV(),height,labelWidth,pixelHeight);
+  if(!scale)continue;
+  labelNdcScratch.copy(labelPositionScratch).project(camera);
+  if(Math.abs(labelNdcScratch.x)>1.12||Math.abs(labelNdcScratch.y)>1.12||labelNdcScratch.z>1)continue;
+  const sx=(labelNdcScratch.x+1)*width/2,sy=(1-labelNdcScratch.y)*height/2;
+  const left=sx-labelWidth/2,right=sx+labelWidth/2,top=sy-pixelHeight,bottom=sy;
+  candidates.push({plate,identity,depth,scale,left,right,top,bottom,sx,sy,pixelHeight});
+ }
+ // Avoid stacked unreadable labels: prefer one's own label, then targets
+ // closest to the aiming point. Never detach a label from its actual tank.
+ candidates.sort((a,b)=>Number(b.identity.kind==='self')-Number(a.identity.kind==='self')||Math.hypot(a.sx-width/2,a.sy-height/2)-Math.hypot(b.sx-width/2,b.sy-height/2)||a.depth-b.depth);
+ const placed=[];
+ for(const p of candidates){
+  if(placed.some(q=>p.left<q.right+4&&p.right>q.left-4&&p.top<q.bottom+3&&p.bottom>q.top-3))continue;
+  p.plate.scale.set(p.scale.width,p.scale.height,1);p.plate.visible=true;
+  p.plate.userData.screenRect={x:p.left,y:p.top,width:labelWidth,height:p.pixelHeight};
+  placed.push(p);
+ }
+}
 let weaponKeys=[...LEGACY_WEAPON_KEYS];
 function tankModel(t){
   const group=createTankVisual(t.kind);
   batchBattleTank(group);
-  const teamRing=new THREE.Mesh(new THREE.RingGeometry(.92,1.06,32),new THREE.MeshBasicMaterial({color:TEAM_COLORS[t.team%TEAM_COLORS.length],side:THREE.DoubleSide,transparent:true,opacity:.9}));
+  const teamRing=new THREE.Mesh(new THREE.RingGeometry(.90,1.14,32),new THREE.MeshBasicMaterial({color:identityFor(t).color,side:THREE.DoubleSide,transparent:true,opacity:.95,depthWrite:false}));
   teamRing.rotation.x=-Math.PI/2;teamRing.position.y=.052;group.add(teamRing);
   // Persistent status effects use a second ring so team affiliation stays legible.
   const effectRing=new THREE.Mesh(
@@ -629,21 +697,12 @@ function tankModel(t){
    const point=new THREE.Sprite(new THREE.SpriteMaterial({map:markerTexture,transparent:true,depthWrite:false,depthTest:true,toneMapped:false}));
    point.name='local-tank-contrast-marker';point.position.set(0,1.96,0);point.scale.set(.72,.72,1);group.add(point);
   }
-  if(t.id!=='player'){
-   const bar=new THREE.Group();bar.name='npc-health-shield-billboard';
-   bar.position.set(0,2.15,0);
-   const bg=new THREE.Mesh(new THREE.PlaneGeometry(1.34,.34),
-     new THREE.MeshBasicMaterial({color:0x0b111b,transparent:true,opacity:.8,depthWrite:false,side:THREE.DoubleSide}));
-   bg.position.z=-.01;bar.add(bg);
-   const hpFill=new THREE.Mesh(new THREE.PlaneGeometry(1.20,.095),
-     new THREE.MeshBasicMaterial({color:0x5cdc86,depthWrite:false,side:THREE.DoubleSide}));
-   hpFill.position.set(0,.072,.01);bar.add(hpFill);
-   const shieldFill=new THREE.Mesh(new THREE.PlaneGeometry(1.20,.062),
-     new THREE.MeshBasicMaterial({color:0x62baf7,depthWrite:false,side:THREE.DoubleSide}));
-   shieldFill.position.set(0,-.075,.012);bar.add(shieldFill);
-   group.add(bar);group.userData.statusBillboard={bar,hpFill,shieldFill};
-  }
-  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=96;const tex=new THREE.CanvasTexture(canvas);const plate=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false}));plate.position.set(0,2.65,0);plate.scale.set(3.0,.5625,1);group.add(plate);group.userData.nameplate=plate;updateNameplate(plate,t);
+  const canvas=document.createElement('canvas');canvas.width=416;canvas.height=100;
+  const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;tex.minFilter=THREE.LinearFilter;tex.generateMipmaps=false;
+  const plate=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,depthTest:true,toneMapped:false}));
+  plate.center.set(.5,0);plate.position.set(0,t.id==='player'?2.42:1.7,0);plate.visible=false;
+  group.add(plate);group.userData.nameplate=plate;
+  updateNameplate(plate,t,identityFor(t));
   group.userData.teamRing=teamRing;scene.add(group);return group;
 }
 const projectileAssets=createProjectileAssetCache();
@@ -995,22 +1054,7 @@ function viewUpdate(dt){
     m.userData.motionReady=t.alive;
     setLocalStealthVisual(m,!spectating&&t.id==='player'&&t.alive&&t.kind==='S'&&t.abilityTime>0);
     animateTankVisual(m,t,dt,performance.now()/1000);
-    m.userData.teamRing.material.color.setHex(tankTeamColor(t));
-    updateNameplate(m.userData.nameplate,t);
-    m.userData.nameplate.visible=t.id!=='player';
-    const distance=camera.position.distanceTo(m.position);const plateWidth=Math.max(3,Math.min(10,distance*.12));m.userData.nameplate.scale.set(plateWidth,plateWidth*.1875,1);
-    const billboard=m.userData.statusBillboard;
-    if(billboard){
-      const h=Math.max(0,Math.min(1,t.hp/Math.max(1,t.maxHp)));
-      const sh=Math.max(0,Math.min(1,t.shield/Math.max(1,t.maxShield)));
-      billboard.hpFill.scale.x=Math.max(.001,h);
-      billboard.hpFill.position.x=-(1-h)*.60;
-      billboard.hpFill.material.color.setHex(h>.55?0x5cdc86:h>.27?0xf7c267:0xf06d67);
-      billboard.shieldFill.scale.x=Math.max(.001,sh);
-      billboard.shieldFill.position.x=-(1-sh)*.60;
-      const heading=m.getWorldQuaternion(renderHeadingScratch);
-      billboard.bar.quaternion.copy(heading.invert().multiply(camera.quaternion));
-    }
+    m.userData.teamRing.material.color.setHex(identityFor(t).color);
     const effectRing=m.userData.effectRing;
     if(effectRing){
       const stunned=t.stunTime>0,slowed=t.slowTime>0,draining=t.vampireTime>0;
@@ -1072,6 +1116,7 @@ function viewUpdate(dt){
   }
   const followed=match.tanks[0],visual=models.get(followed.id);
   updateFollowCamera(visual?{...followed,x:visual.position.x,z:visual.position.z}:followed,dt);
+  placeBattleNameplates();
   // Apply after the current camera pose, not the previous frame's pose.
   for(const s of sparks)if(s.coverageGuard&&s.life>0){
    s.mesh.material.opacity=guardedEffectOpacity(s.mesh,camera,s.mesh.material.opacity);
@@ -1241,7 +1286,7 @@ function drawMap(){
   for(const t of match.tanks){
     const symbol=radarContact(own,t,match.mode);
     if(!symbol)continue;
-    const color=symbol==='self'?'#ffe46a':match.mode==='FFA'?'#ff7b70':'#'+tankTeamColor(t).toString(16).padStart(6,'0');
+    const color='#'+identityFor(t).color.toString(16).padStart(6,'0');
     drawRadarSymbol(ctx,symbol,t.x*scale,t.z*scale,color);
   }
   // Small amber X marks a mine only when the shared visibility rule permits it.
@@ -1949,6 +1994,7 @@ Object.defineProperty(window,'xtankDiagnostics',{value:()=>JSON.parse(JSON.strin
  match:match?{mode:match.mode,mapId:match.mapId,target:match.target,time:match.time,tick:match.tick,ended:match.ended,
  tanks:match.tanks,projectiles:match.projectiles,scores:match.scores,flag:match.flag,
  smokes:match.smokes,repairFields:match.repairFields}:null,
+ nameplates:match?.tanks.map(t=>{const plate=models.get(t.id)?.userData.nameplate;return {id:t.id,visible:!!plate?.visible,identity:plate?.userData.identity,rect:plate?.visible?plate.userData.screenRect:null};}),
  events:qaEvents,networkFrames:qaNetworkFrames,networkStatus:el('networkStatus').textContent,screen:match?.tanks.map(t=>{const v=new THREE.Vector3(t.x,.84,t.z).project(camera);return {id:t.id,x:(v.x+1)*innerWidth/2,y:(1-v.y)*innerHeight/2,visible:v.z<1};}),render:{calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
  frame:renderer.info.render.frame,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures},camera:camera.position.toArray()
 })),writable:false});
