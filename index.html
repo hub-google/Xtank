@@ -115,7 +115,7 @@
         <div class="web-audio-display"><label>音量 <input id="masterVolume" type="range" min="0" max="100" value="70"> <span id="volumeValue">70%</span></label><label>瞄準靈敏度 <input id="aimSensitivity" type="range" min="0.1" max="10" step="0.1" value="1"> <span id="aimSensitivityValue">1.0×</span></label><label>遊戲畫面 <select id="gameDisplayMode"><option value="windowed">視窗遊戲</option><option value="fullscreen">全螢幕遊戲</option></select></label><button id="fullscreenMenu" class="secondary" type="button">立即切換全螢幕</button><span id="displayModeStatus" role="status"></span></div>
         <section class="map-preview" aria-label="目前選取的戰場預覽">
           <strong id="mapPreviewTitle">巨型書桌</strong>
-          <canvas id="mapPreview" width="240" height="160" aria-label="地圖障礙與出生位置預覽"></canvas>
+          <canvas id="mapPreview" width="240" height="160" role="img" aria-labelledby="mapPreviewTitle" aria-describedby="mapPreviewSpawnLegend">目前選取地圖的障礙與出生位置預覽</canvas>
           <small id="mapPreviewSpawnLegend" class="map-preview-legend"></small>
           <small id="mapPreviewFlagLegend" class="map-preview-legend" hidden>黃色圓點：旗幟可能出現的位置</small>
         </section>
