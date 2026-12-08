@@ -287,6 +287,27 @@ export function createArenaBackdrop(mapId,width,depth){
  }else if(mapId==='chess'){
   // Tournament-board wall inlay and gilded display plinths replace book
   // shelves. These lie behind the arena's collision boundary.
+  // A gilded knight crest marks the far wall, distinct from the repeated
+  // checkerboard panels. It is static scenery, batched with the hall's trim.
+  const crestX=width*.5,crestY=wallHeight*.26;
+  const crestUnit=Math.min(width*.013,wallHeight*.037);
+  const crest=(x,y,w,h,layer,material,tint)=>{
+   put(w*crestUnit,h*crestUnit,.15,material,crestX+x*crestUnit,crestY+y*crestUnit,-inset+layer,tint);
+  };
+  crest(0,0,9.6,10.8,2.36,shadow,0xe6b49c);
+  crest(0,0,9.25,10.5,2.55,trim,0xf3c783);
+  crest(0,0,8.55,9.80,2.72,shadow,0x986768);
+  crest(0,0,7.92,9.15,2.89,solid,0xa58b84);
+  for(const [left,right,y] of [
+   [-.62,.12,3.35],[-.91,.72,2.89],[-1.53,1.21,2.43],[-2.12,1.55,1.97],
+   [-2.54,1.76,1.51],[-2.63,1.89,1.05],[-2.31,1.94,.59],[-.36,1.99,.13],
+   [-.64,2.02,-.33],[-1.06,2.02,-.79],[-1.53,2.01,-1.25],
+   [-1.89,2.00,-1.71],[-1.95,2.00,-2.17]
+  ])crest((left+right)/2,y,right-left,.48,3.07,glow,0xf5ca7b);
+  crest(0,-2.74,4.61,.57,3.08,glow,0xf5ca7b);
+  crest(0,-3.28,5.32,.37,3.08,glow,0xf5ca7b);
+  crest(-.95,1.95,.29,.26,3.25,shadow,0x816c60);
+  crest(-.57,3.38,.16,.47,3.08,glow,0xf5ca7b);
   const columns=12,rows=4;
   for(let col=0;col<columns;col++)for(let row=0;row<rows;row++){
    const x=(col+.5)*width/columns,y=5.5+(row+.5)*3.8;
