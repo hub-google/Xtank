@@ -34,6 +34,7 @@ import './style.css';
 import {equipmentIcon} from './equipment-icon.js';
 import {createTankVisual,animateTankVisual} from './tank-visuals.js';
 import {batchBattleTank} from './battle-tank-batch.js';
+import {setLocalStealthVisual} from './local-stealth-visual.js';
 import {createProjectileAssetCache} from './projectile-visuals.js';
 import {createProjectileTrail,updateProjectileTrail,trailStyle,recordTrailPoint} from './projectile-trail.js';
 import {localRoomRoster,localRoomSummary} from './local-room.js';
@@ -978,8 +979,10 @@ function viewUpdate(dt){
   if(!match||!match.tanks.length)return;
   // First-person cockpit is animated using the same weapon cooldown as the outside model.
   const playerTank=match.tanks[0];
-  if(firstPersonModel?.visible&&firstPersonKind===playerTank.kind)
-    animateTankVisual(firstPersonModel,playerTank,dt,performance.now()/1000);
+  if(firstPersonModel&&firstPersonKind===playerTank.kind){
+    setLocalStealthVisual(firstPersonModel,!spectating&&playerTank.alive&&playerTank.kind==='S'&&playerTank.abilityTime>0);
+    if(firstPersonModel.visible)animateTankVisual(firstPersonModel,playerTank,dt,performance.now()/1000);
+  }
   for(const t of match.tanks){
     let m=models.get(t.id);
     if(!m){m=tankModel(t);models.set(t.id,m);}
@@ -990,6 +993,7 @@ function viewUpdate(dt){
     m.rotation.y+=normalizeAimYaw(t.yaw-m.rotation.y)*blend;
     const turret=m.userData.turret;turret.rotation.y+=normalizeAimYaw(t.aimYaw-t.yaw-turret.rotation.y)*blend;
     m.userData.motionReady=t.alive;
+    setLocalStealthVisual(m,!spectating&&t.id==='player'&&t.alive&&t.kind==='S'&&t.abilityTime>0);
     animateTankVisual(m,t,dt,performance.now()/1000);
     m.userData.teamRing.material.color.setHex(tankTeamColor(t));
     updateNameplate(m.userData.nameplate,t);
