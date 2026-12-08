@@ -18,5 +18,7 @@ export function renderCadenceMs({softwareGPU=false,qualityReduced=false,renderFr
  // A real GPU that recovered after reducing resolution must not be
  // artificially capped at ~20 FPS. Only severely stalled GPUs need skipping.
  if(!softwareGPU&&lag<=40)return 0;
- return Math.max(48,Math.min(950,lag*2.5));
+ // Never add hundreds of milliseconds of artificial delay after a slow frame.
+ // A software GPU is capped near 30 FPS; already-slow frames are drawn as soon as possible.
+ return softwareGPU&&lag<33?33:0;
 }
