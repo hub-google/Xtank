@@ -115,6 +115,17 @@ function atlas(kind){
   }else if(kind==='steel'){
    const brush=(hash(0,y)-.5)*15;
    shade=a*17+b*9+brush+c*6;relief=brush*.7+b*9;
+  }else if(kind==='paper-sheet'){
+   // Tiny directional pulp fibers and subtle paper stock variation.
+   const fiber=noise(u*64,v*16,64)-.5;
+   shade=14+a*5+b*4+c*10+fiber*9;relief=c*8+fiber*5;
+  }else if(kind==='chip-mold'){
+   // Matte molded epoxy, with a pin-one depression and mold grain.
+   // UV-local label indentation is baked, not another mesh.
+   const dot=Math.hypot(u-.14,v-.14),rim=Math.exp(-Math.pow((dot-.049)/.009,2));
+   const dimple=dot<.042?Math.sqrt(Math.max(0,1-(dot/.042)**2)):0;
+   shade=a*8+b*7+c*14-dimple*50+rim*16;
+   relief=b*5+c*12-dimple*45+rim*9;
   }else if(kind==='ceramic'){
    shade=a*5+b*4+c*3;relief=b*4;
   }else if(kind==='pcb'){
