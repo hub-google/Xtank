@@ -124,6 +124,13 @@ export function createClassicObstacle(mapId,o,sharedRailwayMaterial=null){
     for(let k=-2;k<=2;k++)face(axis,sign,x+k*panelW*.13,h*.56,panelW*.025,h*.28,highlight,2);
     for(let k=-1;k<=1;k++)face(axis,sign,x,h*.56+k*h*.075,panelW*.78,h*.012,highlight,3);
     face(axis,sign,x,h*.81,panelW*.85,h*.035,highlight);
+    // Individually inset timber joints and painted brackets; all geometry is
+    // flush within the authoritative facade, using the same material batches.
+    for(const edge of [-1,1]){
+     face(axis,sign,x+edge*panelW*.48,h*.56,panelW*.045,h*.37,dark,2);
+     face(axis,sign,x+edge*panelW*.39,h*.765,panelW*.15,h*.032,trim,2);
+     face(axis,sign,x+edge*panelW*.39,h*.795,panelW*.085,h*.025,highlight,3);
+    }
    }else if(wagon){
     // Distinct train-car bodies rather than repeated generic boxes.
     if(coach||locomotive){
@@ -239,7 +246,7 @@ export function createRailwayMazeVisual(obstacles){
   // Stable per-structure steel tones based on its authoritative height
   // and style. Symmetric counterparts remain identical, one shared material
   // and the same four draw batches; no new collision or geometry.
-  const tones={freight:[.79,.83,.88],wagon:[.90,.91,.92],coach:[.91,.95,1],locomotive:[.78,.87,.94],station:[1,.96,.89]};
+  const tones={freight:[.99,.83,.72],wagon:[.90,.94,.83],coach:[.82,.93,1],locomotive:[.72,.80,.91],station:[1,.96,.85]};
   const tint=tones[o.style]||[.92,.92,.92],count=geometry.getAttribute('position').count;
   const colors=new Float32Array(count*3);
   for(let i=0;i<count;i++)colors.set(tint,i*3);
