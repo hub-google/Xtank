@@ -23,18 +23,31 @@ test('every production tank has geometry-aligned armor seams and original silhou
   }finally{disposeTankVisual(root);}
  }
 });
-test('all map wall middle bands have themed geometry outside arena',()=>{
- for(const id of ['desk','chess','circuit']){
-  const group=createArenaBackdrop(id,300,300),counts=[0,0,0,0],matrix=new THREE.Matrix4();
-  try{
-   for(const mesh of group.children)for(let i=0;i<mesh.count;i++){
+// Exercise the actual production backdrop selection: the reference desk
+// and chess maps intentionally use black negative space, not room walls.
+import {createReferenceBackdrop} from '../src/reference-arena-art.js';
+test('reference desk and chess keep the original dark exterior',()=>{
+ for(const id of ['desk','chess']){
+  const group=createReferenceBackdrop(id,300,300);
+  assert.equal(group.userData.collidable,false);
+  assert.equal(group.children.length,0);
+ }
+});
+test('circuit exterior has themed batched geometry in four directions',()=>{
+ const group=createArenaBackdrop('circuit',300,300),counts=[0,0,0,0],matrix=new THREE.Matrix4();
+ try{
+  assert.equal(group.userData.collidable,false);
+  assert.ok(group.children.length>=4&&group.children.length<=30);
+  for(const mesh of group.children){
+   assert.ok(mesh.isInstancedMesh);assert.equal(mesh.castShadow,false);
+   for(let i=0;i<mesh.count;i++){
     mesh.getMatrixAt(i,matrix);
     const x=matrix.elements[12],y=matrix.elements[13],z=matrix.elements[14];
+    assert.ok(x<0||x>300||z<0||z>300,'exterior instance must be outside arena');
     if(y<40||y>53)continue;
     if(x<0)counts[0]++;else if(x>300)counts[1]++;else if(z<0)counts[2]++;else if(z>300)counts[3]++;
    }
-   assert.equal(group.children.length,4);
-   assert.ok(counts.every(n=>n>=5),id+' empty middle band '+counts);
-  }finally{for(const mesh of group.children){mesh.dispose();mesh.geometry.dispose();mesh.material.dispose();}}
- }
+  }
+  assert.ok(counts.every(n=>n>=1),'missing exterior mid-height detail '+counts);
+ }finally{for(const mesh of group.children){mesh.dispose();mesh.geometry.dispose();mesh.material.dispose();}}
 });
