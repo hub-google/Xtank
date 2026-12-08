@@ -4,7 +4,7 @@ export function ceramicDimensions(radius,height){
  const baseRadius=radius,thickness=Math.min(radius*.045,height*.14);
  const slant=Math.hypot(height,radius-baseRadius);
  const ratio=2*Math.PI*(radius+baseRadius)/2/slant;
- const textureHeight=256,textureWidth=Math.min(8192,Math.max(256,Math.ceil(ratio*textureHeight/64)*64));
+ const textureHeight=512,textureWidth=Math.min(8192,Math.max(512,Math.ceil(ratio*textureHeight/64)*64));
  return {baseRadius,thickness,slant,ratio,textureWidth,textureHeight,inkScale:textureWidth/(textureHeight*ratio)};
 }
 export function notebookDimensions(width,height,depth){

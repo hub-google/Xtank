@@ -146,7 +146,7 @@ let contextLost=false;
 const gpuContext=renderer.getContext(),gpuDebug=gpuContext.getExtension('WEBGL_debug_renderer_info');
 const gpuRenderer=gpuDebug?gpuContext.getParameter(gpuDebug.UNMASKED_RENDERER_WEBGL):'unknown';
 const softwareGPU=/swiftshader|llvmpipe|software|microsoft basic|warp/i.test(gpuRenderer);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -164,7 +164,7 @@ const mat=(c,rough=.7,metal=0)=>new THREE.MeshStandardMaterial({color:c,roughnes
 // Locally generated material maps: no copied artwork or network asset requests.
 function surfaceTexture(kind){
  const c=document.createElement('canvas');
- const resolution=kind==='wood'||kind==='circuit'||kind==='chess'?512:256;
+ const resolution=kind==='wood'?1024:kind==='paper'?512:1024;
  c.width=c.height=resolution;
  const ctx=c.getContext('2d');ctx.scale(resolution/256,resolution/256);let seed=7919;
  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -200,7 +200,7 @@ function ceramicTexture(d,strawberry=false){
   ctx.fillStyle=color;ctx.fillRect(0,y*h,w,height*h);
  }
  for(const fraction of [.25,.75]){
-  ctx.save();ctx.translate(w*fraction,h*.50);ctx.scale(d.inkScale,1);
+  ctx.save();ctx.translate(w*fraction,h*.50);ctx.scale(d.inkScale*h/256,h/256);
   ctx.strokeStyle='#c28c42';ctx.lineWidth=3;ctx.strokeRect(-125,-43,250,86);
   ctx.fillStyle='#304b61';ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.font='bold 36px Arial,sans-serif';ctx.fillStyle=strawberry?'#9b2025':'#50321b';ctx.fillText(strawberry?'Strawberry':'ORANGE',0,-9);

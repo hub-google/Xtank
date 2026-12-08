@@ -2,7 +2,9 @@ import * as THREE from 'three';
 
 // Original, deterministic material artwork. No remote assets; the same
 // material definitions work in Node geometry checks and browser rendering.
-const N=128;
+// Shared immutable texture sources avoid duplicating HD pixel data per obstacle.
+const atlases=new Map();
+export const mapTextureResolution=kind=>['marble','steelplate'].includes(kind)?1024:kind==='stone'?512:256;
 const clamp=(v)=>Math.max(0,Math.min(255,Math.round(v)));
 const hash=(x,y)=>{
  let n=Math.imul(x+101,374761393)+Math.imul(y+71,668265263);
@@ -14,8 +16,9 @@ function noise(x,y,period){
  const h=(a,b)=>hash((a%period+period)%period,(b%period+period)%period);
  return (h(i,j)*(1-u)+h(i+1,j)*u)*(1-v)+(h(i,j+1)*(1-u)+h(i+1,j+1)*u)*v;
 }
-export function materialFinish(kind,repeatX=1,repeatY=1){
- const pixels=new Uint8Array(N*N*4),height=new Uint8Array(N*N*4);
+function atlas(kind){
+ if(atlases.has(kind))return atlases.get(kind);
+ const N=mapTextureResolution(kind),pixels=new Uint8Array(N*N*4),height=new Uint8Array(N*N*4);
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
   const u=x/N,v=y/N,a=noise(u*8,v*8,8)-.5,b=noise(u*32,v*32,32)-.5,c=hash(x,y)-.5;
   let shade=0,relief=0;
@@ -28,16 +31,17 @@ export function materialFinish(kind,repeatX=1,repeatY=1){
    const vein=Math.pow(Math.max(0,1-Math.abs(wave)),5);
    shade=a*40+b*13+c*5-vein*92;relief=b*8-vein*6;
   }else if(kind==='steelplate'){
-   const seam=Math.min(x%64,y%64,63-x%64,63-y%64);const dx=(x%64)-7,dy=(y%64)-7;
-   const rivet=Math.hypot(Math.min(Math.abs(dx),Math.abs(x%64-56)),Math.min(Math.abs(dy),Math.abs(y%64-56)));
+   const px=u*128,py=v*128;
+   const seam=Math.min(px%64,py%64,64-px%64,64-py%64);const dx=(px%64)-7,dy=(py%64)-7;
+   const rivet=Math.hypot(Math.min(Math.abs(dx),Math.abs(px%64-56)),Math.min(Math.abs(dy),Math.abs(py%64-56)));
    shade=a*45+b*21+c*11+(seam<2?-64:0)+(rivet<3?45:0);relief=b*18+(seam<2?-60:0)+(rivet<3?65:0);
   }else if(kind==='stone'||kind==='plaster'){
    shade=a*22+b*23+c*16;relief=a*20+b*33+c*20;
-   if(kind==='stone'&&Math.min((x+Math.floor(y/32)%2*16)%32, y%32)<1){shade-=21;relief-=25;}
+   if(kind==='stone'&&Math.min((u*128+Math.floor(v*4)%2*16)%32, (v*128)%32)<1){shade-=21;relief-=25;}
   }else if(kind==='gravel'){
    shade=a*24+b*33+c*36;relief=b*60+c*48;
   }else if(kind==='tile'){
-   const ridge=Math.cos(u*8*Math.PI*2),course=y%16;
+   const ridge=Math.cos(u*8*Math.PI*2),course=(v*128)%16;
    shade=ridge*19+a*13+b*6+(course<2?-30:0);relief=ridge*35+(course<2?-40:0);
   }else if(kind==='steel'){
    const brush=(hash(0,y)-.5)*15;
@@ -55,9 +59,14 @@ export function materialFinish(kind,repeatX=1,repeatY=1){
  }
  const make=(d,color)=>{const t=new THREE.DataTexture(d,N,N,THREE.RGBAFormat);
   t.colorSpace=color?THREE.SRGBColorSpace:THREE.NoColorSpace;
-  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repeatX,repeatY);
-  t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t;};
- return {map:make(pixels,true),bumpMap:make(height,false)};
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=8;t.needsUpdate=true;return t;};
+ const result={map:make(pixels,true),bumpMap:make(height,false)};atlases.set(kind,result);return result;
+}
+export function materialFinish(kind,repeatX=1,repeatY=1){
+ const source=atlas(kind);
+ const clone=t=>{const copy=t.clone();copy.repeat.set(repeatX,repeatY);copy.needsUpdate=true;return copy;};
+ return {map:clone(source.map),bumpMap:clone(source.bumpMap)};
 }
 export function applyMapFinish(material,kind,{repeatX=1,repeatY=1,bump=.035}={}){
  if(material.map)return material;

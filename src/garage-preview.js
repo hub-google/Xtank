@@ -228,7 +228,7 @@ export function mountGaragePreview(root,initialTank='X',onChoose=()=>{},thumbTar
     try{
      scene.background=new THREE.Color(0x131d29);
      decor.forEach(o=>o.visible=false);
-     renderer.setSize(384,224,false);frameModel(384,224);
+     renderer.setSize(768,448,false);frameModel(768,448);
      renderer.render(scene,camera);
      src=renderer.domElement.toDataURL('image/png');thumbnailCache.set(kind,src);
     }finally{scene.background=previousBackground;decor.forEach((o,i)=>o.visible=visibility[i]);}

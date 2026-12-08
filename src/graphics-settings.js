@@ -1,7 +1,7 @@
 export const GRAPHICS_PRESETS=Object.freeze({
  low:Object.freeze({pixelRatioCap:1,shadows:false,shadowSize:512}),
  balanced:Object.freeze({pixelRatioCap:1.35,shadows:true,shadowSize:1024}),
- high:Object.freeze({pixelRatioCap:1.8,shadows:true,shadowSize:2048})
+ high:Object.freeze({pixelRatioCap:2,shadows:true,shadowSize:2048})
 });
 export const GRAPHICS_STORAGE_KEY='xtankGraphicsQualityV1';
 export const CONTRAST_STORAGE_KEY='xtankHighContrastV1';
