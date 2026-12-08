@@ -12,6 +12,7 @@ import {createReferenceBackdrop,createSeoulSky} from './reference-arena-art.js';
 import {applyMapFinish} from './map-materials.js';
 import {isClassicMap} from './classic-maps.js';
 import {createClassicObstacle} from './classic-map-art.js';
+import {createArenaContactShadows} from './arena-contact-shadows.js';
 import {createMapSurfaceDetails} from './map-surface-details.js';
 import {batchStaticBoxes} from './static-box-batch.js';
 import {ceramicDimensions,notebookDimensions} from './desk-props.js';
@@ -435,6 +436,7 @@ function buildLevel(mapId,obstacles){
     }
   }
   batchStaticBoxes(levelGroup);
+  levelGroup.add(createArenaContactShadows(mapId,obstacles));
 }
 buildLevel('desk',OBSTACLES);
 const roomFloor=box(Math.max(WIDTH,DEPTH)+40,1,Math.max(WIDTH,DEPTH)+40,mat(0x182d3b),WIDTH/2,-5,DEPTH/2);roomFloor.receiveShadow=false;
