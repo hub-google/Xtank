@@ -17,6 +17,6 @@ export function createChessPieceVisual(o){
  const dark=/north-rook|black-bishop|pawn-east/.test(o.name);
  const color=o.name==='black-king'?0x856137:dark?0x1c354d:0xe7e2cf;
  const root=new THREE.Group();root.name='chess-'+type;root.position.set(x,0,z);root.userData.chessType=type;
- const stone=applyMapFinish(new THREE.MeshStandardMaterial({color,metalness:.01,roughness:.83}),'marble',{repeatX:2,repeatY:2,bump:.055});
+ const stone=applyMapFinish(new THREE.MeshStandardMaterial({color,metalness:.0,roughness:.76}),'marble',{repeatX:1,repeatY:2,bump:.045});
  return renderLegacySolid(root,o,{base:stone,body:stone,trim:stone});
 }

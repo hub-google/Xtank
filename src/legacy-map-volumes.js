@@ -55,10 +55,14 @@ export function legacySolidParts(o){
   // A rook has a true rectangular pedestal matching the original box;
   // the other chess pieces have circular bases matching their old radius.
   parts.push(o.type==='box'?box('base',0,base/2,0,o.x2-o.x1,base,o.z2-o.z1):round('base',0,base,r));
-  const start=base,top=h*(type==='rook'?.80:type==='king'?.77:type==='bishop'?.73:.70);
+  const start=base,top=h*(type==='rook'?.78:type==='king'?.80:type==='bishop'?.73:.70);
   const Y=f=>start+(top-start)*f;
-  parts.push(profile('body',[[0,start],[r*.90,start],[r*.72,Y(.11)],[r*.56,Y(.20)],[neck*1.24,Y(.31)],[neck*.78,Y(.49)],[neck*.79,Y(.72)],[neck*1.25,Y(.88)],[neck*1.35,top],[0,top]]));
-  parts.push(round('trim',start,start+Math.min(.09,h*.02),r*.91),round('trim',Y(.86),Y(.89),neck*1.28));
+  // Turned stone pedestal: rounded foot moulding, concave waist, broad collar.
+  // Densify curved sections, without exceeding the original ground footprint.
+  const outline=[[0,start],[r*.96,start],[r*.96,Y(.035)],[r*.89,Y(.065)],[r*.86,Y(.10)],[r*.89,Y(.14)],[r*.81,Y(.18)],[r*.72,Y(.22)],[r*.63,Y(.27)],[r*.55,Y(.33)],[neck*1.25,Y(.40)],[neck*1.06,Y(.47)],[neck*.96,Y(.54)],[neck*.95,Y(.62)],[neck*1.01,Y(.70)],[neck*1.14,Y(.78)],[neck*1.31,Y(.85)],[neck*1.46,Y(.88)],[neck*1.48,Y(.92)],[neck*1.38,Y(.96)],[neck*1.36,top],[0,top]];
+  if(type==='rook'){for(let i=8;i<outline.length-3;i++)outline[i][0]=Math.max(outline[i][0],neck*1.40);}
+  parts.push(profile('body',outline));
+  parts.push(round('trim',start,start+Math.min(.18,h*.02),r*.96),round('trim',Y(.88),Y(.915),neck*1.48));
   if(type==='pawn'){
    const radius=Math.min(neck*1.15,h*.15);parts.push(ball('body',h-radius,radius),round('trim',top-.025,top+.025,neck*1.32));
   }else if(type==='bishop'){

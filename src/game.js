@@ -194,19 +194,33 @@ function ceramicTexture(d,strawberry=false){
  const canvas=document.createElement('canvas');
  canvas.width=d.textureWidth;canvas.height=d.textureHeight;
  const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
- ctx.fillStyle=strawberry?'#eee6c9':'#d69532';ctx.fillRect(0,0,w,h);
- if(strawberry){ctx.fillStyle='#a51e22';ctx.fillRect(0,h*.64,w,h*.36);for(let i=0;i<14;i++){const x=(i+.5)*w/14,y=h*.10+(i%3)*h*.045;ctx.fillStyle='#ac2228';ctx.beginPath();ctx.ellipse(x,y,w*.024,h*.085,-.2,0,Math.PI*2);ctx.fill();ctx.fillStyle='#405829';ctx.fillRect(x-w*.010,y-h*.085,w*.020,h*.023);}}else{for(let i=0;i<12;i++){ctx.fillStyle=i%2?'#bc6426':'#e9b54d';ctx.fillRect(i*w/12,0,w/24,h);}}
- for(const [y,height,color] of [[.12,.055,'#466078'],[.18,.012,'#d19b52'],[.82,.018,'#d19b52'],[.855,.035,'#466078']]){
-  ctx.fillStyle=color;ctx.fillRect(0,y*h,w,height*h);
- }
- for(const fraction of [.25,.75]){
-  ctx.save();ctx.translate(w*fraction,h*.50);ctx.scale(d.inkScale*h/256,h/256);
-  ctx.strokeStyle='#c28c42';ctx.lineWidth=3;ctx.strokeRect(-125,-43,250,86);
-  ctx.fillStyle='#304b61';ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.font='bold 36px Arial,sans-serif';ctx.fillStyle=strawberry?'#9b2025':'#50321b';ctx.fillText(strawberry?'Strawberry':'ORANGE',0,-9);
-  ctx.font='14px Arial,sans-serif';ctx.fillText(strawberry?'FRUIT JAM':'FRUIT DRINK',0,22);
+ const color=strawberry?'#b02124':'#d27a19',paper=strawberry?'#f4eedb':'#f4b749';
+ ctx.fillStyle=paper;ctx.fillRect(0,0,w,h);
+ const unit=h/512;
+ const rand=i=>((Math.sin(i*127.1+17.4)*43758.5453)%1+1)%1;
+ for(let i=0;i<2;i++){
+  ctx.save();ctx.translate((i+.5)*w/2,h*.50);ctx.scale(d.inkScale*unit,unit);
+  const span=w/(2*d.inkScale*unit);
+  ctx.fillStyle=color;ctx.fillRect(-span/2,80,span,176);
+  // Individual painted fruit, seeds and leaves at full texture resolution.
+  for(let j=0;j<7;j++){
+   const x=(j-3)*Math.min(48,span/8),y=-155+rand(j)*30,r=36+rand(j+12)*8;
+   const g=ctx.createRadialGradient(x-r*.35,y-r*.45,2,x,y,r);
+   g.addColorStop(0,strawberry?'#fb8b65':'#ffe099');g.addColorStop(.42,strawberry?'#d8372c':'#f7a237');g.addColorStop(1,strawberry?'#70161b':'#ab4d0c');
+   ctx.save();ctx.translate(x,y);ctx.rotate((rand(j+22)-.5)*.5);ctx.fillStyle=g;
+   ctx.beginPath();ctx.moveTo(0,r*.96);ctx.bezierCurveTo(-r*1.1,r*.20,-r*1.02,-r*.85,0,-r*.67);ctx.bezierCurveTo(r*1.02,-r*.85,r*1.1,r*.20,0,r*.96);ctx.fill();
+   for(let k=0;k<32;k++){let a=(rand(j*100+k)-.5)*r*1.4,b=(rand(j*100+k+49)-.5)*r*1.4;if(a*a+b*b>r*r*.54)continue;ctx.fillStyle=strawberry?'#f6cb77':'#e88d29';ctx.beginPath();ctx.ellipse(a,b,1.25,2.1,.2,0,Math.PI*2);ctx.fill();}
+   ctx.fillStyle='#456a2b';for(let k=0;k<5;k++){ctx.save();ctx.rotate((k-2)*.45);ctx.beginPath();ctx.moveTo(0,-r*.5);ctx.quadraticCurveTo(-12,-r*1.14,0,-r*1.22);ctx.quadraticCurveTo(12,-r*1.02,0,-r*.5);ctx.fill();ctx.restore();}
+   ctx.restore();
+  }
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=strawberry?'#9c2024':'#73340f';
+  ctx.font='italic 800 61px Georgia,serif';ctx.fillText(strawberry?'Strawberry':'Orange',0,-29,span*.83);
+  ctx.font='700 19px Arial,sans-serif';ctx.fillStyle='#3e3a29';ctx.fillText(strawberry?'FRUIT PRESERVE':'FRUIT DRINK',0,24,span*.78);
+  ctx.fillStyle='#fff2d0';ctx.font='700 15px Arial,sans-serif';ctx.fillText('ORCHARD COLLECTION  •  X-TANK',0,125,span*.85);
+  ctx.font='13px Arial,sans-serif';ctx.fillText('ORIGINAL FRUIT RECIPE',0,151,span*.8);
   ctx.restore();
  }
+ for(let i=0;i<4000;i++){const x=rand(i*3)*w,y=rand(i*3+1)*h;ctx.fillStyle=i%2?'rgba(255,255,255,.035)':'rgba(45,24,12,.025)';ctx.fillRect(x,y,1.3,1.3);}
  const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;
  t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
 }
@@ -224,15 +238,15 @@ function cylinder(r,h,material,x,y,z,parent=scene,r2=r){
 }
 // Original-looking miniature household setting; all geometry is newly modeled.
 const desk=box(WIDTH,1,DEPTH,wood,WIDTH/2,-.58,DEPTH/2);
+const arenaBorders=[];
 const grid = new THREE.GridHelper(WIDTH,Math.round(WIDTH/2),0x7b6651,0x937559);
 grid.position.set(WIDTH/2,-.064,DEPTH/2);grid.material.transparent=true;grid.material.opacity=.19;scene.add(grid);
-box(WIDTH+1,2,.85,steel,WIDTH/2,.50,-.3); box(WIDTH+1,2,.85,steel,WIDTH/2,.50,DEPTH+.3);
-box(.85,2,DEPTH+1,steel,-.3,.50,DEPTH/2); box(.85,2,DEPTH+1,steel,WIDTH+.3,.50,DEPTH/2);
+arenaBorders.push(box(WIDTH+1,2,.85,steel,WIDTH/2,.50,-.3),box(WIDTH+1,2,.85,steel,WIDTH/2,.50,DEPTH+.3),box(.85,2,DEPTH+1,steel,-.3,.50,DEPTH/2),box(.85,2,DEPTH+1,steel,WIDTH+.3,.50,DEPTH/2));
 const levelGroup=new THREE.Group();scene.add(levelGroup);
 // A dark walnut surround frames the actual central 8x8 board; previously
 // the peripheral floor used ivory, making the battlefield seem uniformly flat.
-const boardSurround=applyMapFinish(mat(0x101e20,.68,.01),'marble',{repeatX:8,repeatY:8,bump:.025});
-const squareMaterials=[applyMapFinish(mat(0xeee9da,.52,.015),'marble',{repeatX:1,repeatY:1,bump:.025}),applyMapFinish(mat(0x102326,.48,.02),'marble',{repeatX:1,repeatY:1,bump:.025})];
+const boardSurround=applyMapFinish(mat(0xffffff,.68,.01),'marble-dark',{repeatX:8,repeatY:8,bump:.018});
+const squareMaterials=[applyMapFinish(mat(0xffffff,.59,.015),'marble',{repeatX:1,repeatY:1,bump:.018}),applyMapFinish(mat(0xffffff,.56,.015),'marble-dark',{repeatX:1,repeatY:1,bump:.018})];
 const circuitFloor=applyMapFinish(mat(0x42654c,.53,.12),'pcb',{repeatX:16,repeatY:16,bump:.022});
 // Keep materials reused by the static arena and shared projectile definitions alive.
 const seoulFloor=applyMapFinish(mat(0xb4a797,.86),'stone',{repeatX:22,repeatY:22,bump:.08}),railwayFloor=applyMapFinish(mat(0x3c454b,.86,.24),'steelplate',{repeatX:12,repeatY:12,bump:.075});
@@ -288,10 +302,14 @@ function buildLevel(mapId,obstacles){
   sun.shadow.normalBias=.025;
   desk.material=mapId==='seoul'?seoulFloor:mapId==='railway'?railwayFloor:mapId==='chess'?boardSurround:mapId==='circuit'?circuitFloor:wood;
   grid.visible=false; // Original reference is a continuous tabletop, not a construction grid.
+  for(const edge of arenaBorders)edge.visible=mapId!=='desk'&&mapId!=='chess';
   if(mapId==='chess'){
     for(const cell of chessBoardTiles(WIDTH,DEPTH)){
       const tile=box(cell.size-.04,.08,cell.size-.04,squareMaterials[(cell.col+cell.row)%2],cell.x,.01,cell.z,levelGroup);
       tile.castShadow=false;
+      // Rotate the UVs by quarter turns without cloning a 1024px texture per tile.
+      const uv=tile.geometry.getAttribute('uv'),turn=(cell.col*3+cell.row*5)%4;
+      for(let i=0;i<uv.count;i++){let u=uv.getX(i),v=uv.getY(i);for(let k=0;k<turn;k++)[u,v]=[v,1-u];uv.setXY(i,u,v);}uv.needsUpdate=true;
     }
     // Low profile decorative board border; collision arena remains unobstructed.
     const length=Math.min(WIDTH,DEPTH),left=(WIDTH-length)/2,right=left+length;
@@ -370,15 +388,15 @@ function buildLevel(mapId,obstacles){
       const cup=mat(0xffffff,.31,.04),glaze=mat(0xece7db,.27,.04),coffee=mat(0x4a291b,.42);
       cup.map=ceramicTexture(dimensions,o.name==='right-cup');
       cup.roughness=.76;glaze.roughness=.69;
-      const wall=new THREE.Mesh(new THREE.CylinderGeometry(o.r,baseRadius,o.height,96,1,true),cup);
+      const wall=new THREE.Mesh(new THREE.CylinderGeometry(o.r,baseRadius,o.height,160,1,true),cup);
       wall.position.set(o.x,o.height/2,o.z);wall.castShadow=true;wall.receiveShadow=true;levelGroup.add(wall);
       const inside=glaze.clone();inside.side=THREE.BackSide;
-      const liner=new THREE.Mesh(new THREE.CylinderGeometry(o.r-thickness,baseRadius-thickness,o.height,96,1,true),inside);
+      const liner=new THREE.Mesh(new THREE.CylinderGeometry(o.r-thickness,baseRadius-thickness,o.height,160,1,true),inside);
       liner.position.copy(wall.position);liner.receiveShadow=true;levelGroup.add(liner);
       const fillY=o.height*.84;
       const coffeeRadius=baseRadius+(o.r-baseRadius)*fillY/o.height-thickness;
       cylinder(coffeeRadius,.07,coffee,o.x,fillY,o.z,levelGroup);
-      const rim=new THREE.Mesh(new THREE.RingGeometry(o.r-thickness,o.r,96),glaze);
+      const rim=new THREE.Mesh(new THREE.RingGeometry(o.r-thickness,o.r,160),glaze);
       rim.rotation.x=-Math.PI/2;rim.position.set(o.x,o.height,o.z);rim.castShadow=true;rim.receiveShadow=true;levelGroup.add(rim);
 
     }

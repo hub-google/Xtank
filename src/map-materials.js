@@ -4,7 +4,7 @@ import * as THREE from 'three';
 // material definitions work in Node geometry checks and browser rendering.
 // Shared immutable texture sources avoid duplicating HD pixel data per obstacle.
 const atlases=new Map();
-export const mapTextureResolution=kind=>['marble','steelplate'].includes(kind)?1024:kind==='stone'?512:256;
+export const mapTextureResolution=kind=>['marble','marble-dark','steelplate','wood'].includes(kind)?1024:kind==='stone'?512:256;
 const clamp=(v)=>Math.max(0,Math.min(255,Math.round(v)));
 const hash=(x,y)=>{
  let n=Math.imul(x+101,374761393)+Math.imul(y+71,668265263);
@@ -21,15 +21,26 @@ function atlas(kind){
  const N=mapTextureResolution(kind),pixels=new Uint8Array(N*N*4),height=new Uint8Array(N*N*4);
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
   const u=x/N,v=y/N,a=noise(u*8,v*8,8)-.5,b=noise(u*32,v*32,32)-.5,c=hash(x,y)-.5;
-  let shade=0,relief=0;
+  let shade=0,relief=0,rgb=null;
   if(kind==='wood'){
    const grain=Math.sin((v*18+noise(u*4,v*8,8)*.50)*Math.PI*2);
    shade=grain*8+a*18+b*7+c*5;relief=grain*9+b*12;
-  }else if(kind==='marble'){
-   // Broad, irregular veins, not wood grain or uniform glossy plastic.
-   const wave=Math.sin((u*2.2+v*1.4+noise(u*4,v*4,4)*.95+noise(u*12,v*12,12)*.22)*Math.PI*2);
-   const vein=Math.pow(Math.max(0,1-Math.abs(wave)),5);
-   shade=a*40+b*13+c*5-vein*92;relief=b*8-vein*6;
+  }else if(kind==='marble'||kind==='marble-dark'){
+   // Two warped, periodic mineral fields: branching veins and diffuse clouds.
+   // Dark marble has real light-colored veins, not black paint over gray noise.
+   const warp=noise(u*4,v*4,4)*1.8+noise(u*12,v*12,12)*.30;
+   const primary=Math.abs(Math.sin((u*2+v*3+warp)*Math.PI*2));
+   const branch=Math.abs(Math.sin((u*5-v*2+warp*.79)*Math.PI*2));
+   const vein=Math.pow(1-primary,7)*.76+Math.pow(1-branch,12)*.24;
+   const cloud=noise(u*4,v*4,4)-.5,grain=a*12+b*7+c*4;
+   if(kind==='marble-dark'){
+    const light=vein*110+Math.max(0,cloud)*38;
+    rgb=[13+grain+light*.72,29+grain+light*.94,30+grain+light];
+   }else{
+    const mineral=vein*78+cloud*26;
+    rgb=[233-mineral+grain,230-mineral+grain,219-mineral*.90+grain];
+   }
+   relief=b*5-vein*4;
   }else if(kind==='steelplate'){
    const px=u*128,py=v*128;
    const seam=Math.min(px%64,py%64,64-px%64,64-py%64);const dx=(px%64)-7,dy=(py%64)-7;
@@ -54,7 +65,7 @@ function atlas(kind){
    shade=a*17+b*13+c*8;relief=b*14+c*9;
   }
   const k=(y*N+x)*4;
-  pixels[k]=pixels[k+1]=pixels[k+2]=clamp(218+shade);pixels[k+3]=255;
+  if(rgb){for(let i=0;i<3;i++)pixels[k+i]=clamp(rgb[i]);}else pixels[k]=pixels[k+1]=pixels[k+2]=clamp(218+shade);pixels[k+3]=255;
   height[k]=height[k+1]=height[k+2]=clamp(128+relief);height[k+3]=255;
  }
  const make=(d,color)=>{const t=new THREE.DataTexture(d,N,N,THREE.RGBAFormat);

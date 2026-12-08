@@ -16,19 +16,27 @@ export function createReferenceBackdrop(mapId,width,depth){
    gl_FragColor=vec4(c,1.0);}`
  }));
  sky.position.set(width/2,0,depth/2);sky.renderOrder=-100;g.add(sky);
- const stone=applyMapFinish(new THREE.MeshStandardMaterial({color:0x4b525a,roughness:.96}),'stone',{repeatX:5,repeatY:2,bump:.13});
- // Exterior terrain stays outside the collision rectangle. Its irregular
- // profile replaces the invented station/building skyline.
+ // Continuous stratified rock walls replace the repeated boulder silhouettes.
+ // Everything is outside the collision rectangle, with no invisible obstacles.
+ const stone=applyMapFinish(new THREE.MeshStandardMaterial({color:0x75808a,roughness:.94,vertexColors:true,side:THREE.DoubleSide}),'gravel',{repeatX:7,repeatY:3,bump:.16});
  for(let side=0;side<4;side++){
-  const span=side%2?depth:width;
-  for(let i=0;i<12;i++){
-   const r=span/12,along=(i+.5)*r;
-   const h=12+8*Math.sin(i*2.3+side)+5*Math.cos(i*1.4);
-   const mesh=new THREE.Mesh(new THREE.IcosahedronGeometry(1,2),stone);
-   mesh.scale.set(side%2?12:r*.70,Math.max(8,h),side%2?r*.70:12);
-   mesh.position.set(side===1?width+16:side===3?-16:along,0,side===0?-16:side===2?depth+16:along);
-   mesh.receiveShadow=true;g.add(mesh);
+  const span=side%2?depth:width,cols=144,rows=12,pos=[],uv=[],colors=[],idx=[];
+  for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+   const u=i/cols,v=j/rows,t=u*span;
+   const height=16+6*Math.sin(u*13+side)+3.2*Math.sin(u*31+side*1.7)+2*Math.cos(u*79);
+   const strata=Math.sin(u*68+v*16+Math.sin(u*9)*2)*1.6+Math.sin(u*173-v*31)*.65;
+   const out=2+v*18+Math.max(0,strata)*v,along=t+(j%2?.15:0);
+   const y=-.2+height*v+strata*Math.sin(v*Math.PI)*.72;
+   pos.push(side===1?width+out:side===3?-out:along,y,side===0?-out:side===2?depth+out:along);
+   uv.push(u*3,v);const tint=.66+.18*Math.sin(u*29+v*15)+.10*Math.cos(u*113-v*25);
+   colors.push(tint,tint,tint*1.04);
   }
+  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+   const a=j*(cols+1)+i,b=a+cols+1;idx.push(a,b,a+1,a+1,b,b+1);
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(idx);geo.computeVertexNormals();
+  const wall=new THREE.Mesh(geo,stone);wall.name='railway-continuous-rock-wall-'+side;wall.receiveShadow=true;g.add(wall);
  }
  return g;
 }

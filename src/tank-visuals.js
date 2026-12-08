@@ -22,7 +22,7 @@ export const TANK_VISUALS=Object.freeze({
 function paint(color,metalness=.30,roughness=.40,emissive=0){
  return new THREE.MeshPhysicalMaterial({
   color,metalness,roughness:Math.max(.24,Math.min(.86,roughness)),
-  clearcoat:metalness>.5?.035:.09,clearcoatRoughness:metalness>.5?.42:.58,
+  clearcoat:metalness>.5?.025:.045,clearcoatRoughness:metalness>.5?.48:.68,
   emissive,emissiveIntensity:emissive?.35:0
  });
 }
@@ -35,7 +35,7 @@ function box(p,m,w,h,d,x=0,y=0,z=0){
  return mesh(p,new RoundedBoxGeometry(w,h,d,3,r),m,x,y,z);
 }
 function cyl(p,m,r1,r2,h,x=0,y=0,z=0,n=20){
- const host=mesh(p,new THREE.CylinderGeometry(r1,r2,h,n,1,false),m,x,y,z);
+ const host=mesh(p,new THREE.CylinderGeometry(r1,r2,h,Math.max(32,n),1,false),m,x,y,z);
  if(Math.max(r1,r2)>=.28&&h>=.18)addCylinderPanelSeams(host,r1,r2,h,n);
  return host;
 }
@@ -47,7 +47,7 @@ function hull(parent,material,w,l,h,y,shape){
    ?Array.from({length:10},(_,i)=>[Math.cos(i*Math.PI/5)*w*.5,Math.sin(i*Math.PI/5)*l*.5])
    :[[-w*.32,-l*.5],[w*.32,-l*.5],[w*.5,-l*.28],[w*.5,l*.29],[w*.32,l*.5],[-w*.32,l*.5],[-w*.5,l*.29],[-w*.5,-l*.28]];
  const s=new THREE.Shape();outline.forEach(([x,z],i)=>i?s.lineTo(x,z):s.moveTo(x,z));s.closePath();
- const geom=new THREE.ExtrudeGeometry(s,{depth:h,bevelEnabled:true,bevelSegments:1,steps:1,bevelThickness:.055,bevelSize:.055});
+ const geom=new THREE.ExtrudeGeometry(s,{depth:h,bevelEnabled:true,bevelSegments:3,steps:1,bevelThickness:.055,bevelSize:.055});
  const m=mesh(parent,geom,material,0,y,0);m.rotation.x=Math.PI/2;return m;
 }
 function placeTrackLink(link,travel){
