@@ -180,7 +180,7 @@ function railwayArmor(g,o){
  const geometry=new THREE.BufferGeometry();
  geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geometry.computeVertexNormals();
- const steel=applyMapFinish(mat(0x83909a,.77,.34),'armorplate',{bump:.13});
+ const steel=applyMapFinish(mat(0x707c85,.77,.34),'armorplate',{bump:.13});
  const solid=mesh(g,geometry,steel,0,0,0);solid.name='railway-sloped-armor';solid.userData.railwayProfile=profile;
  return g;
 }
