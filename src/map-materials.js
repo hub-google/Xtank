@@ -60,7 +60,7 @@ function atlas(kind){
    if(kind==='marble-dark'){
     // Diffuse mineral clouds instead of a luminous-looking thin cyan line.
     const mottling=noise(u*16,v*16,16)-.5;
-    const mineral=Math.pow(Math.max(0,cloud+.32),2)*49+Math.max(0,mottling)*28+vein*24;
+    const mineral=Math.pow(Math.max(0,cloud+.32),2)*105+Math.max(0,mottling)*38+vein*24;
     // Less green haze and a finer neutral mineral edge on dark polished stone.
     const calcite=thin*(.16+noise(u*17,v*17,17))*8;
     rgb=[14+grain*.64+mineral*.75+calcite,21+grain*.76+mineral*.83+calcite,22+grain*.70+mineral*.84+calcite];
