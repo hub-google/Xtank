@@ -1,3 +1,4 @@
+import {createChessBoardVisual} from './chess-board-visual.js';
 import {xpProgress,effectiveUpgrade} from './progression.js';
 import {battleAudio} from './audio.js';
 import {eventAudibility} from './engine-audio.js';
@@ -341,13 +342,7 @@ function buildLevel(mapId,obstacles){
   grid.visible=false; // Original reference is a continuous tabletop, not a construction grid.
   for(const edge of arenaBorders)edge.visible=mapId!=='desk'&&mapId!=='chess';
   if(mapId==='chess'){
-    for(const cell of chessBoardTiles(WIDTH,DEPTH)){
-      const tile=box(cell.size-.04,.08,cell.size-.04,squareMaterials[(cell.col+cell.row)%2],cell.x,.01,cell.z,levelGroup);
-      tile.castShadow=false;
-      // Rotate the UVs by quarter turns without cloning a 1024px texture per tile.
-      const uv=tile.geometry.getAttribute('uv'),turn=(cell.col*3+cell.row*5)%4;
-      for(let i=0;i<uv.count;i++){let u=uv.getX(i),v=uv.getY(i);for(let k=0;k<turn;k++)[u,v]=[v,1-u];uv.setXY(i,u,v);}uv.needsUpdate=true;
-    }
+    levelGroup.add(createChessBoardVisual(WIDTH,DEPTH,squareMaterials));
     // Low profile decorative board border; collision arena remains unobstructed.
     const length=Math.min(WIDTH,DEPTH),left=(WIDTH-length)/2,right=left+length;
     const rim=mat(0x172427,.72,.06);
