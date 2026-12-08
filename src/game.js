@@ -472,11 +472,12 @@ let waitingForBinding=null;
 let pendingCloudBindings=Promise.resolve();
 function persistBindings(){
  const snapshot={...bindings};
- const playerId=window.xtankAccount?.getSignedInPlayerId?.();
+ const playerId=window.xtankAccount?.getSignedInPlayerId?.()??null;
+ try{saveBindings(window.localStorage,snapshot,playerId);if(playerId)localStorage.setItem('xtankPendingBindings:'+playerId,JSON.stringify(snapshot));}catch{}
  pendingCloudBindings=pendingCloudBindings.catch(()=>{}).then(()=>{
    // Queued guest or previous-account changes must not overwrite another player.
    if(!playerId||window.xtankAccount?.getSignedInPlayerId?.()!==playerId)return;
-   return window.xtankAccount?.saveCloudBindings?.(snapshot);
+   return window.xtankAccount?.saveCloudBindings?.(snapshot).then(ok=>{if(ok&&localStorage.getItem('xtankPendingBindings:'+playerId)===JSON.stringify(snapshot))localStorage.removeItem('xtankPendingBindings:'+playerId);});
  }).catch(error=>console.warn('無法同步雲端快捷鍵：',error.message));
 }
 function renderBindings(){
@@ -490,18 +491,17 @@ function renderBindings(){
   const name=document.createElement('span');name.textContent=label;
   const button=document.createElement('button');
   button.type='button';button.className='secondary';button.dataset.bindingAction=action;
-  button.textContent=waitingForBinding===action?'請按新按鍵…':displayCode(bindings[action]);
+  button.textContent=waitingForBinding===action?(action.startsWith('zoom')?'請滾動滑鼠或按鍵…':'請按新按鍵…'):displayCode(bindings[action]);
   button.setAttribute('aria-label','修改'+label+'的快捷鍵');
   button.addEventListener('click',()=>{waitingForBinding=action;renderBindings()});
   row.append(name,button);editor.append(row);
   if(focusedAction===action)button.focus({preventScroll:true});
  }
  const hint=el('controlHint');
- if(hint)hint.textContent=`${displayCode(bindings.forward)}/${displayCode(bindings.left)}/${displayCode(bindings.backward)}/${displayCode(bindings.right)} 移動 · ${displayCode(bindings.fire)}/左鍵射擊 · ${displayCode(bindings.useItem)}/右鍵使用所選道具 · 武器／道具快捷鍵見欄位 · ${displayCode(bindings.ability)} 技能 · ${displayCode(bindings.camera)} 視角 · ${displayCode(bindings.menu)} 選單`;
+ if(hint)hint.textContent=`${displayCode(bindings.forward)}/${displayCode(bindings.left)}/${displayCode(bindings.backward)}/${displayCode(bindings.right)} 移動 · ${displayCode(bindings.fire)}/左鍵射擊 · ${displayCode(bindings.useItem)}/右鍵使用所選道具 · 武器／道具快捷鍵見欄位 · ${displayCode(bindings.ability)} 技能 · ${displayCode(bindings.camera)} 視角 · ${displayCode(bindings.zoomIn)}/${displayCode(bindings.zoomOut)} 縮放 · ${displayCode(bindings.menu)} 選單`;
 }
 el('resetControlBindings')?.addEventListener('click',()=>{
  waitingForBinding=null;bindings={...DEFAULT_BINDINGS};keyboard.clear();
- try{saveBindings(window.localStorage,bindings)}catch{}
  persistBindings();
  renderBindings();
 });
@@ -513,10 +513,16 @@ window.addEventListener('keydown',event=>{
  if(!isAllowedCode(event.code))return;
  try{bindings=assignBinding(bindings,waitingForBinding,event.code)}catch{return;}
  waitingForBinding=null;keyboard.clear();mouseFireHeld=false;fireHeld=false;fireQueued=false;
- try{saveBindings(window.localStorage,bindings)}catch{}
  persistBindings();
  renderBindings();
 },true);
+window.addEventListener('wheel',event=>{
+ if(!event.deltaY)return;
+ const code=event.deltaY<0?'WheelUp':'WheelDown';
+ if(waitingForBinding){if(!waitingForBinding.startsWith('zoom'))return;event.preventDefault();event.stopImmediatePropagation();try{bindings=assignBinding(bindings,waitingForBinding,code)}catch{return;}waitingForBinding=null;persistBindings();renderBindings();return;}
+ if(!match||paused||resultShown||event.target!==renderer.domElement)return;
+ if(code===bindings.zoomIn||code===bindings.zoomOut){event.preventDefault();adjustCameraZoom(code===bindings.zoomIn?-1:1);}
+},{passive:false,capture:true});
 renderBindings();
 let mouseFireHeld=false,fireHeld=false, fireQueued=false, itemQueue=0, abilityQueue=false, mouseX=innerWidth*.5,mouseY=innerHeight*.53, selectedWeapon=0,selectedItem=1;
 const fireKey=code=>code===bindings.fire||(['ControlLeft','ControlRight'].includes(code)&&['Space','ControlLeft'].includes(bindings.fire)&&!Object.entries(bindings).some(([a,k])=>a!=='fire'&&k===code));
@@ -526,6 +532,8 @@ const cameraTarget=new THREE.Vector3(WIDTH/2,0,DEPTH/2);
 const cameraArena=Object.freeze({width:WIDTH,depth:DEPTH});
 const cameraRaycaster=new THREE.Raycaster();
 let cameraMode=3; // Original-style chase view; first-person and overhead remain available.
+let cameraZoom=1,cameraZoomTarget=1;
+function adjustCameraZoom(direction){if(cameraMode===4)return;cameraZoomTarget=Math.max(.55,Math.min(2,cameraZoomTarget*Math.exp(direction*.12)));}
 let fpsYaw=0,firstPersonModel=null,firstPersonKind=null,needsSpawnAim=false;
 const touchLook=new TouchLookTracker();let lastTouchLookAt=0;
 let aimSensitivity=readInputPreference('xtankMouseSensitivity',normalizeSensitivity,1);
@@ -577,7 +585,8 @@ function updateFollowCamera(player,dt){
   camera.lookAt(cameraTarget);
   return;
  }
- const pose=cameraPose({...player,aimYaw:fpsYaw},cameraMode,cameraMode===3?{...cameraArena,obstacles:match?.obstacles}:cameraArena);
+ cameraZoom+=(cameraZoomTarget-cameraZoom)*(1-Math.exp(-Math.max(dt,.001)*18));
+ const pose=cameraPose({...player,aimYaw:fpsYaw},cameraMode,cameraMode===3?{...cameraArena,obstacles:match?.obstacles}:cameraArena,cameraZoom);
  const desired=new THREE.Vector3(pose.position.x,pose.position.y,pose.position.z);
  const target=new THREE.Vector3(pose.target.x,pose.target.y,pose.target.z);
  cameraTarget.lerp(target,Math.min(1,dt*5.2));
@@ -974,9 +983,13 @@ function viewUpdate(dt){
   for(const t of match.tanks){
     let m=models.get(t.id);
     if(!m){m=tankModel(t);models.set(t.id,m);}
-    m.visible=t.alive&&!(cameraMode===4&&t.id==='player');m.position.set(t.x,.04,t.z);
-    m.rotation.y=t.yaw;
-    m.userData.turret.rotation.y=t.aimYaw-t.yaw;
+    m.visible=t.alive&&!(cameraMode===4&&t.id==='player');
+    const snap=!m.userData.motionReady||!t.alive||Math.hypot(m.position.x-t.x,m.position.z-t.z)>4;
+    const blend=snap?1:1-Math.exp(-Math.max(dt,.001)*26);
+    m.position.x+=(t.x-m.position.x)*blend;m.position.y=.04;m.position.z+=(t.z-m.position.z)*blend;
+    m.rotation.y+=normalizeAimYaw(t.yaw-m.rotation.y)*blend;
+    const turret=m.userData.turret;turret.rotation.y+=normalizeAimYaw(t.aimYaw-t.yaw-turret.rotation.y)*blend;
+    m.userData.motionReady=t.alive;
     animateTankVisual(m,t,dt,performance.now()/1000);
     m.userData.teamRing.material.color.setHex(tankTeamColor(t));
     updateNameplate(m.userData.nameplate,t);
@@ -1053,7 +1066,8 @@ function viewUpdate(dt){
     flagGroup.children[1].rotation.y=Math.atan2(camera.position.x-flagGroup.position.x,camera.position.z-flagGroup.position.z)+Math.sin(performance.now()*.003)*.14;
     flagGroup.children[1].userData.wave?.(performance.now()/1000);
   }
-  updateFollowCamera(match.tanks[0],dt);
+  const followed=match.tanks[0],visual=models.get(followed.id);
+  updateFollowCamera(visual?{...followed,x:visual.position.x,z:visual.position.z}:followed,dt);
   // Apply after the current camera pose, not the previous frame's pose.
   for(const s of sparks)if(s.coverageGuard&&s.life>0){
    s.mesh.material.opacity=guardedEffectOpacity(s.mesh,camera,s.mesh.material.opacity);
@@ -1146,14 +1160,14 @@ function updateHUD(){
   if(target.textContent!==score.target)target.textContent=score.target;
   target.hidden=!score.target;
   if(clock.textContent!==score.clock)clock.textContent=score.clock;
-  const abilityButton=el('hudAbilityButton');if(abilityButton){abilityButton.disabled=spectating||paused||!p.alive||(p.abilityTime<=0&&(p.abilityCooldown>0||p.hp<=10));abilityButton.textContent='特殊技能 ['+displayCode(bindings.ability)+'] '+(p.abilityTime>0?'關閉':p.abilityCooldown>0?Math.ceil(p.abilityCooldown)+' 秒':'啟用');}
+  const abilityButton=el('hudAbilityButton');if(abilityButton){abilityButton.disabled=spectating||paused||!p.alive||(p.abilityTime<=0&&p.hp<=1);abilityButton.textContent='特殊技能 ['+displayCode(bindings.ability)+'] '+(p.abilityTime>0?'關閉':p.hp<=1?'能量不足':'啟用');}
   if(!p.alive)el('statusText').textContent='重生倒數 '+Math.ceil(p.respawn)+' 秒';
-  else if(p.abilityTime>0)el('statusText').textContent='特殊技能啟用中 · '+p.abilityTime.toFixed(1)+' 秒 · 每 2 秒扣 4 HP';
+  else if(p.abilityTime>0)el('statusText').textContent='特殊技能啟用中 · 消耗能量';
   else if(performance.now()<lastHitUntil)el('statusText').textContent=lastHitText;
   else if(match.mode==='FLAG_HOLD'&&match.flag.holder===p.id)el('statusText').textContent='奪旗成功，帶回'+(p.team===0?'紅':'藍')+'隊基地得分';
   else if(p.stunTime>0)el('statusText').textContent='定身中 '+p.stunTime.toFixed(1)+' 秒';
   else if(p.slowTime>0)el('statusText').textContent='減速中 '+p.slowTime.toFixed(1)+' 秒';
-  else el('statusText').textContent='技能：'+(p.abilityCooldown>0?Math.ceil(p.abilityCooldown)+' 秒':'就緒');
+  else el('statusText').textContent='技能：'+(p.hp<=1?'能量不足':'就緒');
    const weapons=weaponKeys.map((k,i)=>{
     const w=WEAPONS[k],ammo=w.ammo<0?'∞':p.ammo[k]||0;
      const locked=officialWeaponAllowlist&&!officialWeaponAllowlist.has(k);
@@ -1284,10 +1298,13 @@ document.addEventListener('xtank-player-preferences',event=>{
  if(settings.master_volume!=null)setVolume(settings.master_volume);
  if(settings.mouse_sensitivity!=null)setSensitivity(settings.mouse_sensitivity);
  if(settings.keybindings&&typeof settings.keybindings==='object'
-     &&[21,Object.keys(DEFAULT_BINDINGS).length].includes(Object.keys(settings.keybindings).length)){
-   bindings=normalizeBindings(settings.keybindings);
+     &&[21,24,Object.keys(DEFAULT_BINDINGS).length].includes(Object.keys(settings.keybindings).length)){
+   const playerId=window.xtankAccount?.getSignedInPlayerId?.()??null;
+   let pending=null;try{if(playerId)pending=JSON.parse(localStorage.getItem('xtankPendingBindings:'+playerId)||'null');}catch{}
+   bindings=normalizeBindings(pending||settings.keybindings);
    keyboard.clear();mouseFireHeld=false;fireHeld=false;fireQueued=false;waitingForBinding=null;
-   try{saveBindings(window.localStorage,bindings)}catch{}
+   try{saveBindings(window.localStorage,bindings,playerId)}catch{}
+   if(pending)persistBindings();
    renderBindings();
  }
  if(Object.hasOwn(GRAPHICS_PRESETS,settings.graphics_quality)){
@@ -1342,8 +1359,8 @@ function animate(now){
     if(!el('hud').hidden){hudAccumulator+=dt;if(hudAccumulator>=.1){updateHUD();hudAccumulator=0;}}
     const cadence=renderCadenceMs({softwareGPU,qualityReduced,renderFrameLagMs:renderLagEstimate});
     if(!cadence||now-lastBattleRender>=cadence){
-      viewUpdate(dt);
-      if(renderer.shadowMap.enabled&&now-lastShadowRender>=50){renderer.shadowMap.needsUpdate=true;lastShadowRender=now;}
+      viewUpdate(Math.min(.12,Math.max(dt,(now-lastBattleRender)/1000||0)));
+      if(renderer.shadowMap.enabled&&now-lastShadowRender>=100){renderer.shadowMap.needsUpdate=true;lastShadowRender=now;}
       renderer.render(scene,camera);
       captureCombatFrame();
       lastBattleRender=now;
@@ -1761,6 +1778,8 @@ window.addEventListener('keydown',e=>{
   if(!match||paused||resultShown)return;
   keyboard.add(e.code);
   if(e.code===bindings.camera)cycleCamera();
+  if(e.code===bindings.zoomIn)adjustCameraZoom(-1);
+  if(e.code===bindings.zoomOut)adjustCameraZoom(1);
   for(let index=1;index<=7;index++)if(e.code===bindings['weapon'+index]){
     const candidate=index-1;
     if(!officialWeaponAllowlist||officialWeaponAllowlist.has(weaponKeys[candidate])){
@@ -2012,7 +2031,7 @@ for(const button of document.querySelectorAll('[data-mode-choice]')){
 showRoomModeFields();updateModeCards();
 
 document.addEventListener('xtank-vehicle-entered',()=>{online?.close();online=null;networkSlot=null;el('networkLobby').hidden=true;connectGlobalChat();});
-document.addEventListener('xtank-auth-changed',()=>{if(!window.xtankAccount?.getActiveVehicle?.()){if(match&&!window.xtankAccount?.isQaGuest?.())goHome();else {online?.close();online=null;}stopGlobalChat();}});
+document.addEventListener('xtank-auth-changed',()=>{if(!window.xtankAccount?.getSignedInPlayerId?.()){bindings=loadBindings(window.localStorage);waitingForBinding=null;renderBindings();}if(!window.xtankAccount?.getActiveVehicle?.()){if(match&&!window.xtankAccount?.isQaGuest?.())goHome();else {online?.close();online=null;}stopGlobalChat();}});
 if(!['localhost','127.0.0.1','[::1]'].includes(location.hostname)||new URLSearchParams(location.search).get('qa_guest')!=='1'){
  // Browser users cannot launch a Node/Electron server, but they must be
  // allowed to CONNECT to a LAN or user-configured WSS host. Hiding the
