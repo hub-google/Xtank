@@ -41,6 +41,13 @@ const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','
   await page.selectOption('#roomCapacity','8');
   await page.selectOption('#mapSelect',map);
   await page.selectOption('#modeSelect',map==='railway'?'FLAG_HOLD':'TDM');
+  if(map==='railway'){
+   // Capture the production map preview, rendered from the same authoritative
+   // obstacle array and spawn rules as the actual game, not a mock diagram.
+   const preview=page.locator('#mapPreview');
+   await preview.screenshot({path:out+'/layout-preview.png',timeout:45000});
+   manifest.layoutPreview='layout-preview.png';
+  }
   await page.locator('#startButton').click();
   await page.waitForFunction(()=>window.xtankDiagnostics()?.match?.tick>.3,null,{timeout:90000});
   const state=()=>page.evaluate(()=>{const d=window.xtankDiagnostics(),c=document.querySelector('#viewport canvas');return {map:d.match.mapId,vehicles:d.match.tanks.length,view:d.view,graphics:d.graphics,qualityReduced:d.qualityReduced,softwareGPU:d.softwareGPU,gpu:d.gpuRenderer,framebuffer:[c.width,c.height],render:d.render,tick:d.match.tick,camera:d.camera,player:(()=>{const p=d.match.tanks.find(t=>t.id==='player');return p?{x:p.x,z:p.z,alive:p.alive}:null})()}});
