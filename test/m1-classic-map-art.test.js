@@ -64,7 +64,7 @@ test('classic facade inlays have separated depth bands and stay on collision sur
 });
 
 test('exterior skyline uses genuine pitched roof geometry, still outside the arena',()=>{
- for(const id of ['seoul','railway']){
+ for(const id of ['seoul']){
   const back=createClassicBackdrop(id,WIDTH,DEPTH);
   const roof=back.children.find(m=>m.geometry.type==='BufferGeometry');
   assert.ok(roof&&roof.count===48);
@@ -97,4 +97,13 @@ test('actual artillery clears empty roof eaves but detonates on the occupied rid
   if(expected==='obstacle')assert.ok(impact.y>14&&impact.x>=90&&impact.x<=110);
   else assert.ok(impact.x>110);
  }
+});
+
+// Railway no longer uses the station-roof backdrop in actual play. Check the
+// reference rock wall geometry instead of requiring palace-like roof ridges.
+test('railway reference rock walls stay outside collision arena',async()=>{
+ const {createReferenceBackdrop}=await import('../src/reference-arena-art.js');
+ const root=createReferenceBackdrop('railway',WIDTH,DEPTH),walls=root.children.filter(m=>m.name.startsWith('railway-continuous-rock-wall-'));
+ assert.equal(walls.length,4);
+ for(const wall of walls){const bb=new THREE.Box3().setFromObject(wall);assert.ok(bb.max.x<0||bb.min.x>WIDTH||bb.max.z<0||bb.min.z>DEPTH);assert.ok(bb.max.y-bb.min.y>16);assert.ok(wall.geometry.getAttribute('normal').count>0);}
 });
