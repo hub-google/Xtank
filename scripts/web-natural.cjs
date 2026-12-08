@@ -1,6 +1,7 @@
 const {spawn}=require('node:child_process');
 const fs=require('node:fs');
 const {chromium}=require('playwright');
+const {captureBattleScreenshot}=require('./battle-screenshot.cjs');
 (async()=>{
  const [mode,map]=process.argv.slice(2);
  if(!['FFA','TDM','FLAG_HOLD'].includes(mode)||!['desk','chess','circuit','seoul','railway'].includes(map))throw Error('Invalid case');
@@ -47,9 +48,9 @@ const {chromium}=require('playwright');
    const d=await page.evaluate(()=>window.xtankDiagnostics().match);
    if(d.target!==1||d.mode!=='FLAG_HOLD')throw Error('Flag mode did not apply selected first-to-one capture rule');
   }
-  await page.keyboard.down('Control');
-  try{await page.waitForFunction(()=>window.xtankDiagnostics()?.events.some(e=>e.type==='fire'&&e.owner==='player'),null,{timeout:45000})}finally{await page.keyboard.up('Control')}
-  await page.screenshot({path:prefix+'-battle.png'});
+  await page.keyboard.down('Space');
+  try{await page.waitForFunction(()=>window.xtankDiagnostics()?.events.some(e=>e.type==='fire'&&e.owner==='player'),null,{timeout:45000})}finally{await page.keyboard.up('Space')}
+  await captureBattleScreenshot(page,{path:prefix+'-battle.png',timeout:60000});
   // No modification of the game, simulation clock, HP, score or test-only match duration.
   // Do not change actual game time/HP/flags. A failure saves a read-only
   // snapshot to distinguish no flag captures from a stuck UI/game clock.
