@@ -1,5 +1,5 @@
 'use strict';
-// Actual eight-vehicle battle, normal input, two views and frame measurements.
+// Actual eight-vehicle battle, normal input, three camera views, a driven approach and frame measurements.
 // Software WebGL CI is visual evidence, never a hardware FPS certification.
 const {spawn}=require('node:child_process');
 const fs=require('node:fs'),assert=require('node:assert/strict');
@@ -43,14 +43,26 @@ const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','
   await page.selectOption('#modeSelect',map==='railway'?'FLAG_HOLD':'TDM');
   await page.locator('#startButton').click();
   await page.waitForFunction(()=>window.xtankDiagnostics()?.match?.tick>.3,null,{timeout:90000});
-  const state=()=>page.evaluate(()=>{const d=window.xtankDiagnostics(),c=document.querySelector('#viewport canvas');return {map:d.match.mapId,vehicles:d.match.tanks.length,view:d.view,graphics:d.graphics,qualityReduced:d.qualityReduced,softwareGPU:d.softwareGPU,gpu:d.gpuRenderer,framebuffer:[c.width,c.height],render:d.render,tick:d.match.tick,camera:d.camera}});
+  const state=()=>page.evaluate(()=>{const d=window.xtankDiagnostics(),c=document.querySelector('#viewport canvas');return {map:d.match.mapId,vehicles:d.match.tanks.length,view:d.view,graphics:d.graphics,qualityReduced:d.qualityReduced,softwareGPU:d.softwareGPU,gpu:d.gpuRenderer,framebuffer:[c.width,c.height],render:d.render,tick:d.match.tick,camera:d.camera,player:(()=>{const p=d.match.tanks.find(t=>t.id==='player');return p?{x:p.x,z:p.z,alive:p.alive}:null})()}});
   const shot=async(name)=>{const d=await state();assert.equal(d.map,map);assert.equal(d.vehicles,8);await actualScreenshot(page,out+'/'+name+'.png');manifest.captures.push({name,...d});fs.writeFileSync(out+'/manifest.json',JSON.stringify(manifest,null,2));console.log(JSON.stringify(manifest.captures.at(-1)));};
   await page.waitForFunction(()=>{const d=window.xtankDiagnostics();return d.view.mode===3&&Math.abs(d.camera[1]-3.7)<.2&&d.render.frame>0},null,{timeout:30000});
   await shot('chase');
+  // Additional real approach shot, not just three camera angles at spawn.
+  // Use ordinary gameplay keys, and keep this separate from frame benchmarks.
+  const beforeMove=await state();
+  if(beforeMove.player?.alive){
+   await page.keyboard.down('w');
+   try{
+    await page.waitForFunction(({tick,x,z})=>{const d=window.xtankDiagnostics(),p=d.match?.tanks.find(t=>t.id==='player');return !!p&&(!p.alive||Math.hypot(p.x-x,p.z-z)>=12||d.match.tick>=tick+3)}, {tick:beforeMove.tick,x:beforeMove.player.x,z:beforeMove.player.z},{timeout:60000});
+   }finally{await page.keyboard.up('w');}
+   const afterMove=await state();
+   manifest.approach={distance:Math.hypot(afterMove.player.x-beforeMove.player.x,afterMove.player.z-beforeMove.player.z),alive:afterMove.player.alive};
+   if(afterMove.player.alive&&manifest.approach.distance>=2)await shot('approach');
+  }
   const switchView=async(mode,height,tolerance)=>{
    const frame=(await state()).render.frame;
    await page.keyboard.press('c');
-   await page.waitForFunction(({mode,height,tolerance,frame})=>{const d=window.xtankDiagnostics();return d.view.mode===mode&&Math.abs(d.camera[1]-height)<tolerance&&d.render.frame>frame}, {mode,height,tolerance,frame},{timeout:60000});
+   await page.waitForFunction(({mode,height,tolerance,frame})=>{const d=window.xtankDiagnostics();return d.view.mode===mode&&Math.abs(d.camera[1]-height)<tolerance&&d.render.frame>frame&&d.match?.tanks.find(t=>t.id==='player')?.alive}, {mode,height,tolerance,frame},{timeout:60000});
   };
   await switchView(4,1.2,.2);
   await shot('close');
