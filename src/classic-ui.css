@@ -417,3 +417,35 @@
  #hud .classic-hud-wing{height:125px;}
  #hud .classic-radar-frame,#hud .weapons.classic-weapon-console{bottom:136px!important;}
 }
+
+
+/* 2026-12-08: separate owned roster and new-vehicle catalog; accessible text. */
+.classic-roster-screen{font-size:15px;line-height:1.5;color:#f1f5f8}
+.classic-roster-screen .classic-window-title{height:auto;min-height:30px;line-height:1.45;padding:5px 8px;font-size:18px!important;background:#e7ecee!important;color:#121b22!important;text-shadow:none!important}
+.classic-roster-screen .vehicle-header h2,.classic-roster-screen .vehicle-sidebar h3{font-size:18px!important;font-weight:700;color:#f8fafc!important}
+.classic-roster-screen .vehicle-header>span,.classic-roster-screen .roster-login-actions label,.classic-roster-screen .vehicle-page-buttons{font-size:15px!important;color:#e5edf3!important}
+.classic-roster-screen .vehicle-page-buttons button,.classic-roster-screen #vehicleLogout,.classic-roster-screen #vehicleCreateCancel{font-size:15px!important;min-height:38px;color:#f5f7fa!important}
+.xtank-account-dialog .classic-roster-screen .vehicle-card{grid-template-rows:minmax(105px,1fr) auto!important;min-height:0!important}
+.classic-roster-screen .vehicle-card-label{background:#e6ebee!important;color:#111a21!important;min-height:58px;padding:7px 9px!important;box-sizing:border-box;line-height:1.35;gap:3px}
+.classic-roster-screen .vehicle-card-label strong{font-size:18px!important;font-weight:750;color:#111a21!important;letter-spacing:.025em}
+.classic-roster-screen .vehicle-card-label small{font-size:15px!important;font-weight:600;color:#243742!important}
+.classic-roster-screen .vehicle-card.is-focused .vehicle-card-label{background:#e0f7fa!important}
+.classic-roster-screen .vehicle-detail{font-size:15px!important;color:#e8edf2!important;line-height:1.55;max-height:none}
+.classic-roster-screen .vehicle-detail h2{font-size:21px!important;color:#fff!important}
+.classic-roster-screen .vehicle-detail h3{font-size:17px!important;color:#f5f7fa!important}
+.classic-roster-screen .vehicle-detail p,.classic-roster-screen .vehicle-detail small,.classic-roster-screen .vehicle-detail label,.classic-roster-screen .vehicle-detail summary,.classic-roster-screen .vehicle-detail .upgrade-line{font-size:14px!important;color:#dce6ed!important}
+.classic-roster-screen .vehicle-detail strong{font-size:16px!important;color:#fff!important}
+.classic-roster-screen .vehicle-detail button,.classic-roster-screen .vehicle-showcase button{font-size:14px!important;min-height:36px}
+.classic-roster-screen .vehicle-showcase h2{font-size:18px!important;color:#fff!important}
+.classic-roster-screen .vehicle-showcase p{font-size:14px!important;color:#dce6ed!important}
+.classic-roster-screen .vehicle-create-launch{margin-top:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.classic-roster-screen #vehicleCreateOpen,.classic-roster-screen .vehicle-create-confirm button{width:100%;min-height:46px;padding:10px 16px;font-size:17px!important;font-weight:700;color:#21180c!important;background:linear-gradient(#f5cd78,#bf8432)!important;border:1px solid #ffd994!important;border-radius:4px}
+.classic-roster-screen #vehicleCreateOpen:disabled,.classic-roster-screen .vehicle-create-confirm button:disabled{opacity:.5;cursor:not-allowed}
+.classic-roster-screen .vehicle-empty{grid-column:1/-1;padding:28px 12px;text-align:center;color:#e2eaf0!important;font-size:16px}
+.classic-roster-screen .vehicle-create-confirm{margin-top:14px}
+.classic-roster-screen #rosterNickname{font-size:16px!important;color:#fff!important}
+.classic-roster-screen #rosterNickname::placeholder{color:#c3cbd2!important;opacity:1}
+.classic-roster-screen [data-delete-vehicle]{background:#822d32!important;color:#fff!important;border:1px solid #e59595!important}
+.classic-roster-screen .vehicle-card:focus-visible,.classic-roster-screen button:focus-visible{outline:3px solid #59ddeb!important;outline-offset:2px}
+@media(min-width:1100px){.classic-create-screen .vehicle-list{grid-template-columns:repeat(4,minmax(0,1fr))!important}.classic-create-screen .vehicle-thumb{height:clamp(95px,9vw,155px)!important}.classic-create-screen .vehicle-card-label strong{font-size:16px!important}}
+@media(max-width:560px){.classic-roster-screen .vehicle-card-label strong{font-size:16px!important}.classic-roster-screen .vehicle-card-label small{font-size:14px!important}.classic-roster-screen .vehicle-card-label{min-height:56px}.xtank-account-dialog .classic-roster-screen .vehicle-card{grid-template-rows:minmax(77px,1fr) auto!important}}
