@@ -7,7 +7,7 @@ test('classic chase, near and overhead pilot cameras follow aim',()=>{
  const chase=cameraPose(player,3);assert.equal(chase.position.z,23);assert.equal(chase.position.y,3.7);assert.ok(chase.target.z<player.z);
  const near=cameraPose(player,4),top=cameraPose(player,2);
  assert.equal(near.position.z,15.7);
- assert.equal(top.position.y,22);assert.ok(top.target.z<16);
+ assert.equal(top.position.y,10);assert.ok(top.target.z<16);
  assert.throws(()=>cameraPose(player,0),/INVALID_CAMERA_MODE/);
  const turned=cameraPose({...player,aimYaw:-Math.PI/2},2);
  assert.ok(turned.target.x>24);assert.ok(turned.position.x<24);
@@ -47,3 +47,5 @@ test('chase camera stays before a wall and retains the aim target',()=>{
  const near=cameraPose(player,3,{width:300,depth:300,obstacles:[{type:'box',x1:15,x2:25,z1:23,z2:31,height:9}]});
  assert.ok(near.position.z<23);assert.deepEqual(near.target,full.target);
 });
+
+test('third-person zoom changes distance and height, remains bounded; cockpit unchanged',()=>{const p={x:24,z:16,aimYaw:0};for(const mode of [2,3]){const close=cameraPose(p,mode,null,.6),far=cameraPose(p,mode,null,1.8);assert.ok(far.position.z>close.position.z);assert.ok(far.position.y>close.position.y);assert.deepEqual(cameraPose(p,mode,null,999),cameraPose(p,mode,null,2));}assert.deepEqual(cameraPose(p,4,null,2),cameraPose(p,4,null,.55));});
