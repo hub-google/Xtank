@@ -97,6 +97,12 @@ export function createMapSurfaceDetails(mapId,width,depth,obstacles=[]){
     layer(paperRules,.15,v,.069,13.0,.12);
     layer(paperRules,-6.95,v-.11,.070,.53,.53);
     layer(paperRules,-3.75+(i%2)*.8,v-.43,.070,3.0+(i%2)*1.1,.29);
+    // Thin individual text strokes mimic a printed technical worksheet
+    // rather than oversized blank UI bars. Reuse the paper-rules batch.
+    for(let word=0;word<5;word++){
+     const len=.60+((i*7+word*3)%6)*.19;
+     layer(paperRules,-1.2+word*1.54,v-.42,.071,len,.067,.006);
+    }
    }
    const tab=hand>0?6.2:-6.2;
    layer(hairlines,3.4,tab*.81,.072,6.4,5.95,.010);
@@ -106,6 +112,7 @@ export function createMapSurfaceDetails(mapId,width,depth,obstacles=[]){
    layer(hairlines,12.6,-4.75,.024,3.8,10.0);
    layer(sheets,12.4,-4.95,.043,3.5,9.7);
    for(let i=0;i<5;i++)layer(paperRules,12.45,-8.0+i*1.36,.055,2.1+(i%2)*.35,.16,.007);
+   for(let i=0;i<16;i++){const w=i%3===0?.13:.055;layer(heads,11.17+i*.16,-.88,.055,w,1.18,.006);}
    layer(heads,-8.55,-4.9,.087,.92,2.05,.022);
    layer(accents,-8.54,-4.9,.102,.32,1.37,.012);
    // A thin desk ruler lies below the page in each composition. The complete
