@@ -45,11 +45,14 @@ function atlas(kind){
    const vein=Math.pow(1-primary,7)*.72+Math.pow(1-branch,12)*.20+Math.pow(1-fine,20)*.08;
    const cloud=noise(u*4,v*4,4)-.5,grain=a*12+b*7+c*3;
    if(kind==='marble-dark'){
-    const light=vein*110+Math.max(0,cloud)*38;
-    rgb=[13+grain+light*.72,29+grain+light*.94,30+grain+light];
+    // Diffuse mineral clouds instead of a luminous-looking thin cyan line.
+    const mottling=noise(u*16,v*16,16)-.5;
+    const mineral=Math.pow(Math.max(0,cloud+.32),2)*95+Math.max(0,mottling)*28+vein*30;
+    rgb=[12+grain*.64+mineral*.82,23+grain*.76+mineral,23+grain*.70+mineral*.89];
    }else{
-    const mineral=vein*78+cloud*26;
-    rgb=[233-mineral+grain,230-mineral+grain,219-mineral*.90+grain];
+    const mottling=noise(u*16,v*16,16)-.5;
+    const mineral=vein*36+cloud*43+mottling*20;
+    rgb=[224-mineral+grain,222-mineral+grain,214-mineral*.90+grain];
    }
    relief=b*5-vein*4;
   }else if(kind==='armorplate'){
@@ -61,16 +64,19 @@ function atlas(kind){
    const recess=Math.exp(-Math.pow((rivet-.045)/.011,2));
    const seam=edge<.013?1:0,grime=Math.exp(-edge*27);
    const scratches=Math.max(0,noise(u*64,v*4,64)-.70)*35;
-   shade=a*36+b*12+c*5-seam*95-grime*30+dome*64-recess*20+scratches;
-   relief=b*7-seam*75+dome*110-recess*28;
+   const oxidation=noise(u*16,v*16,16)-.5;
+   shade=a*49+b*23+c*9+oxidation*27-seam*89-grime*39+dome*53-recess*20+scratches;
+   relief=b*14+c*3-seam*75+dome*98-recess*28;
   }else if(kind==='steelplate'){
    const px=u*128,py=v*128;
    const seam=Math.min(px%64,py%64,64-px%64,64-py%64);const dx=(px%64)-7,dy=(py%64)-7;
    const rivet=Math.hypot(Math.min(Math.abs(dx),Math.abs(px%64-56)),Math.min(Math.abs(dy),Math.abs(py%64-56)));
-   const dome=rivet<3?Math.sqrt(Math.max(0,1-(rivet/3)**2)):0;
+   const dome=rivet<1.8?Math.sqrt(Math.max(0,1-(rivet/1.8)**2)):0;
    const wear=Math.max(0,noise(u*64,v*4,64)-.72)*30,edgeGrime=Math.exp(-seam*.28);
-   shade=a*34+b*16+c*6+(seam<1.5?-59:0)-edgeGrime*16+dome*55+wear;
-   relief=b*10+(seam<1.5?-55:0)+dome*72;
+   // Narrower seams and lower, smaller rivets at tank-eye height.
+   const oxidation=noise(u*16,v*16,16)-.5;
+   shade=a*49+b*27+c*12+oxidation*28+(seam<.65?-42:0)-edgeGrime*23+dome*48+wear;
+   relief=b*21+c*4+(seam<.65?-40:0)+dome*70;
   }else if(kind==='stone'||kind==='plaster'){
    shade=a*25+b*20+c*10;relief=a*16+b*24+c*12;
    if(kind==='stone'){
@@ -79,7 +85,8 @@ function atlas(kind){
     shade-=Math.exp(-edge*1.4)*26;relief-=Math.exp(-edge*1.8)*32;
    }
   }else if(kind==='gravel'){
-   shade=a*24+b*33+c*36;relief=b*60+c*48;
+   const fracture=noise(u*64,v*64,64)-.5;
+   shade=a*37+b*43+c*15+fracture*34;relief=b*70+fracture*50+c*16;
   }else if(kind==='tile'){
    const ridge=Math.cos(u*8*Math.PI*2),course=(v*128)%16;
    const edge=Math.min(course,16-course),joint=Math.exp(-edge*1.15);
