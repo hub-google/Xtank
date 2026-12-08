@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {applyMapFinish} from './map-materials.js';
 import {isClassicMap} from './classic-maps.js';
 import {classicSolidLayers,hasSteppedRoof,railwayArmorProfile,hasContinuousRoof,continuousRoofRings} from './classic-map-volumes.js';
@@ -49,12 +50,12 @@ export function createContinuousRoofGeometry(o){
  }
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.computeVertexNormals();geo.computeBoundingBox();return geo;
 }
-export function createClassicObstacle(mapId,o){
+export function createClassicObstacle(mapId,o,sharedRailwayMaterial=null){
  if(!isClassicMap(mapId)||o.type!=='box')throw Error('INVALID_CLASSIC_OBSTACLE');
  const g=new THREE.Group(),w=o.x2-o.x1,d=o.z2-o.z1,h=o.height;
  g.name=o.name;g.position.set((o.x1+o.x2)/2,0,(o.z1+o.z2)/2);
  g.userData.collidable=true;g.userData.obstacleName=o.name;
- if(mapId==='railway')return railwayArmor(g,o);
+ if(mapId==='railway')return railwayArmor(g,o,sharedRailwayMaterial);
  // All solid layers are shared with the authoritative projectile geometry.
  // Fine panels are surface markings (planes), never detached solid props.
  const seoul=mapId==='seoul',wall=o.style==='wall',hall=o.style==='hall',gate=o.style==='gate',locomotive=o.style==='locomotive',coach=o.style==='coach',freight=o.style==='freight',wagon=['wagon','locomotive','coach','freight'].includes(o.style);
@@ -198,7 +199,7 @@ export function createClassicObstacle(mapId,o){
  }
  return g;
 }
-function railwayArmor(g,o){
+function railwayArmor(g,o,sharedSteel=null){
  const profile=railwayArmorProfile(o),{alongZ,length,points}=profile;
  const vertices=[],uvs=[],center=new THREE.Vector3(0,o.height*.45,0);
  const point=(p,end)=>new THREE.Vector3(alongZ?p[0]:end,p[1],alongZ?end:p[0]);
@@ -220,9 +221,33 @@ function railwayArmor(g,o){
  const geometry=new THREE.BufferGeometry();
  geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geometry.computeVertexNormals();
- const steel=applyMapFinish(mat(0x707c85,.77,.34),'armorplate',{bump:.13});
+ const steel=sharedSteel||applyMapFinish(mat(0x707c85,.77,.34),'armorplate',{bump:.13});
  const solid=mesh(g,geometry,steel,0,0,0);solid.name='railway-sloped-armor';solid.userData.railwayProfile=profile;
  return g;
+}
+// Combine static rail armour by four spatial quadrants: more cover need
+// not mean one draw call and one HD material clone per obstacle. Collision
+// continues to use each original authoritative box/profile independently.
+export function createRailwayMazeVisual(obstacles){
+ const root=new THREE.Group();root.name='railway-static-maze';root.userData.collidable=true;
+ const shared=applyMapFinish(mat(0x707c85,.77,.34),'armorplate',{bump:.13});
+ const quadrants=new Map();
+ for(const o of obstacles){
+  const g=createClassicObstacle('railway',o,shared),solid=g.children[0];
+  const geometry=solid.geometry;
+  geometry.translate(g.position.x,0,g.position.z);
+  const key=(g.position.x>=150?1:0)+(g.position.z>=150?2:0);
+  if(!quadrants.has(key))quadrants.set(key,[]);
+  quadrants.get(key).push(geometry);
+ }
+ for(const [key,geometries] of quadrants){
+  const geo=mergeGeometries(geometries,false);
+  if(!geo)throw Error('RAILWAY_GEOMETRY_BATCH_FAILED');
+  geo.computeBoundingBox();geo.computeBoundingSphere();
+  geometries.forEach(g=>g.dispose());
+  const m=mesh(root,geo,shared,0,0,0);m.name='railway-maze-quadrant-'+key;
+ }
+ return root;
 }
 export function createClassicFloor(mapId,width,depth){
  const g=new THREE.Group();g.name='map-surface-'+mapId;g.userData.collidable=false;
