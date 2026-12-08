@@ -231,10 +231,19 @@ function railwayArmor(g,o,sharedSteel=null){
 export function createRailwayMazeVisual(obstacles){
  const root=new THREE.Group();root.name='railway-static-maze';root.userData.collidable=true;
  const shared=applyMapFinish(mat(0x707c85,.77,.34),'armorplate',{bump:.13});
+ shared.vertexColors=true;
  const quadrants=new Map();
  for(const o of obstacles){
   const g=createClassicObstacle('railway',o,shared),solid=g.children[0];
   const geometry=solid.geometry;
+  // Stable per-structure steel tones based on its authoritative height
+  // and style. Symmetric counterparts remain identical, one shared material
+  // and the same four draw batches; no new collision or geometry.
+  const tones={freight:[.79,.83,.88],wagon:[.90,.91,.92],coach:[.91,.95,1],locomotive:[.78,.87,.94],station:[1,.96,.89]};
+  const tint=tones[o.style]||[.92,.92,.92],count=geometry.getAttribute('position').count;
+  const colors=new Float32Array(count*3);
+  for(let i=0;i<count;i++)colors.set(tint,i*3);
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
   geometry.translate(g.position.x,0,g.position.z);
   const key=(g.position.x>=150?1:0)+(g.position.z>=150?2:0);
   if(!quadrants.has(key))quadrants.set(key,[]);
