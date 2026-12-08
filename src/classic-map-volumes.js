@@ -53,12 +53,53 @@ export function classicSolidLayers(o){
  });
  return layers.map(v=>({...v,x1:cx-v.w/2,x2:cx+v.w/2,z1:cz-v.d/2,z2:cz+v.d/2}));
 }
+// Continuous hipped palace roof: shared by both geometry and projectile
+// collision. Every ring is inside the former stepped silhouette; footprint
+// and peak height are unchanged. The uppermost band is a narrow ridge.
+export const hasContinuousRoof=o=>o.type==='box'&&['hall','gate','palace'].includes(o.style)&&!isRailwayArmor(o);
+export function continuousRoofRings(o){
+ if(!hasContinuousRoof(o))return [];
+ const roof=classicSolidLayers(o).filter(v=>v.kind==='roof');
+ return [...roof.map(v=>({y:v.y0,w:v.w,d:v.d})),{y:roof.at(-1).y1,w:roof.at(-1).w,d:roof.at(-1).d}];
+}
+// Squared point distance to the union of rectangular cross sections of one
+// frustum. Within each interval the clamped horizontal distances are affine,
+// so minimize the exact quadratic at its vertex and interval endpoints.
+export function roofFrustumDistanceSquared(x,y,z,a,b){
+ const h=b.y-a.y,dx=Math.abs(x),dz=Math.abs(z);
+ const wx=a.w/2,wz=a.d/2,sx=(b.w-a.w)/2,sz=(b.d-a.d)/2;
+ const cuts=[0,1];
+ for(const [v,w,s] of [[dx,wx,sx],[dz,wz,sz]])if(s!==0){const t=(v-w)/s;if(t>0&&t<1)cuts.push(t);}
+ cuts.sort((a,b)=>a-b);
+ const dist=t=>Math.max(0,dx-wx-sx*t)**2+Math.max(0,dz-wz-sz*t)**2+(y-a.y-h*t)**2;
+ let best=Infinity;
+ for(let i=1;i<cuts.length;i++){
+  const lo=cuts[i-1],hi=cuts[i],mid=(lo+hi)/2;
+  const ax=dx-wx-sx*mid>0?dx-wx:0,bx=dx-wx-sx*mid>0?-sx:0;
+  const az=dz-wz-sz*mid>0?dz-wz:0,bz=dz-wz-sz*mid>0?-sz:0;
+  const optimum=-(ax*bx+az*bz-(y-a.y)*h)/(bx*bx+bz*bz+h*h);
+  best=Math.min(best,dist(lo),dist(hi),dist(Math.max(lo,Math.min(hi,optimum))));
+ }
+ return best;
+}
 const nearest=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 export function intersectsClassicRoof(o,x,y,z,r){
  if(!hasSteppedRoof(o))return false;
  if(isRailwayArmor(o))return intersectsRailwayArmor(o,x,y,z,r);
  const rr=r+.06;
  if(x<o.x1-rr||x>o.x2+rr||z<o.z1-rr||z>o.z2+rr||y>o.height+rr||y< -rr)return false;
+ if(hasContinuousRoof(o)){
+  const rings=continuousRoofRings(o),wallTop=rings[0].y;
+  const dx=x-nearest(x,o.x1,o.x2),dy=y-nearest(y,0,wallTop),dz=z-nearest(z,o.z1,o.z2);
+  if(dx*dx+dy*dy+dz*dz<rr*rr)return true;
+  const cx=x-(o.x1+o.x2)/2,cz=z-(o.z1+o.z2)/2;
+  for(let i=1;i<rings.length;i++){
+   const a=rings[i-1],b=rings[i];
+   if(y<a.y-rr||y>b.y+rr||Math.abs(cx)>a.w/2+rr||Math.abs(cz)>a.d/2+rr)continue;
+   if(roofFrustumDistanceSquared(cx,y,cz,a,b)<rr*rr)return true;
+  }
+  return false;
+ }
  return classicSolidLayers(o).some(v=>{
   const dx=x-nearest(x,v.x1,v.x2),dy=y-nearest(y,v.y0,v.y1),dz=z-nearest(z,v.z1,v.z2);
   return dx*dx+dy*dy+dz*dz<rr*rr;
