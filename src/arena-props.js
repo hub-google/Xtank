@@ -30,7 +30,8 @@ export function createPencilVisual(o){
 }
 export function createChipVisual(o){
  const g=rootFor(o,'chip'),w=o.x2-o.x1,d=o.z2-o.z1,h=o.height,foot=Math.max(1.55,h*.32);
- renderLegacySolid(g,o,{base:material(0x273841,.7),body:material(0x20262b,.62,.13),metal:material(0x363e42,.52,.16)});
+ const mold=applyMapFinish(new THREE.MeshStandardMaterial({color:0x3e4448,roughness:.81,metalness:.09}),'chip-mold',{bump:.035});
+ renderLegacySolid(g,o,{base:material(0x273841,.7),body:material(0x25292c,.72,.09),metal:mold});
  // Electrical contact markings follow the actual solid base faces. They
  // are shallow surface inlays, never freestanding collidable-looking pins.
  const pin=material(0xc0a678,.32,.8),tmp=new THREE.Object3D();
