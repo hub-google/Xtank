@@ -191,12 +191,30 @@ export function createClassicBackdrop(mapId,width,depth){
  if(!isClassicMap(mapId)||![width,depth].every(v=>Number.isFinite(v)&&v>0))throw Error('INVALID_BACKDROP_MAP');
  const g=new THREE.Group();g.name='noncolliding-exterior-scenery';g.userData.collidable=false;g.userData.theme=mapId;
  const seoul=mapId==='seoul',entries=[],put=(i,x,y,z,w,h,d)=>entries.push([i,x,y,z,w,h,d]);
+ // Railway depots use loading bays and raised clerestory roofs, not the
+ // same palace-like silhouettes as Seoul. All layers stay outside the map.
+ const depot=(u,face,side,h,w,alongZ)=>{
+  const on=(i,along,y,fromBody,span,hi,thickness)=>{
+   const normal=face+fromBody*(side<0?1:-1);
+   if(alongZ)put(i,normal,y,u+along,thickness,hi,span);
+   else put(i,u+along,y,normal,span,hi,thickness);
+  };
+  on(0,0,h/2,0,w,h,12);                                // brick shed
+  on(1,0,h+.55,0,w+1.8,1.1,13.1);                     // steel eave
+  on(2,0,h+2.15,0,w*.79,2.1,6);                       // glazed clerestory
+  on(1,0,h+3.39,0,w*.86,.5,6.9);                      // clerestory cap
+  for(const x of [-1,0,1])on(1,x*w*.193,h+2.13,3.06,.24,2.1,.12);
+  on(1,0,h*.296,6.08,w*.62,h*.58,.18);                // loading bay
+  on(3,0,h*.612,6.19,w*.69,.55,.23);                  // amber lintel
+  for(const y of [.15,.26,.37,.48])on(2,0,h*y,6.21,w*.52,.15,.1);
+ };
  // Only exterior silhouettes beyond the arena boundary. Four batches,
  // varied skyline and roof lines; no solid meshes above the playable area.
  for(const side of [-1,1]){
   const z=side<0?-18:depth+18,x=side<0?-18:width+18;
   for(let n=0;n<12;n++){
    const u=(n+.5)*width/12,v=(n+.5)*depth/12,h=(seoul?16:13)+(n%4)*4,sw=width/12*.82,sd=depth/12*.82;
+   if(!seoul){depot(u,z,side,h,sw,false);depot(v,x,side,h,sd,true);continue;}
    put(0,u,h/2,z,sw,h,12);put(1,u,h+2.5,z,sw+2,5,15);
    put(2,u,h*.64,z+(side<0?6.01:-6.01),sw*.68,h*.26,.1);
    put(3,u,h*.30,z+(side<0?6.08:-6.08),sw*.76,.5,.1);
@@ -205,6 +223,6 @@ export function createClassicBackdrop(mapId,width,depth){
    put(3,x+(side<0?6.08:-6.08),h*.30,v,.1,.5,sd*.76);
   }
  }
- batches(g,entries,seoul?[mat(0xb1a48e),mat(0x414d55),mat(0x5c756b),mat(0x985740)]:[mat(0x726d61),mat(0x414e57),mat(0x526d72),mat(0xbcaa76)],1);
+ batches(g,entries,seoul?[mat(0xb1a48e),mat(0x414d55),mat(0x5c756b),mat(0x985740)]:[mat(0x9e6950),mat(0x3d4b54),mat(0x6ba0a8),mat(0xd2aa62)],seoul?1:-1);
  return g;
 }
