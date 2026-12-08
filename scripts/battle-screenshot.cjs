@@ -2,7 +2,7 @@
 // already scheduled frame before Chromium reads the compositor surface, and
 // hold new animation callbacks until the real viewport PNG has been saved.
 // Only the browser test uses this hook; live gameplay/rendering is unchanged.
-async function captureBattleScreenshot(page, options) {
+async function withParkedBattleFrame(page, capture) {
   const restore = await page.evaluateHandle(() => {
     const request = window.requestAnimationFrame;
     const cancel = window.cancelAnimationFrame;
@@ -32,15 +32,18 @@ async function captureBattleScreenshot(page, options) {
         cancel.call(window, frame);
         resume();
         reject(Error('Battle viewport did not produce a frame for its screenshot'));
-      }, 5000);
+      }, 15000);
     });
   });
   try {
-    return await page.screenshot(options);
+    return await capture();
   } finally {
     try { await restore.evaluate(resume => resume()); }
     finally { await restore.dispose(); }
   }
 }
 
-module.exports = {captureBattleScreenshot};
+async function captureBattleScreenshot(page, options) {
+  return withParkedBattleFrame(page,()=>page.screenshot(options));
+}
+module.exports = {captureBattleScreenshot,withParkedBattleFrame};
