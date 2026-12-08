@@ -90,8 +90,21 @@ export function createMapSurfaceDetails(mapId,width,depth,obstacles=[]){
    layer(sheets,1.5,-1.05,.041,21.6,15.6);
    layer(sheets,-.7,.8,.058,21.8,15.7);
    layer(paperRules,-8.55,.8,.070,1.5,15.66);
-   layer(paperRules,-5.25,-3.9,.070,3.1,.90);
-   layer(paperRules,-5.95,-2.55,.070,1.7,.31);
+   // Actual legible block lettering, drawn with the existing ink batch.
+   // Horizontal runs of pixels become one quad each, not individual meshes.
+   const glyphs={A:[14,17,17,31,17,17,17],D:[30,17,17,17,17,17,30],E:[31,16,16,30,16,16,31],F:[31,16,16,30,16,16,16],I:[31,4,4,4,4,4,31],L:[16,16,16,16,16,16,31],N:[17,25,21,19,17,17,17],O:[14,17,17,17,17,17,14],S:[15,16,16,14,1,1,30],T:[31,4,4,4,4,4,4],R:[30,17,17,30,20,18,17],M:[17,27,21,21,17,17,17],C:[14,17,16,16,16,17,14],K:[17,18,20,24,20,18,17]};
+   const print=(word,u,v,pixel)=>{
+    for(let c=0;c<word.length;c++){
+     const rows=glyphs[word[c]];if(!rows)continue;
+     for(let row=0;row<7;row++)for(let col=0;col<5;){
+      if(!(rows[row]&(16>>col))){col++;continue;}
+      let end=col+1;while(end<5&&(rows[row]&(16>>end)))end++;
+      layer(paperRules,u+(c*6+(col+end)/2)*pixel,v+(row+.5)*pixel,.071,(end-col)*pixel*.98,pixel*.94,.006);col=end;
+     }
+    }
+   };
+   print('FIELD NOTES',-7.5,-5.1,.16);
+   print('RECORD',-7.5,-3.55,.10);
    for(let i=0;i<5;i++){
     const v=-1.3+i*1.72;
     layer(paperRules,.15,v,.069,13.0,.12);
