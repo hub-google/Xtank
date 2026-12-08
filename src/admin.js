@@ -10,90 +10,93 @@ if(menu){
  layer.innerHTML='<section role="dialog" aria-modal="true" aria-label="營運管理後台" class="xtank-admin-dialog"><header><strong>X-TANK 營運管理</strong><button id="xtankAdminClose" type="button">關閉</button></header><p id="xtankAdminStatus" role="status"></p><main id="xtankAdminMain"></main></section>';
  document.body.append(layer);
  const $=x=>layer.querySelector(x),status=x=>$('#xtankAdminStatus').textContent=x;
+ const epoch=()=>window.xtankAccount?.getAccountEpoch?.()??0;
+ let lastEpoch=epoch(),verifySerial=0,refreshSerial=0;
+ const checkEpoch=e=>{if(e!==epoch())throw Error('登入狀態已變更，請重新操作');};
  $('#xtankAdminClose').onclick=()=>layer.hidden=true;
  layer.addEventListener('click',e=>{if(e.target===layer)layer.hidden=true});
  async function api(action,payload={}){
-  const token=await window.xtankAccount?.getAccessToken?.();
+  const e=epoch(),token=await window.xtankAccount?.getAccessToken?.();checkEpoch(e);
   if(!token)throw Error('請先登入管理員帳號');
   const res=await fetch(URL,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({p_action:action,p_payload:payload})});
-  const data=await res.json().catch(()=>({}));
+  const data=await res.json().catch(()=>({}));checkEpoch(e);
   if(!res.ok)throw Error(data.message||data.error||'HTTP '+res.status);
   return data;
  }
  async function liveops(action,payload={}){
-  const token=await window.xtankAccount?.getAccessToken?.();
+  const e=epoch(),token=await window.xtankAccount?.getAccessToken?.();checkEpoch(e);
   if(!token)throw Error('請先登入管理員');
   const res=await fetch(URL.replace('xtank_admin_api','xtank_liveops_api'),{
    method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},
    body:JSON.stringify({p_action:action,p_payload:payload})
   });
-  const data=await res.json().catch(()=>({}));
+  const data=await res.json().catch(()=>({}));checkEpoch(e);
   if(!res.ok)throw Error(data.message||data.error||'HTTP '+res.status);
   return data;
  }
  async function rulesetInfo(){
-  const token=await window.xtankAccount?.getAccessToken?.();
+  const e=epoch(),token=await window.xtankAccount?.getAccessToken?.();checkEpoch(e);
   if(!token)throw Error('請先登入管理員');
   const response=await fetch(URL.replace('xtank_admin_api','xtank_admin_ruleset_info'),{
    method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},
    body:'{}'
   });
-  const result=await response.json().catch(()=>({}));
+  const result=await response.json().catch(()=>({}));checkEpoch(e);
   if(!response.ok)throw Error(result.message||result.error||'HTTP '+response.status);
   return result;
  }
  async function compensateItem(payload){
-  const token=await window.xtankAccount?.getAccessToken?.();
+  const e=epoch(),token=await window.xtankAccount?.getAccessToken?.();checkEpoch(e);
   if(!token)throw Error('請先登入管理員');
   const response=await fetch(URL.replace('xtank_admin_api','xtank_admin_compensate_item'),{
    method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},
    body:JSON.stringify(payload)
   });
-  const result=await response.json().catch(()=>({}));
+  const result=await response.json().catch(()=>({}));checkEpoch(e);
   if(!response.ok)throw Error(result.message||result.error||'HTTP '+response.status);
   return result;
  }
  async function compensate(payload){
-  const token=await window.xtankAccount?.getAccessToken?.();
+  const e=epoch(),token=await window.xtankAccount?.getAccessToken?.();checkEpoch(e);
   if(!token)throw Error('請先登入管理員');
   const response=await fetch(URL.replace('xtank_admin_api','xtank_admin_compensate'),{
    method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},
    body:JSON.stringify(payload)
   });
-  const result=await response.json().catch(()=>({}));
+  const result=await response.json().catch(()=>({}));checkEpoch(e);
   if(!response.ok)throw Error(result.message||result.error||'HTTP '+response.status);
   return result;
  }
  async function maintenance(action,enabled=null,notice=''){
-  const token=await window.xtankAccount?.getAccessToken?.();
+  const e=epoch(),token=await window.xtankAccount?.getAccessToken?.();checkEpoch(e);
   if(!token)throw Error('請先登入管理員');
   const response=await fetch(URL.replace('xtank_admin_api','xtank_service_maintenance'),{
    method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},
    body:JSON.stringify({p_action:action,p_enabled:enabled,p_notice:notice})
   });
-  const result=await response.json().catch(()=>({}));
+  const result=await response.json().catch(()=>({}));checkEpoch(e);
   if(!response.ok)throw Error(result.message||result.error||'HTTP '+response.status);
   return result;
  }
  async function chatAdmin(action,payload={}){
-  const token=await window.xtankAccount?.getAccessToken?.();
+  const e=epoch(),token=await window.xtankAccount?.getAccessToken?.();checkEpoch(e);
   if(!token)throw Error('請先登入管理員');
   const response=await fetch(URL.replace('xtank_admin_api','xtank_admin_chat_api'),{
    method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},
    body:JSON.stringify({p_action:action,p_payload:payload})
   });
-  const result=await response.json().catch(()=>({}));
+  const result=await response.json().catch(()=>({}));checkEpoch(e);
   if(!response.ok)throw Error(result.message||result.error||'HTTP '+response.status);
   return result;
  }
  async function liveEditor(action,payload={}){
-  const token=await window.xtankAccount?.getAccessToken?.();
+  const e=epoch(),token=await window.xtankAccount?.getAccessToken?.();checkEpoch(e);
   if(!token)throw Error('請先登入管理員');
   const res=await fetch(URL.replace('xtank_admin_api','xtank_liveops_editor'),{
    method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},
    body:JSON.stringify({p_action:action,p_payload:payload})
   });
-  const data=await res.json().catch(()=>({}));
+  const data=await res.json().catch(()=>({}));checkEpoch(e);
   if(!res.ok)throw Error(data.message||data.error||'HTTP '+res.status);
   return data;
  }
@@ -102,20 +105,29 @@ if(menu){
   return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
  };
  async function verify(){
-  try{await api('overview');open.hidden=false}catch{open.hidden=true}
+  const e=epoch(),serial=++verifySerial;
+  try{await api('overview');if(e===epoch()&&serial===verifySerial)open.hidden=false;}
+  catch{if(e===epoch()&&serial===verifySerial){open.hidden=true;layer.hidden=true;$('#xtankAdminMain').replaceChildren();}}
  }
- document.addEventListener('xtank-auth-changed',()=>{verify().catch(()=>{open.hidden=true})});
+ document.addEventListener('xtank-auth-changed',()=>{
+  const next=epoch();if(next!==lastEpoch){
+   lastEpoch=next;refreshSerial++;open.hidden=true;layer.hidden=true;$('#xtankAdminMain').replaceChildren();status('');
+  }
+  void verify();
+ });
  setTimeout(()=>verify().catch(()=>{}),350);
  let adminBusy=false;
  async function run(f){
   if(adminBusy)return;
-  adminBusy=true;status('處理中…');
-  try{await f();await refresh();status('操作已完成，稽核紀錄已寫入')}
-  catch(e){status('操作失敗：'+e.message)}
+  adminBusy=true;const e=epoch();status('處理中…');
+  try{await f();checkEpoch(e);await refresh();checkEpoch(e);status('操作已完成，稽核紀錄已寫入')}
+  catch(error){if(e===epoch())status('操作失敗：'+error.message)}
   finally{adminBusy=false}
  }
  async function refresh(){
+  const e=epoch(),serial=++refreshSerial;
   const [d,ops,chat,audit,service,rules]=await Promise.all([api('overview'),liveops('overview'),chatAdmin('list'),liveEditor('audit'),maintenance('status'),rulesetInfo()]);
+  checkEpoch(e);if(serial!==refreshSerial)return;
   $('#xtankAdminMain').innerHTML=
     '<p>玩家總數：'+d.total_players+'　正式場次：'+d.total_official_matches+'　未處理檢舉：'+d.unresolved_reports+'</p>'+
     '<h2>目前遊戲規則版本</h2><p>目前權威引擎規則碼：'+esc(rules.engine_ruleset_code)+
@@ -268,5 +280,5 @@ if(menu){
    run(()=>liveops('toggle_offer',{offer_id:b.dataset.offerId,enabled:b.dataset.enable==='true'}));
   });
  }
- open.onclick=async()=>{layer.hidden=false;status('載入中…');try{await refresh();status('')}catch(e){status(e.message)}};
+ open.onclick=async()=>{const e=epoch();layer.hidden=false;$('#xtankAdminMain').replaceChildren();status('載入中…');try{await refresh();if(e===epoch())status('')}catch(error){if(e===epoch())status(error.message)}};
 }
