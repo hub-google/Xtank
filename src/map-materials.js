@@ -31,18 +31,26 @@ function atlas(kind){
   const u=x/N,v=y/N,a=noise(u*8,v*8,8)-.5,b=noise(u*32,v*32,32)-.5,c=hash(x,y)-.5;
   let shade=0,relief=0,rgb=null;
   if(kind==='wood'){
-   const drift=noise(u*4,v*8,8)*.50;
-   const grain=Math.sin((v*18+drift)*Math.PI*2),fiber=Math.sin((v*73+drift*2)*Math.PI*2);
-   const pore=Math.pow(Math.max(0,-fiber),8);
-   shade=grain*9+a*18+b*5+c*3+fiber*2-pore*5;relief=grain*7+fiber*3+b*7;
+   // Grain flows around irregular, elongated growth bands rather than a
+   // uniform set of parallel stripes. Periodic noise keeps atlas edges seamless.
+   const drift=(noise(u*4,v*8,8)-.5)*1.6+(noise(u*8,v*16,16)-.5)*.23;
+   const growth=noise(u*4,v*32+drift,32)-.5;
+   const fiber=noise(u*8,v*128+drift*3,128)-.5;
+   const pore=Math.pow(Math.max(0,-fiber*2),5);
+   shade=growth*24+a*13+b*3+c*2+fiber*10-pore*7;
+   relief=growth*12+fiber*12-pore*6;
   }else if(kind==='marble'||kind==='marble-dark'){
    // Two warped, periodic mineral fields: branching veins and diffuse clouds.
    // Dark marble has real light-colored veins, not black paint over gray noise.
-   const warp=noise(u*4,v*4,4)*1.8+noise(u*12,v*12,12)*.30;
-   const primary=Math.abs(Math.sin((u*2+v*3+warp)*Math.PI*2));
-   const branch=Math.abs(Math.sin((u*5-v*2+warp*.79)*Math.PI*2));
-   const fine=Math.abs(Math.sin((u*9+v*7+warp*1.37)*Math.PI*2));
-   const vein=Math.pow(1-primary,7)*.72+Math.pow(1-branch,12)*.20+Math.pow(1-fine,20)*.08;
+   // Irregular mineral boundaries from warped noise, rather than periodic
+   // sine ridges that looked like artificial waves in the actual game.
+   const dx=(noise(u*4,v*4,4)-.5)*2.1,dy=(noise(u*4+1.7,v*4+2.1,4)-.5)*2.1;
+   const field=noise(u*7+dx,v*7+dy,7)*.75+noise(u*14+dx*2,v*14+dy*2,14)*.25;
+   const secondary=noise(u*13+dy,v*13-dx,13);
+   const thin=Math.exp(-Math.pow((field-.52)/.022,2));
+   const diffuse=Math.exp(-Math.pow((field-.52)/.13,2));
+   const branch=Math.exp(-Math.pow((secondary-.47)/.025,2));
+   const vein=(thin*.32+diffuse*.42+branch*.12)*(.4+noise(u*8,v*8,8));
    const cloud=noise(u*4,v*4,4)-.5,grain=a*12+b*7+c*3;
    if(kind==='marble-dark'){
     // Diffuse mineral clouds instead of a luminous-looking thin cyan line.
@@ -78,8 +86,11 @@ function atlas(kind){
    const rivet=Math.min(horizontal,vertical);
    const dome=rivet<1.05?Math.sqrt(Math.max(0,1-(rivet/1.05)**2)):0;
    const oxidation=noise(u*16,v*16,16)-.5,wear=Math.max(0,noise(u*64,v*4,64)-.72)*27;
-   const gray=border?194:138;
-   const patina=a*45+b*25+c*10+oxidation*25+wear+dome*64-(join?40:0);
+   const panelX=Math.floor(px/64),panelY=Math.floor(py/64);
+   const panelTone=(hash(panelX,panelY)-.5)*22;
+   const gray=border?194:138+panelTone;
+   const scuff=Math.max(0,noise(u*8,v*48,48)-.73)*32;
+   const patina=a*45+b*25+c*10+oxidation*25+wear+scuff+dome*64-(join?40:0);
    rgb=[gray+patina*.91,gray+patina,gray+(border?-5:5)+patina];
    relief=b*18+c*3+(border?20:0)-(join?37:0)+dome*60;
   }else if(kind==='stone'||kind==='plaster'){
@@ -95,7 +106,8 @@ function atlas(kind){
   }else if(kind==='tile'){
    const ridge=Math.cos(u*8*Math.PI*2),course=(v*128)%16;
    const edge=Math.min(course,16-course),joint=Math.exp(-edge*1.15);
-   shade=ridge*19+a*15+b*6-joint*33;relief=ridge*35-joint*38;
+   const tileVariation=(hash(Math.floor(u*8),Math.floor(v*8))-.5)*22;
+   shade=ridge*25+a*15+b*6+tileVariation-joint*42;relief=ridge*41-joint*44;
   }else if(kind==='steel'){
    const brush=(hash(0,y)-.5)*15;
    shade=a*17+b*9+brush+c*6;relief=brush*.7+b*9;
@@ -104,7 +116,13 @@ function atlas(kind){
   }else if(kind==='pcb'){
    // Subtle woven substrate and solder-mask texture; no glowing overlay.
    const weave=Math.sin(u*64*Math.PI*2)*Math.sin(v*64*Math.PI*2);
-   shade=a*13+b*7+c*3+weave*2;relief=b*5+weave*2;
+   // Fine etched substrate under the major geometry traces. Micro detail
+   // is baked into the existing texture; no additional render objects.
+   const sx=u*32,sy=v*32,fx=sx%1,fy=sy%1;
+   const trace=((Math.floor(sy)%4===1&&fy<.06&&fx<.8)||(Math.floor(sx)%5===2&&fx<.06&&fy>.2));
+   const via=Math.hypot(fx-.22,fy-.22)<.055;
+   rgb=trace||via?[190+a*12,199+a*12,178+a*12]:[218+a*13+b*7+c*3+weave*2,218+a*13+b*7+c*3+weave*2,218+a*13+b*7+c*3+weave*2];
+   relief=b*5+weave*2+(trace||via?7:0);
   }else{
    shade=a*17+b*13+c*8;relief=b*14+c*9;
   }
