@@ -249,7 +249,7 @@ const boardSurround=applyMapFinish(mat(0xffffff,.68,.01),'marble-dark',{repeatX:
 const squareMaterials=[applyMapFinish(mat(0xffffff,.59,.015),'marble',{repeatX:1,repeatY:1,bump:.018}),applyMapFinish(mat(0xffffff,.56,.015),'marble-dark',{repeatX:1,repeatY:1,bump:.018})];
 const circuitFloor=applyMapFinish(mat(0x42654c,.53,.12),'pcb',{repeatX:16,repeatY:16,bump:.022});
 // Keep materials reused by the static arena and shared projectile definitions alive.
-const seoulFloor=applyMapFinish(mat(0xb4a797,.86),'stone',{repeatX:22,repeatY:22,bump:.08}),railwayFloor=applyMapFinish(mat(0x3c454b,.86,.24),'steelplate',{repeatX:12,repeatY:12,bump:.075});
+const seoulFloor=applyMapFinish(mat(0xb4a797,.86),'stone',{repeatX:22,repeatY:22,bump:.08}),railwayFloor=applyMapFinish(mat(0x38433f,.83,.31),'steelplate',{repeatX:22,repeatY:22,bump:.095});
 const permanentMaterials=new Set([wood,paper,bluePaper,steel,pencilMat,dark,...squareMaterials,boardSurround,circuitFloor,seoulFloor,railwayFloor]);
 function releaseRenderResources(root){
   if(!root)return;
@@ -292,7 +292,7 @@ function buildLevel(mapId,obstacles){
     chess:{sky:0xc8dce8,ground:0x172d32,key:0xfff1dc,hemi:.62,sun:2.8},
     circuit:{sky:0xc9e5dd,ground:0x263c32,key:0xf0f5ec,hemi:1.0,sun:2.3},
     seoul:{sky:0xc5dce7,ground:0x8f826d,key:0xffe1ae,hemi:.95,sun:2.55},
-    railway:{sky:0xb7d4ff,ground:0x303b48,key:0xddeaff,hemi:1.05,sun:3.0}
+    railway:{sky:0xa6c6e8,ground:0x343b38,key:0xe0e6ce,hemi:.78,sun:2.65}
   };
   const lighting=lightThemes[mapId]||lightThemes.desk;
   hemi.color.setHex(lighting.sky);hemi.groundColor.setHex(lighting.ground);hemi.intensity=lighting.hemi;
@@ -387,7 +387,7 @@ function buildLevel(mapId,obstacles){
       const {baseRadius,thickness}=dimensions;
       const cup=mat(0xffffff,.31,.04),glaze=mat(0xece7db,.27,.04),coffee=mat(0x4a291b,.42);
       cup.map=ceramicTexture(dimensions,o.name==='right-cup');
-      cup.roughness=.76;glaze.roughness=.69;
+      cup.roughness=.54;glaze.roughness=.48;
       const wall=new THREE.Mesh(new THREE.CylinderGeometry(o.r,baseRadius,o.height,160,1,true),cup);
       wall.position.set(o.x,o.height/2,o.z);wall.castShadow=true;wall.receiveShadow=true;levelGroup.add(wall);
       const inside=glaze.clone();inside.side=THREE.BackSide;
