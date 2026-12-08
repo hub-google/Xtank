@@ -678,9 +678,9 @@ function draw(){
   const key=pendingPurchaseId(playerId,parts[1]);
   // Keep the same idempotency key across uncertain network responses and restarts.
   // Only a confirmed paid order may clear it.
-  await rpc('buy',{offer_id:parts[1],quantity:1,key});
+  const paid=await rpc('buy',{offer_id:parts[1],quantity:1,key,...(potion?{vehicle_id:target.vehicle_id}:{})});
   clearPendingPurchase(playerId,parts[1],key);
-  await reload();msg(potion?'升級藥購買成功，目前坦克 LV. '+(activeVehicle?.level||'—')+'；可在交易紀錄查看':'購買成功，金幣與背包已更新；可在交易紀錄查看');return});
+  await reload();msg(potion?'升級藥購買成功：LV. '+paid.level_before+' → '+paid.level_after+'；可在交易紀錄查看':'購買成功，金幣與背包已更新；可在交易紀錄查看');return});
  }));
 }
 async function run(fn){
