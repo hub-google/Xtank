@@ -40,6 +40,11 @@ for(const weapon of ['laser','skull_thunder']){
    const hp=front.hp,back=rear.hp,beam=fire(g,p);
    assert.equal(front.hp,hp);assert.equal(rear.hp,back);
    assert.ok(beam.endZ>=180&&beam.endZ<181);
+   const impacts=g.events.filter(e=>e.type==='explosion'&&e.weapon===weapon);
+   assert.equal(impacts.length,1);
+   assert.equal(impacts[0].cause,'obstacle');
+   assert.deepEqual([impacts[0].x,impacts[0].y,impacts[0].z],[beam.endX,.84,beam.endZ]);
+   assert.equal(g.events.filter(e=>e.type==='hit').length,0);
   }
  });
  test(weapon+' ignores dead hulls but stops at first living enemy',()=>{
