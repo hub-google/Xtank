@@ -180,3 +180,28 @@ export function createProjectileVisual(kind,definition,{batch=true}={}){
  root.userData.weaponKind=kind;
  return root;
 }
+
+
+// One immutable asset per weapon per match. Projectiles get independent
+// transforms, while geometry and material GPU buffers are shared. Call clear
+// only after removing every live projectile from the scene.
+export function createProjectileAssetCache(){
+ const assets=new Map();
+ return {
+  create(kind,definition){
+   if(!assets.has(kind))assets.set(kind,createProjectileVisual(kind,definition));
+   const template=assets.get(kind),core=template.userData.spinCore.clone(true);
+   const root=new THREE.Group();root.name=template.name;root.add(core);
+   root.userData={weaponKind:kind,projectileFamily:template.userData.projectileFamily,spinCore:core,batchDrawCallsSaved:template.userData.batchDrawCallsSaved};
+   return root;
+  },
+  get size(){return assets.size;},
+  clear(){
+   const geometries=new Set(),materials=new Set();
+   for(const root of assets.values())root.traverse(mesh=>{if(mesh.geometry)geometries.add(mesh.geometry);if(mesh.material)materials.add(mesh.material);});
+   for(const geometry of geometries)geometry.dispose();
+   for(const material of materials)material.dispose();
+   assets.clear();
+  }
+ };
+}
