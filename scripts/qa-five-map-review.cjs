@@ -11,6 +11,21 @@ assert.ok(maps.includes(map),'XTANK_MAP required');
 const out='five-map-review/'+map;fs.mkdirSync(out,{recursive:true});
 const url='http://127.0.0.1:4173/Xtank/?qa_guest=1';
 const manifest={source:process.env.GITHUB_SHA||null,map,captures:[],errors:[]};
+// CDP captures the actual browser surface without waiting for Playwright's
+// fonts/animation synchronization while software GL is rendering.
+async function actualScreenshot(page,path){
+ const cdp=await page.context().newCDPSession(page);
+ let timer;
+ try{
+  const result=await Promise.race([cdp.send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false,optimizeForSpeed:true}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('CDP screenshot timeout')),30000)})]);
+  const png=Buffer.from(result.data,'base64');
+  assert.equal(png.readUInt32BE(16),1920);assert.equal(png.readUInt32BE(20),1080);
+  fs.writeFileSync(path,png);
+ }catch(error){
+  console.warn('CDP screenshot failed, retrying with parked frame:',error.message);
+  await captureBattleScreenshot(page,{path,timeout:60000});
+ }finally{clearTimeout(timer);await cdp.detach().catch(()=>{});}
+}
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4173','--strictPort','--base','/Xtank/'],{stdio:'ignore'});
 (async()=>{
  let browser;
@@ -29,7 +44,7 @@ const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','
   await page.locator('#startButton').click();
   await page.waitForFunction(()=>window.xtankDiagnostics()?.match?.tick>.3,null,{timeout:90000});
   const state=()=>page.evaluate(()=>{const d=window.xtankDiagnostics(),c=document.querySelector('#viewport canvas');return {map:d.match.mapId,vehicles:d.match.tanks.length,view:d.view,graphics:d.graphics,qualityReduced:d.qualityReduced,softwareGPU:d.softwareGPU,gpu:d.gpuRenderer,framebuffer:[c.width,c.height],render:d.render,tick:d.match.tick,camera:d.camera}});
-  const shot=async(name)=>{const d=await state();assert.equal(d.map,map);assert.equal(d.vehicles,8);await captureBattleScreenshot(page,{path:out+'/'+name+'.png',timeout:60000});manifest.captures.push({name,...d});console.log(JSON.stringify(manifest.captures.at(-1)));};
+  const shot=async(name)=>{const d=await state();assert.equal(d.map,map);assert.equal(d.vehicles,8);await actualScreenshot(page,out+'/'+name+'.png');manifest.captures.push({name,...d});fs.writeFileSync(out+'/manifest.json',JSON.stringify(manifest,null,2));console.log(JSON.stringify(manifest.captures.at(-1)));};
   await page.waitForFunction(()=>{const d=window.xtankDiagnostics();return d.view.mode===3&&Math.abs(d.camera[1]-3.7)<.2&&d.render.frame>0},null,{timeout:30000});
   await shot('chase');
   const switchView=async(mode,height,tolerance)=>{
