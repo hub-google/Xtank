@@ -2,6 +2,9 @@ import * as THREE from 'three';
 
 const COLORS={hurricane:0xffbe6d,vulcan:0xffefc8,death_knight:0xff657d,chemical:0x5dd5a0,plasma:0x819eff,ion_missile:0x61f3ee,flak:0xffb24c,flak_2:0x57bfff,flak_3:0xff6540,tomahawk:0xff995e};
 const MAX_POINTS=9;
+// Each update is synchronous; reuse scratch values across all trails rather
+// than allocate seven vectors and a color for every projectile every frame.
+const scratch={tint:new THREE.Color(),tangent:new THREE.Vector3(),view:new THREE.Vector3(),side:new THREE.Vector3(),edge:new THREE.Vector3(),eye:new THREE.Vector3(),up:new THREE.Vector3(0,1,0)};
 export function trailStyle(kind,w){
  if(!w||w.mine||w.beam||w.hidden||kind==='roller')return null;
  const energy=['plasma','emp','ion_cannon','fireball'].includes(kind);
@@ -52,13 +55,13 @@ export function updateProjectileTrail(trail,projectile,camera,now,samples=null){
  recordTrailPoint(history,style,position,now);
  const n=history.length;mesh.visible=n>=2;mesh.geometry.setDrawRange(0,Math.max(0,(n-1)*6));if(n<2)return;
  const pos=mesh.geometry.attributes.position,col=mesh.geometry.attributes.color;
- const tint=new THREE.Color(style.color),tangent=new THREE.Vector3(),view=new THREE.Vector3(),side=new THREE.Vector3(),edge=new THREE.Vector3();
- const eye=camera.getWorldPosition(new THREE.Vector3());
+ const {tint,tangent,view,side,edge,eye,up}=scratch;
+ tint.setHex(style.color);camera.getWorldPosition(eye);
  for(let i=0;i<n;i++){
   const p=history[i].point,phase=i/(n-1);
   tangent.subVectors(history[Math.min(n-1,i+1)].point,history[Math.max(0,i-1)].point);
   view.subVectors(eye,p);side.crossVectors(tangent,view);
-  if(side.lengthSq()<1e-9){side.crossVectors(tangent,new THREE.Vector3(0,1,0));if(side.lengthSq()<1e-9)side.set(1,0,0);}
+  if(side.lengthSq()<1e-9){side.crossVectors(tangent,up);if(side.lengthSq()<1e-9)side.set(1,0,0);}
   // Keep a distant genuine path readable, with a strict world-space cap.
   const depth=p.distanceTo(eye),width=Math.min(.32,Math.max(style.width,depth*.0014));
   side.normalize().multiplyScalar(width*(.08+phase*.92));
