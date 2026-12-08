@@ -952,6 +952,7 @@ function handleEvents(events){
     }
   }
 }
+const renderHeadingScratch=new THREE.Quaternion(),renderTravelScratch=new THREE.Vector3(),renderUp=new THREE.Vector3(0,1,0);
 function viewUpdate(dt){
   const effectNow=performance.now();
   for(const s of sparks){
@@ -992,7 +993,7 @@ function viewUpdate(dt){
       billboard.hpFill.material.color.setHex(h>.55?0x5cdc86:h>.27?0xf7c267:0xf06d67);
       billboard.shieldFill.scale.x=Math.max(.001,sh);
       billboard.shieldFill.position.x=-(1-sh)*.60;
-      const heading=m.getWorldQuaternion(new THREE.Quaternion());
+      const heading=m.getWorldQuaternion(renderHeadingScratch);
       billboard.bar.quaternion.copy(heading.invert().multiply(camera.quaternion));
     }
     const effectRing=m.userData.effectRing;
@@ -1020,9 +1021,9 @@ function viewUpdate(dt){
       const flightRange=Math.max(.01,b.arcRange??w.range??1);
       // Arc shells point along the local trajectory tangent, not straight up.
       const climb=w.arc?4*w.arc*(1-2*Math.min(1,(b.travel||0)/flightRange))*w.speed/flightRange:0;
-      const travel=new THREE.Vector3(b.vx,climb,b.vz);
+      const travel=renderTravelScratch.set(b.vx,climb,b.vz);
       if(travel.lengthSq()>1e-8)
-        mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),travel.normalize());
+        mesh.quaternion.setFromUnitVectors(renderUp,travel.normalize());
     }
     // Spin only the projectile artwork, without undoing its flight direction.
     if(['chemical','roller','blade'].includes(b.kind)&&mesh.userData.spinCore)
