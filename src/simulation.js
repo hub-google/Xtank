@@ -460,8 +460,8 @@ export class Game {
   useAbility(t){
     if(!t||!t.alive)return false;
      if(t.abilityTime>0){t.abilityTime=0;t.abilityDrain=0;return true;}
-     if(t.abilityCooldown>0||t.hp<=10)return false;
-    t.abilityTime=6;t.abilityCooldown=20;t.abilityDrain=0;
+     if(t.hp<=1)return false;
+    t.abilityTime=1;t.abilityCooldown=0;t.abilityDrain=0;
     this.events.push({type:'ability',id:t.id,x:t.x,z:t.z});return true;
   }
   ai(t,dt){
@@ -537,14 +537,13 @@ export class Game {
     const reverseActors=(this.updateStep++%2)===1;
     for(let actorIndex=0;actorIndex<this.tanks.length;actorIndex++){
       const t=this.tanks[reverseActors?this.tanks.length-1-actorIndex:actorIndex];
-      const activeAbilityDt=Math.min(dt,t.abilityTime||0);
-      for(const key of ['cooldown','repairCooldown','boostCooldown','boostTime','shieldCooldown','radarCooldown','radarTime','smokeCooldown','teamRepairCooldown','abilityCooldown','abilityTime','stunTime','slowTime']) t[key]=Math.max(0,(t[key]||0)-dt);
+      const activeAbilityDt=t.abilityTime>0?dt:0;
+      for(const key of ['cooldown','repairCooldown','boostCooldown','boostTime','shieldCooldown','radarCooldown','radarTime','smokeCooldown','teamRepairCooldown','stunTime','slowTime']) t[key]=Math.max(0,(t[key]||0)-dt);
        for(const [item,remaining] of Object.entries(t.itemCooldowns||{}))t.itemCooldowns[item]=Math.max(0,remaining-dt);
       if(!t.alive){t.respawn-=dt;if(t.respawn<=0)this.respawnTank(t);continue;}
       // Shield recovery after the last 6s with no damage (prototype).
       if(this.tick-t.lastDamage>6)t.shield=Math.min(t.maxShield,t.shield+4*dt);
-      if(t.abilityTime<1e-8)t.abilityTime=0;
-      if(activeAbilityDt>0){t.abilityDrain=(t.abilityDrain||0)+activeAbilityDt;while(t.abilityDrain>=2-1e-8){t.abilityDrain-=2;t.hp=Math.max(1,t.hp-4);if(t.hp<=1){t.abilityTime=0;t.abilityDrain=0;break;}}}
+      if(activeAbilityDt>0){t.hp=Math.max(1,t.hp-2*activeAbilityDt);if(t.hp<=1+1e-8){t.hp=1;t.abilityTime=0;t.abilityDrain=0;}}
       if(this.humanIds?this.humanIds.has(t.id):t.id==='player'){
         const cmd=this.humanIds ? inputsById[t.id]||{} : input;
         if(t.stunTime<=0)this.move(t,cmd.dx||0,cmd.dz||0,dt);else {t.vx=0;t.vz=0;}
