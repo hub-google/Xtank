@@ -1880,8 +1880,24 @@ const qaNetworkFrames=[];
 // This read-only evidence endpoint is not active on deployed public sites.
 const qaEffectCapture=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&new URLSearchParams(location.search).get('qa_effects')==='1';
 const qaEffectFrames=new Map();
+const qaProjectileCapture=qaEffectCapture&&new URLSearchParams(location.search).get('qa_projectiles')==='1';
+function captureProjectileFrame(){
+ if(!qaProjectileCapture||!match)return;
+ for(const projectile of match.projectiles){
+  if(projectile.owner!=='player')continue;
+  const key='projectile-'+projectile.kind,model=bulletModels.get(projectile.id);
+  if(qaEffectFrames.has(key)||!model?.visible)continue;
+  let visible=false;
+  model.traverse(mesh=>{if(!visible&&mesh.isMesh&&visibleCombatEffect({mesh,life:1},camera))visible=true;});
+  if(!visible)continue;
+  const image=renderer.domElement.toDataURL('image/png');
+  if(image.startsWith('data:image/png;base64,'))qaEffectFrames.set(key,{key,projectile:{id:projectile.id,kind:projectile.kind,owner:projectile.owner,x:projectile.x,y:projectile.y,z:projectile.z},renderTick:match.tick,frame:renderer.info.render.frame,camera:cameraMode,image});
+  return;
+ }
+}
 function captureCombatFrame(){
  if(!qaEffectCapture||!match)return;
+ captureProjectileFrame();
  const candidates=sparks.filter(s=>s.evidence&&!qaEffectFrames.has(s.evidence.key)&&visibleCombatEffect(s,camera));
  if(!candidates.length)return;
  // Prefer a genuinely readable active effect instead of the first tiny particle.
