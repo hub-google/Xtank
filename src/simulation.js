@@ -589,7 +589,13 @@ export class Game {
         const candidates=this.tanks.filter(t=>t.alive&&t.id!==b.owner);
         for(let i=1;i<=steps;i++){
           const x=x0+dirX*i*.12,z=z0+dirZ*i*.12;
-          if(this.blocked(x,z,w.radius))break;
+          if(this.blocked(x,z,w.radius)){
+            // Report the last unobstructed endpoint at beam height. The
+            // impact is a visual/audio event only; beams never deal splash.
+            const edge=x<w.radius+.8||z<w.radius+.8||x>WIDTH-w.radius-.8||z>DEPTH-w.radius-.8;
+            this.events.push({type:'explosion',x:b.x,y:.84,z:b.z,weapon:b.kind,owner:b.owner,cause:edge?'arena-edge':'obstacle'});
+            break;
+          }
           b.x=x;b.z=z;
           const target=candidates.find(t=>tankHit(x,z,t,w.radius));
           if(target){this.hit(target,w.damage*this.shotPower(b),b.owner,b.kind);break;}
