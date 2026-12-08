@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Game, WEAPONS, MAPS, MAP_SCALE, MAP_SCALE_Z} from '../src/simulation.js';
+import {planGroundRoute,walkableSegment} from '../src/navigation.js';
 
 test('NPC picks a visible firing target when the closest enemy is behind cover',()=>{
  const game=new Game({mode:'FFA',size:3,selectedTank:'X',seed:7});
@@ -85,4 +86,19 @@ test('stunned NPC is stationary and never advertises stale motion to predictive 
  g.update(.05);
  assert.equal(bot.vx,0);assert.equal(bot.vz,0);
  assert.deepEqual([bot.x,bot.z],before);
+});
+
+test('navigation connects exact off-grid endpoints without routing through a wall',()=>{
+ const start={x:5.2,z:2},goal={x:9,z:2};
+ const walkable=(x,z)=>x>=0&&x<=12&&z>=0&&z<=12&&!(x>=5.4&&x<=5.9&&z<=8);
+ for(const [from,to] of [[start,goal],[goal,start]]){
+  const route=planGroundRoute(from,to,{width:12,depth:12,step:2,walkable});
+  assert.ok(route.length>1);
+  assert.deepEqual(route.at(-1),to);
+  let previous=from;
+  for(const point of route){
+   assert.ok(walkableSegment(previous.x,previous.z,point.x,point.z,walkable,.1),'no waypoint may cross the wall');
+   previous=point;
+  }
+ }
 });
