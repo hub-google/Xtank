@@ -3,18 +3,41 @@ import {applyMapFinish} from './map-materials.js';
 // The supplied original screenshots show dark negative space around the
 // tabletop and chessboard, not a bright room or collectible diorama.
 // The railway reference instead has cold metallic terrain and a blue sky.
+let skyAtlas;
+function railwaySkyTexture(){
+ if(!skyAtlas){
+  const W=512,H=256,pixels=new Uint8Array(W*H*4);
+  const clamp=v=>Math.max(0,Math.min(255,Math.round(v*255)));
+  for(let j=0;j<H;j++)for(let i=0;i<W;i++){
+   const u=(i+.5)/W,v=(j+.5)/H,phi=u*Math.PI*2,theta=v*Math.PI;
+   // THREE SphereGeometry uses x=-cos(phi)*sin(theta), z=sin(phi)*sin(theta).
+   const a=Math.atan2(Math.sin(phi),-Math.cos(phi)),y=Math.cos(theta);
+   const haze=Math.exp(-1*((y-.12)*5.2)**2),band=(.5+.5*Math.sin(a*7+Math.sin(a*3)*2+y*5))**5;
+   const core=Math.exp(-1*((y-.14)*13)**2)*(.5+.5*Math.cos(a+.22))**45;
+   const halo=Math.exp(-1*((y-.14)*7)**2)*(.5+.5*Math.cos(a+.22))**14;
+   const wisp=(.5+.5*Math.sin(a*17+y*21+Math.sin(a*9)*2))**7*haze;
+   const p=(j*W+i)*4;
+   pixels[p]=clamp(.006+.025*band*haze+.22*core+.06*halo+.013*wisp);
+   pixels[p+1]=clamp(.012+.12*band*haze+.48*core+.18*halo+.038*wisp);
+   pixels[p+2]=clamp(.045+.43*band*haze+.72*core+.28*halo+.10*wisp);
+   pixels[p+3]=255;
+  }
+  skyAtlas=new THREE.DataTexture(pixels,W,H,THREE.RGBAFormat);
+  // Sphere UV v=1 at north; byte row zero above is north, so flip upload.
+  skyAtlas.flipY=true;skyAtlas.colorSpace=THREE.SRGBColorSpace;
+  skyAtlas.wrapS=THREE.RepeatWrapping;skyAtlas.magFilter=THREE.LinearFilter;skyAtlas.minFilter=THREE.LinearFilter;
+ }
+ const copy=skyAtlas.clone();copy.needsUpdate=true;return copy;
+}
 export function createReferenceBackdrop(mapId,width,depth){
  const g=new THREE.Group();g.name='reference-exterior-'+mapId;g.userData={collidable:false,theme:mapId};
  if(mapId!=='railway')return g;
- const sky=new THREE.Mesh(new THREE.SphereGeometry(Math.max(width,depth)*1.65,48,24),new THREE.ShaderMaterial({
-  side:THREE.BackSide,depthWrite:false,fog:false,
-  vertexShader:'varying vec3 vDirection; void main(){vDirection=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-  fragmentShader:`varying vec3 vDirection;void main(){vec3 d=normalize(vDirection);float a=atan(d.z,d.x);float y=d.y;
-   float bands=pow(.5+.5*sin(a*7.0+sin(a*3.0)*2.0+y*5.0),5.0);
-   float haze=exp(-pow((y-.12)*5.2,2.0));float glow=exp(-pow((y-.14)*10.0,2.0))*pow(.5+.5*cos(a+.22),34.0);
-   vec3 c=vec3(.006,.012,.045)+vec3(.025,.12,.43)*bands*haze+vec3(.23,.46,.72)*glow;
-   gl_FragColor=vec4(c,1.0);}`
- }));
+ // Bake the sky glow in a small equirectangular texture once. The old
+ // fragment shader evaluated trig/pow/exp for every sky pixel every frame.
+ // Reuse an identical sky atlas across map rebuilds, but give each mesh a
+ // disposable texture clone so level cleanup does not break the next game.
+ const sky=new THREE.Mesh(new THREE.SphereGeometry(Math.max(width,depth)*1.65,32,16),
+  new THREE.MeshBasicMaterial({map:railwaySkyTexture(),side:THREE.BackSide,depthWrite:false,fog:false,toneMapped:false}));
  sky.position.set(width/2,0,depth/2);sky.renderOrder=-100;g.add(sky);
  // Continuous stratified rock walls replace the repeated boulder silhouettes.
  // Everything is outside the collision rectangle, with no invisible obstacles.
@@ -28,7 +51,7 @@ export function createReferenceBackdrop(mapId,width,depth){
    const out=2+v*18+Math.max(0,strata)*v,along=t+(j%2?.15:0);
    const y=-.2+height*v+strata*Math.sin(v*Math.PI)*.72;
    pos.push(side===1?width+out:side===3?-out:along,y,side===0?-out:side===2?depth+out:along);
-   uv.push(u*3,v);const tint=.65+.20*Math.sin(u*29+v*15)+.14*Math.cos(u*113-v*25);
+   uv.push(u*3,v);const tint=.61+.20*Math.sin(u*29+v*15)+.14*Math.cos(u*113-v*25)+.09*Math.sin(u*61-v*9);
    colors.push(tint,tint,tint*1.04);
   }
   for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
