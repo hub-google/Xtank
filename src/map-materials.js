@@ -10,11 +10,19 @@ const hash=(x,y)=>{
  let n=Math.imul(x+101,374761393)+Math.imul(y+71,668265263);
  n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295;
 };
+// Hash lattice lookup: generated once per period, not four integer hashes
+// for every texel and noise octave. Keep identical periodic interpolation.
+const lattices=new Map();
+function lattice(period){
+ let table=lattices.get(period);
+ if(!table){table=new Float64Array(period*period);for(let y=0;y<period;y++)for(let x=0;x<period;x++)table[y*period+x]=hash(x,y);lattices.set(period,table);}
+ return table;
+}
 const smooth=(v)=>v*v*(3-2*v);
 function noise(x,y,period){
  const i=Math.floor(x),j=Math.floor(y),u=smooth(x-i),v=smooth(y-j);
- const h=(a,b)=>hash((a%period+period)%period,(b%period+period)%period);
- return (h(i,j)*(1-u)+h(i+1,j)*u)*(1-v)+(h(i,j+1)*(1-u)+h(i+1,j+1)*u)*v;
+ const table=lattice(period),x0=(i%period+period)%period,y0=(j%period+period)%period,x1=(x0+1)%period,y1=(y0+1)%period;
+ return (table[y0*period+x0]*(1-u)+table[y0*period+x1]*u)*(1-v)+(table[y1*period+x0]*(1-u)+table[y1*period+x1]*u)*v;
 }
 function atlas(kind){
  if(atlases.has(kind))return atlases.get(kind);
@@ -23,16 +31,19 @@ function atlas(kind){
   const u=x/N,v=y/N,a=noise(u*8,v*8,8)-.5,b=noise(u*32,v*32,32)-.5,c=hash(x,y)-.5;
   let shade=0,relief=0,rgb=null;
   if(kind==='wood'){
-   const grain=Math.sin((v*18+noise(u*4,v*8,8)*.50)*Math.PI*2);
-   shade=grain*8+a*18+b*7+c*5;relief=grain*9+b*12;
+   const drift=noise(u*4,v*8,8)*.50;
+   const grain=Math.sin((v*18+drift)*Math.PI*2),fiber=Math.sin((v*73+drift*2)*Math.PI*2);
+   const pore=Math.pow(Math.max(0,-fiber),8);
+   shade=grain*9+a*18+b*5+c*3+fiber*2-pore*5;relief=grain*7+fiber*3+b*7;
   }else if(kind==='marble'||kind==='marble-dark'){
    // Two warped, periodic mineral fields: branching veins and diffuse clouds.
    // Dark marble has real light-colored veins, not black paint over gray noise.
    const warp=noise(u*4,v*4,4)*1.8+noise(u*12,v*12,12)*.30;
    const primary=Math.abs(Math.sin((u*2+v*3+warp)*Math.PI*2));
    const branch=Math.abs(Math.sin((u*5-v*2+warp*.79)*Math.PI*2));
-   const vein=Math.pow(1-primary,7)*.76+Math.pow(1-branch,12)*.24;
-   const cloud=noise(u*4,v*4,4)-.5,grain=a*12+b*7+c*4;
+   const fine=Math.abs(Math.sin((u*9+v*7+warp*1.37)*Math.PI*2));
+   const vein=Math.pow(1-primary,7)*.72+Math.pow(1-branch,12)*.20+Math.pow(1-fine,20)*.08;
+   const cloud=noise(u*4,v*4,4)-.5,grain=a*12+b*7+c*3;
    if(kind==='marble-dark'){
     const light=vein*110+Math.max(0,cloud)*38;
     rgb=[13+grain+light*.72,29+grain+light*.94,30+grain+light];
@@ -56,22 +67,32 @@ function atlas(kind){
    const px=u*128,py=v*128;
    const seam=Math.min(px%64,py%64,64-px%64,64-py%64);const dx=(px%64)-7,dy=(py%64)-7;
    const rivet=Math.hypot(Math.min(Math.abs(dx),Math.abs(px%64-56)),Math.min(Math.abs(dy),Math.abs(py%64-56)));
-   shade=a*45+b*21+c*11+(seam<2?-64:0)+(rivet<3?45:0);relief=b*18+(seam<2?-60:0)+(rivet<3?65:0);
+   const dome=rivet<3?Math.sqrt(Math.max(0,1-(rivet/3)**2)):0;
+   const wear=Math.max(0,noise(u*64,v*4,64)-.72)*30,edgeGrime=Math.exp(-seam*.28);
+   shade=a*34+b*16+c*6+(seam<1.5?-59:0)-edgeGrime*16+dome*55+wear;
+   relief=b*10+(seam<1.5?-55:0)+dome*72;
   }else if(kind==='stone'||kind==='plaster'){
-   shade=a*22+b*23+c*16;relief=a*20+b*33+c*20;
-   if(kind==='stone'&&Math.min((u*128+Math.floor(v*4)%2*16)%32, (v*128)%32)<1){shade-=21;relief-=25;}
+   shade=a*25+b*20+c*10;relief=a*16+b*24+c*12;
+   if(kind==='stone'){
+    const sx=(u*128+Math.floor(v*4)%2*16)%32,sy=(v*128)%32;
+    const edge=Math.min(sx,sy,32-sx,32-sy);
+    shade-=Math.exp(-edge*1.4)*26;relief-=Math.exp(-edge*1.8)*32;
+   }
   }else if(kind==='gravel'){
    shade=a*24+b*33+c*36;relief=b*60+c*48;
   }else if(kind==='tile'){
    const ridge=Math.cos(u*8*Math.PI*2),course=(v*128)%16;
-   shade=ridge*19+a*13+b*6+(course<2?-30:0);relief=ridge*35+(course<2?-40:0);
+   const edge=Math.min(course,16-course),joint=Math.exp(-edge*1.15);
+   shade=ridge*19+a*15+b*6-joint*33;relief=ridge*35-joint*38;
   }else if(kind==='steel'){
    const brush=(hash(0,y)-.5)*15;
    shade=a*17+b*9+brush+c*6;relief=brush*.7+b*9;
   }else if(kind==='ceramic'){
    shade=a*5+b*4+c*3;relief=b*4;
   }else if(kind==='pcb'){
-   shade=a*11+b*7+c*5;relief=b*7;
+   // Subtle woven substrate and solder-mask texture; no glowing overlay.
+   const weave=Math.sin(u*64*Math.PI*2)*Math.sin(v*64*Math.PI*2);
+   shade=a*13+b*7+c*3+weave*2;relief=b*5+weave*2;
   }else{
    shade=a*17+b*13+c*8;relief=b*14+c*9;
   }
