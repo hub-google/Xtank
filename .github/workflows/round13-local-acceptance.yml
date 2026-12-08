@@ -1,0 +1,105 @@
+name: XTANK 第十三輪非公網完整驗收
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/round13-local-acceptance.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    name: 單元與碰撞
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm test
+  browser:
+    name: ${{ matrix.suite }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [player-journey, touch, repair, tank-art, railway, chess, desk, circuit, seoul, firefox, webkit, weapon-0, weapon-1, weapon-2, weapon-3, weapon-4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm run build:web
+      - run: npm install --no-save --no-audit --no-fund playwright
+      - if: matrix.suite != 'firefox' && matrix.suite != 'webkit'
+        run: npx playwright install --with-deps --only-shell chromium
+      - if: matrix.suite == 'firefox' || matrix.suite == 'webkit'
+        run: npx playwright install --with-deps ${{ matrix.suite }}
+      - if: matrix.suite == 'player-journey'
+        run: node scripts/web-smoke.cjs
+      - if: matrix.suite == 'touch'
+        run: node scripts/web-touch-item-status.cjs
+      - if: matrix.suite == 'repair'
+        run: node scripts/web-restoration-readiness.cjs
+      - if: matrix.suite == 'tank-art'
+        run: node scripts/web-visual.cjs
+      - if: contains(fromJSON('["railway","chess","desk","circuit","seoul"]'), matrix.suite)
+        run: node scripts/qa-five-map-review.cjs
+        env:
+          XTANK_MAP: ${{ matrix.suite }}
+      - if: matrix.suite == 'firefox'
+        run: xvfb-run -a node scripts/web-cross-browser.cjs firefox
+        env:
+          XTANK_FIREFOX_HEADED: '1'
+      - if: matrix.suite == 'webkit'
+        run: node scripts/web-cross-browser.cjs webkit
+      - if: startsWith(matrix.suite,'weapon-')
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: XTANK_WEAPON_SHARD="${SUITE#weapon-}" node scripts/qa-weapon-frame-audio.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xtank-round13-${{ matrix.suite }}
+          path: |
+            test-results/
+            visual-results/
+            five-map-review/
+            browser-results/
+            weapon-evidence/
+          if-no-files-found: ignore
+  natural:
+    name: 自然結算 ${{ matrix.mode }} ${{ matrix.map }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [TDM, FLAG_HOLD, FFA]
+        map: [railway, chess, desk, circuit, seoul]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm run build:web
+      - run: |
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install --with-deps --only-shell chromium
+      - run: node scripts/web-natural.cjs ${{ matrix.mode }} ${{ matrix.map }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xtank-round13-natural-${{ matrix.mode }}-${{ matrix.map }}
+          path: natural-results/
+          if-no-files-found: error
