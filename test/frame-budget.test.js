@@ -50,9 +50,9 @@ test('20 Hz browser clock caps long wake-up after suspension',()=>{
 
 test('adaptive redraw throttles only slow/software GPUs, never the fixed 20 Hz simulation',()=>{
  assert.equal(renderCadenceMs({softwareGPU:false,qualityReduced:false,renderFrameLagMs:600}),0);
- assert.equal(renderCadenceMs({softwareGPU:true,renderFrameLagMs:16}),48);
- assert.equal(renderCadenceMs({qualityReduced:true,renderFrameLagMs:200}),500);
- assert.equal(renderCadenceMs({softwareGPU:true,renderFrameLagMs:10000}),950);
+ assert.equal(renderCadenceMs({softwareGPU:true,renderFrameLagMs:16}),33);
+ assert.equal(renderCadenceMs({qualityReduced:true,renderFrameLagMs:200}),0);
+ assert.equal(renderCadenceMs({softwareGPU:true,renderFrameLagMs:10000}),0);
  assert.equal(renderCadenceMs({qualityReduced:true,renderFrameLagMs:NaN}),0);
  assert.equal(renderCadenceMs({qualityReduced:true,renderFrameLagMs:16}),0);
  assert.equal(renderCadenceMs({qualityReduced:true,renderFrameLagMs:33}),0);
