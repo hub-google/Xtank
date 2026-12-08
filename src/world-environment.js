@@ -159,8 +159,19 @@ export function createArenaBackdrop(mapId,width,depth){
    for(let i=0;i<7;i++){const a=i*Math.PI*2/7;
     sphere(palette.metal,x+Math.cos(a)*r*.46,78+Math.sin(a)*r*.46,z+14,r*.86,r*.25,2,0,0,a+.45);}
    cyl(palette.metal,x,78,z+16,r*.38,6,r*.38,Math.PI/2);
+   // Visible fastener collars and an inset fan hub; use the existing cylinder,
+   // torus and material batches. All positions remain outside the arena.
+   cyl(palette.dark,x,78,z+19,r*.22,1.4,r*.22,Math.PI/2);
+   for(const dx of [-1,1])for(const dy of [-1,1]){
+    const u=x+dx*r*.91,v=78+dy*r*.91;
+    cyl(palette.metal,u,v,z+11,r*.095,1.6,r*.095,Math.PI/2);
+    box(palette.dark,u,v,z+12,r*.062,r*.012,.25);
+   }
   }else{
-   for(let k=0;k<10;k++)round(palette.metal,x,34+k*7,z+10,span*.39,1.6,2);
+   for(let k=0;k<10;k++){
+    round(palette.metal,x,34+k*7,z+10,span*.39,1.6,2);
+    box(palette.dark,x,32.4+k*7,z+11,span*.37,.75,.30);
+   }
   }
   for(let k=0;k<3;k++){
    const u=span*(.08+k*.057);
