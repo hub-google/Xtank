@@ -1,4 +1,40 @@
 import * as THREE from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+
+// All projectile detail rotates as a single core. Merge identical opaque
+// materials within that core, retaining their exact UVs/normals/positions.
+// Transparent halos stay independent so their depth order cannot change.
+export function batchProjectileCore(core){
+ const buckets=new Map();
+ for(const mesh of core.children){
+  if(!mesh.isMesh||mesh.material.transparent||Array.isArray(mesh.material)||mesh.children.length)continue;
+  const key=mesh.material.uuid;
+  if(!buckets.has(key))buckets.set(key,[]);
+  buckets.get(key).push(mesh);
+ }
+ let saved=0;
+ for(const nodes of buckets.values()){
+  if(nodes.length<2)continue;
+  const geometries=nodes.map(node=>{
+   node.updateMatrix();
+   const copy=node.geometry.clone();copy.applyMatrix4(node.matrix);copy.clearGroups();
+   if(!copy.index){
+    const count=copy.getAttribute('position').count;
+    copy.setIndex(new THREE.BufferAttribute(Uint32Array.from({length:count},(_,i)=>i),1));
+   }
+   return copy;
+  });
+  const merged=mergeGeometries(geometries,false);
+  for(const g of geometries)g.dispose();
+  if(!merged)continue;
+  merged.computeBoundingBox();merged.computeBoundingSphere();
+  const mesh=new THREE.Mesh(merged,nodes[0].material);
+  mesh.castShadow=false;mesh.receiveShadow=false;
+  for(const node of nodes){core.remove(node);node.geometry.dispose();}
+  core.add(mesh);saved+=nodes.length-1;
+ }
+ return saved;
+}
 
 // New procedural projectile assets, not extracted from the historical game.
 // Local +Y is the travel axis. Game snapshots rotate it toward the velocity.
@@ -14,7 +50,7 @@ const mat=(color,metal=.30,rough=.32,glow=0)=>new THREE.MeshStandardMaterial({
  color,metalness:metal,roughness:rough,emissive:glow?color:0x000000,
  emissiveIntensity:glow
 });
-export function createProjectileVisual(kind,definition){
+export function createProjectileVisual(kind,definition,{batch=true}={}){
  if(!definition)throw Error('UNKNOWN_PROJECTILE');
  const root=new THREE.Group();root.name='projectile-'+kind;
  const core=new THREE.Group();core.name='projectile-geometry';root.add(core);
@@ -139,6 +175,7 @@ export function createProjectileVisual(kind,definition){
    band(r*.65,.075,long*.13,hot);band(r*.65,.075,-long*.15,hot);
   }else band(r*.65,.045,-long*.1,bright);
  }
+ root.userData.batchDrawCallsSaved=batch?batchProjectileCore(core):0;
  root.userData.projectileFamily=category;
  root.userData.weaponKind=kind;
  return root;
