@@ -22,3 +22,16 @@ test('static decorative instancing retains geometry transforms and shadow eligib
   assert.ok(bounds.max.distanceTo(originals[i].max)<1e-5);
  }
 });
+
+test('rotated marble UVs survive instancing without adding one draw per tile',()=>{
+ const group=new THREE.Group(),mat=new THREE.MeshStandardMaterial(),expected=new Map();
+ for(let i=0;i<8;i++){
+  const geo=new THREE.BoxGeometry(8,.08,8),uv=geo.getAttribute('uv'),turn=i%2;
+  if(turn)for(let j=0;j<uv.count;j++){const u=uv.getX(j),v=uv.getY(j);uv.setXY(j,v,1-u);}
+  const mesh=new THREE.Mesh(geo,mat);mesh.position.x=i*8;mesh.castShadow=false;mesh.receiveShadow=true;group.add(mesh);
+  expected.set(Array.from(uv.array).join(','),4);
+ }
+ assert.deepEqual(batchStaticBoxes(group),{before:8,after:2});
+ for(const mesh of group.children){assert.ok(mesh.isInstancedMesh);const key=Array.from(mesh.geometry.getAttribute('uv').array).join(',');assert.equal(mesh.count,expected.get(key));expected.delete(key);}
+ assert.equal(expected.size,0);
+});
