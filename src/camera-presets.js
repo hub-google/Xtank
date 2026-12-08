@@ -16,7 +16,7 @@ export const CAMERA_MODES=Object.freeze([3,4,2]);
 export const CAMERA_VIEWS=Object.freeze({
  3:Object.freeze({name:'第三人稱・原版追蹤',distance:7,height:3.7}),
  4:Object.freeze({name:'第一人稱・近距',distance:-.3,height:1.2}),
- 2:Object.freeze({name:'第一人稱・俯視',distance:8,height:22})
+ 2:Object.freeze({name:'第三人稱・俯視',distance:8,height:10})
 });
 // Shorten only the overhead camera's backward offset at the board edge.
 // Keep the target, height and horizontal heading unchanged: clipping one
@@ -41,9 +41,10 @@ function chaseDistance(player,dx,dz,distance,arena,height){
  }
  return distance;
 }
-export function cameraPose(player,mode,arena=null){
+export function cameraPose(player,mode,arena=null,zoom=1){
  if(!CAMERA_MODES.includes(mode))throw Error('INVALID_CAMERA_MODE');
- const preset=CAMERA_VIEWS[mode],angle=normalizeAimYaw(player.aimYaw||0);
+ const base=CAMERA_VIEWS[mode],scale=mode===4?1:Math.max(.55,Math.min(2,Number.isFinite(zoom)?zoom:1));
+ const preset={...base,distance:base.distance*scale,height:1.2+(base.height-1.2)*scale},angle=normalizeAimYaw(player.aimYaw||0);
  const dx=Math.sin(angle),dz=Math.cos(angle);
  const bounded=mode!==4&&arena?overheadDistance(player,dx,dz,preset.distance,arena):preset.distance;
  const distance=mode===3?chaseDistance(player,dx,dz,bounded,arena,preset.height):bounded;
