@@ -17,7 +17,7 @@ function batch(group,specs,color,{metalness=.25,roughness=.45,emissive=0,name='n
  const geometry=new THREE.BoxGeometry(1,1,1);
  const mesh=new THREE.InstancedMesh(geometry,material,specs.length);
  mesh.name=name;
- mesh.castShadow=false;mesh.receiveShadow=false;
+ mesh.castShadow=false;mesh.receiveShadow=true;
  const transform=new THREE.Object3D();
  specs.forEach(([x,y,z,w,h,d,ry],i)=>{
   transform.position.set(x,y,z);

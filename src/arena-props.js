@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {renderLegacySolid} from './legacy-map-render.js';
+import {applyMapFinish} from './map-materials.js';
 
 // Self-authored recognizable objects, built to the current collision envelope.
 // Shape detail does not add obstacles, change height, or change ray rules.
-const material=(color,roughness=.54,metalness=.05)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+const material=(color,roughness=.54,metalness=.05)=>applyMapFinish(new THREE.MeshStandardMaterial({color,roughness,metalness}),metalness>.35?'steel':'paint',{repeatX:3,repeatY:2,bump:.022});
 function rootFor(o,type){
  const group=new THREE.Group();group.name='arena-prop-'+type;group.userData.collidable=false;
  group.position.set(o.type==='box'?(o.x1+o.x2)/2:o.x,0,o.type==='box'?(o.z1+o.z2)/2:o.z);

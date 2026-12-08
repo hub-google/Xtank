@@ -1,13 +1,14 @@
 import * as THREE from 'three';
+import {applyMapFinish} from './map-materials.js';
 import {isClassicMap} from './classic-maps.js';
 import {createClassicBackdrop} from './classic-map-art.js';
 
 // Self-authored, non-colliding scenery OUTSIDE the playable border. These are
 // P-style background props, not claimed as original X-TANK game assets.
 const THEMES={
- desk:{wall:0x8d7b62,trim:0x735036,accent:0xffdeb0,shadow:0x504336},
- chess:{wall:0x4e292e,trim:0xb69a61,accent:0xffe6b2,shadow:0x302327},
- circuit:{wall:0x15373b,trim:0x558282,accent:0x64efc2,shadow:0x10262a}
+ desk:{wall:0xc0b7a7,trim:0x8b765d,accent:0xd7d0b8,shadow:0x645e52},
+ chess:{wall:0x665047,trim:0xa88c5d,accent:0xe1caa3,shadow:0x48382e},
+ circuit:{wall:0x354e43,trim:0x8c9a84,accent:0xa8c9a1,shadow:0x273b34}
 };
 export function createArenaBackdrop(mapId,width,depth){
  if(isClassicMap(mapId))return createClassicBackdrop(mapId,width,depth);
@@ -21,6 +22,9 @@ export function createArenaBackdrop(mapId,width,depth){
  const trim=new THREE.MeshStandardMaterial({color:p.trim,roughness:.45,metalness:.2});
  const shadow=new THREE.MeshStandardMaterial({color:p.shadow,roughness:.85});
  const glow=new THREE.MeshBasicMaterial({color:p.accent});
+ applyMapFinish(solid,mapId==='circuit'?'steel':'plaster',{repeatX:3,repeatY:3,bump:.045});
+ applyMapFinish(trim,mapId==='circuit'?'steel':'wood',{repeatX:2,repeatY:3,bump:.035});
+ applyMapFinish(shadow,mapId==='circuit'?'pcb':'wood',{repeatX:2,repeatY:2,bump:.025});
  // Batch similar exterior props into four InstancedMeshes. Hundreds of
  // separate WebGL draw calls on software GPUs would hurt first-person aiming.
  const batches=new Map([[solid,[]],[trim,[]],[shadow,[]],[glow,[]]]);

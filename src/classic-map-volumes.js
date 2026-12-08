@@ -15,11 +15,17 @@ export function classicSolidLayers(o){
  const spec=hasSteppedRoof(o)?ROOFS[o.style]:[.14,[1]];
  const roof=h*spec[0],wallTop=h-roof;
  const layers=[{kind:'base',w,d,y0:0,y1:base},{kind:'body',w,d,y0:base,y1:wallTop}];
- spec[1].forEach((scale,i)=>{
+ // Subdivide each sloping roof course to remove the chunky five-step silhouette.
+ // Renderer and projectile collision continue to consume the very same volumes.
+ const coarse=spec[1],scales=coarse.length===1?coarse:coarse.flatMap((s,i)=>{
+  const next=coarse[Math.min(i+1,coarse.length-1)];
+  return [s,s+(next-s)/3,s+2*(next-s)/3];
+ });
+ scales.forEach((scale,i)=>{
   // Roof tiers taper in both axes; longitudinal ridge remains recognisable.
   const longitudinal=w>=d;
   const longScale=.65+.35*scale;
-  layers.push({kind:'roof',w:w*(longitudinal?longScale:scale),d:d*(longitudinal?scale:longScale),y0:wallTop+i*roof/spec[1].length,y1:wallTop+(i+1)*roof/spec[1].length});
+  layers.push({kind:'roof',w:w*(longitudinal?longScale:scale),d:d*(longitudinal?scale:longScale),y0:wallTop+i*roof/scales.length,y1:wallTop+(i+1)*roof/scales.length});
  });
  return layers.map(v=>({...v,x1:cx-v.w/2,x2:cx+v.w/2,z1:cz-v.d/2,z2:cz+v.d/2}));
 }

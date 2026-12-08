@@ -8,6 +8,7 @@ import {getLocalRoomSettings,normalizeLocalRoomTeams,normalizeLocalRoomBotKinds}
 import {TouchLookTracker} from './touch-look.js';
 import {yawAfterPlayerRespawn} from './respawn-aim.js';
 import {createArenaBackdrop} from './world-environment.js';
+import {applyMapFinish} from './map-materials.js';
 import {isClassicMap} from './classic-maps.js';
 import {createClassicObstacle} from './classic-map-art.js';
 import {createMapSurfaceDetails} from './map-surface-details.js';
@@ -207,8 +208,8 @@ function ceramicTexture(d){
  const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;
  t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
 }
-const wood=mat(0x9d826a,.74,.05),paper=mat(0xe5dfcc),bluePaper=mat(0x526784);
-wood.map=surfaceTexture('wood');wood.bumpMap=wood.map;wood.bumpScale=.0035;
+const wood=mat(0xc4a078,.33,.07),paper=mat(0xe5dfcc),bluePaper=mat(0x526784);
+wood.map=surfaceTexture('wood');wood.bumpMap=wood.map;wood.bumpScale=.025;
 paper.map=surfaceTexture('paper');paper.bumpMap=paper.map;paper.bumpScale=.007;
 const steel=mat(0x495c6b,.4,.45),pencilMat=mat(0xf0bd48),dark=mat(0x192430);
 function box(w,h,d,material,x,y,z,parent=scene){
@@ -228,12 +229,12 @@ box(.85,2,DEPTH+1,steel,-.3,.50,DEPTH/2); box(.85,2,DEPTH+1,steel,WIDTH+.3,.50,D
 const levelGroup=new THREE.Group();scene.add(levelGroup);
 // A dark walnut surround frames the actual central 8x8 board; previously
 // the peripheral floor used ivory, making the battlefield seem uniformly flat.
-const boardSurround=mat(0x3c2a23,.16,.80);boardSurround.map=surfaceTexture('wood');
-const squareMaterials=[mat(0xf2e3c4,.24,.38),mat(0x29384b,.32,.35)];
+const boardSurround=mat(0x65462e,.31,.09);boardSurround.map=surfaceTexture('wood');
+const squareMaterials=[mat(0xe6d8b6,.25,.04),mat(0x514039,.29,.06)];
 const chessLacquer=surfaceTexture('chess');for(const material of squareMaterials)material.map=chessLacquer;
 const circuitFloor=mat(0x417d70,.5,.2);circuitFloor.map=surfaceTexture('circuit');circuitFloor.bumpMap=circuitFloor.map;circuitFloor.bumpScale=.012;
 // Keep materials reused by the static arena and shared projectile definitions alive.
-const seoulFloor=mat(0x938a79,.91),railwayFloor=mat(0x565550,.88,.08);
+const seoulFloor=applyMapFinish(mat(0xb4a797,.86),'stone',{repeatX:22,repeatY:22,bump:.08}),railwayFloor=applyMapFinish(mat(0x79736a,.92,.03),'gravel',{repeatX:32,repeatY:32,bump:.11});
 const permanentMaterials=new Set([wood,paper,bluePaper,steel,pencilMat,dark,...squareMaterials,boardSurround,circuitFloor,seoulFloor,railwayFloor]);
 function releaseRenderResources(root){
   if(!root)return;
@@ -269,19 +270,20 @@ function buildLevel(mapId,obstacles){
   scene.fog.color.copy(scene.background);
   // Separate room lighting rather than a shared orange wash across all maps.
   const lightThemes={
-    desk:{sky:0xf1e6d1,ground:0x785537,key:0xffecd1,hemi:1.25,sun:2.8},
-    chess:{sky:0xe2d3c5,ground:0x47353d,key:0xffe9c0,hemi:1.2,sun:3.0},
-    circuit:{sky:0x9ddbd8,ground:0x163e43,key:0xd0f8ff,hemi:1.45,sun:2.45},
-    seoul:{sky:0xd8e9f6,ground:0xa7967d,key:0xffedcd,hemi:1.5,sun:2.8},
-    railway:{sky:0xc2d2e4,ground:0x66615c,key:0xffeddf,hemi:1.35,sun:2.55}
+    desk:{sky:0xf2e8d9,ground:0x81644a,key:0xffe9ca,hemi:.95,sun:2.15},
+    chess:{sky:0xe9e1d5,ground:0x655145,key:0xffe5bc,hemi:1.0,sun:2.35},
+    circuit:{sky:0xc9e5dd,ground:0x263c32,key:0xf0f5ec,hemi:1.0,sun:2.3},
+    seoul:{sky:0xc5dce7,ground:0x8f826d,key:0xffe1ae,hemi:.95,sun:2.55},
+    railway:{sky:0xc8d9e6,ground:0x74675c,key:0xffe0ba,hemi:.92,sun:2.4}
   };
   const lighting=lightThemes[mapId]||lightThemes.desk;
   hemi.color.setHex(lighting.sky);hemi.groundColor.setHex(lighting.ground);hemi.intensity=lighting.hemi;
   sun.color.setHex(lighting.key);sun.intensity=lighting.sun;
   sun.target.position.set(WIDTH/2,0,DEPTH/2);if(!sun.target.parent)scene.add(sun.target);
-  sun.shadow.normalBias=.045;
+  sun.position.set(WIDTH*.22,Math.max(WIDTH,DEPTH)*.44,DEPTH*.16);
+  sun.shadow.normalBias=.025;
   desk.material=mapId==='seoul'?seoulFloor:mapId==='railway'?railwayFloor:mapId==='chess'?boardSurround:mapId==='circuit'?circuitFloor:wood;
-  grid.visible=mapId==='desk';
+  grid.visible=false; // Original reference is a continuous tabletop, not a construction grid.
   if(mapId==='chess'){
     for(const cell of chessBoardTiles(WIDTH,DEPTH)){
       const tile=box(cell.size-.04,.08,cell.size-.04,squareMaterials[(cell.col+cell.row)%2],cell.x,.01,cell.z,levelGroup);

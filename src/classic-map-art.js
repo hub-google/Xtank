@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {applyMapFinish} from './map-materials.js';
 import {isClassicMap} from './classic-maps.js';
 import {classicSolidLayers,hasSteppedRoof} from './classic-map-volumes.js';
 const mat=(color,roughness=.72,metalness=.04)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
@@ -19,7 +20,7 @@ function batches(group,entries,palette,roofIndex=-1){
   const list=entries.filter(e=>e[0]===i);if(!list.length){material.dispose();return;}
   const inst=new THREE.InstancedMesh(i===roofIndex?pitchedRoof():new THREE.BoxGeometry(1,1,1),material,list.length);
   list.forEach(([,x,y,z,w,h,d],j)=>{temp.position.set(x,y,z);temp.scale.set(w,h,d);temp.updateMatrix();inst.setMatrixAt(j,temp.matrix);});
-  inst.castShadow=false;inst.receiveShadow=false;inst.computeBoundingBox();inst.computeBoundingSphere();group.add(inst);
+  inst.castShadow=false;inst.receiveShadow=true;inst.computeBoundingBox();inst.computeBoundingSphere();group.add(inst);
  });
 }
 export function createClassicObstacle(mapId,o){
@@ -37,6 +38,10 @@ export function createClassicObstacle(mapId,o){
  const dancheong=seoul&&(hall||gate)?[mat(0x325c54),trim,mat(0xc7a45e),mat(0x40546a)]:[];
  const layers=classicSolidLayers(o),base=layers[0].y1,wallTop=layers[1].y1,roof=h-wallTop,stepped=hasSteppedRoof(o),markings=new Map();
  const ridge=layers.at(-1);
+ applyMapFinish(lower,seoul?'stone':'steel',{repeatX:4,repeatY:2,bump:.06});
+ applyMapFinish(body,seoul?(wall?'stone':'paint'):'steel',{repeatX:4,repeatY:2,bump:.045});
+ applyMapFinish(top,seoul?'tile':'steel',{repeatX:3,repeatY:2,bump:.07});
+ applyMapFinish(trim,seoul?'wood':'steel',{repeatX:2,repeatY:1,bump:.025});
  function mark(material,x,y,z,width,height,rx,ry){
   if(!markings.has(material))markings.set(material,[]);
   markings.get(material).push({x,y,z,width,height,rx,ry});
@@ -145,7 +150,7 @@ export function createClassicObstacle(mapId,o){
  for(const [material,list] of markings){
   const m=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),material,list.length);
   list.forEach((v,i)=>{tmp.position.set(v.x,v.y,v.z);tmp.rotation.set(v.rx,v.ry,0);tmp.scale.set(v.width,v.height,1);tmp.updateMatrix();m.setMatrixAt(i,tmp.matrix);});
-  m.castShadow=false;m.receiveShadow=false;m.computeBoundingBox();m.computeBoundingSphere();g.add(m);
+  m.castShadow=false;m.receiveShadow=true;m.computeBoundingBox();m.computeBoundingSphere();g.add(m);
  }
  return g;
 }
@@ -184,7 +189,9 @@ export function createClassicFloor(mapId,width,depth){
   for(const x of [112,188])for(const z of [75,225])
    for(let j=0;j<9;j++)put(2,x,z-8+j*2,3,.55,1);
  }
- batches(g,entries,mapId==='seoul'?[mat(0x9a9382),mat(0xa29a87),mat(0xb8b1a0),mat(0x736f64)]:[mat(0x665f50),mat(0xb0b7b9,.48,.63),mat(0xc7b46a),mat(0x55534c)]);
+ const palette=mapId==='seoul'?[mat(0xb2a89a,.86),mat(0xb7ad9e,.86),mat(0xc2b7a4,.86),mat(0x82796b,.92)]:[mat(0x80705d,.92),mat(0xa9b0b1,.34,.75),mat(0xb7a26b,.83),mat(0x777169,.95)];
+ palette.forEach((m,i)=>applyMapFinish(m,mapId==='seoul'?'stone':['wood','steel','paint','gravel'][i],{repeatX:2,repeatY:2,bump:.055}));
+ batches(g,entries,palette);
  return g;
 }
 export function createClassicBackdrop(mapId,width,depth){
@@ -223,6 +230,8 @@ export function createClassicBackdrop(mapId,width,depth){
    put(3,x+(side<0?6.08:-6.08),h*.30,v,.1,.5,sd*.76);
   }
  }
- batches(g,entries,seoul?[mat(0xb1a48e),mat(0x414d55),mat(0x5c756b),mat(0x985740)]:[mat(0x9e6950),mat(0x3d4b54),mat(0x6ba0a8),mat(0xd2aa62)],seoul?1:-1);
+ const palette=seoul?[mat(0xb5a78e),mat(0x495156),mat(0x55746a),mat(0x985740)]:[mat(0x94755e),mat(0x515d62),mat(0x728e91),mat(0xb79a65)];
+ palette.forEach((m,i)=>applyMapFinish(m,seoul?['plaster','tile','wood','paint'][i]:['stone','steel','paint','steel'][i],{repeatX:4,repeatY:3,bump:.06}));
+ batches(g,entries,palette,seoul?1:-1);
  return g;
 }

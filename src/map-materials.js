@@ -1,0 +1,57 @@
+import * as THREE from 'three';
+
+// Original, deterministic material artwork. No remote assets; the same
+// material definitions work in Node geometry checks and browser rendering.
+const N=128;
+const clamp=(v)=>Math.max(0,Math.min(255,Math.round(v)));
+const hash=(x,y)=>{
+ let n=Math.imul(x+101,374761393)+Math.imul(y+71,668265263);
+ n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295;
+};
+const smooth=(v)=>v*v*(3-2*v);
+function noise(x,y,period){
+ const i=Math.floor(x),j=Math.floor(y),u=smooth(x-i),v=smooth(y-j);
+ const h=(a,b)=>hash((a%period+period)%period,(b%period+period)%period);
+ return (h(i,j)*(1-u)+h(i+1,j)*u)*(1-v)+(h(i,j+1)*(1-u)+h(i+1,j+1)*u)*v;
+}
+export function materialFinish(kind,repeatX=1,repeatY=1){
+ const pixels=new Uint8Array(N*N*4),height=new Uint8Array(N*N*4);
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+  const u=x/N,v=y/N,a=noise(u*8,v*8,8)-.5,b=noise(u*32,v*32,32)-.5,c=hash(x,y)-.5;
+  let shade=0,relief=0;
+  if(kind==='wood'){
+   const grain=Math.sin((v*18+noise(u*4,v*8,8)*.50)*Math.PI*2);
+   shade=grain*8+a*18+b*7+c*5;relief=grain*9+b*12;
+  }else if(kind==='stone'||kind==='plaster'){
+   shade=a*22+b*23+c*16;relief=a*20+b*33+c*20;
+   if(kind==='stone'&&Math.min((x+Math.floor(y/32)%2*16)%32, y%32)<1){shade-=21;relief-=25;}
+  }else if(kind==='gravel'){
+   shade=a*24+b*33+c*36;relief=b*60+c*48;
+  }else if(kind==='tile'){
+   const ridge=Math.cos(u*8*Math.PI*2),course=y%16;
+   shade=ridge*19+a*13+b*6+(course<2?-30:0);relief=ridge*35+(course<2?-40:0);
+  }else if(kind==='steel'){
+   const brush=(hash(0,y)-.5)*15;
+   shade=a*17+b*9+brush+c*6;relief=brush*.7+b*9;
+  }else if(kind==='ceramic'){
+   shade=a*5+b*4+c*3;relief=b*4;
+  }else if(kind==='pcb'){
+   shade=a*11+b*7+c*5;relief=b*7;
+  }else{
+   shade=a*17+b*13+c*8;relief=b*14+c*9;
+  }
+  const k=(y*N+x)*4;
+  pixels[k]=pixels[k+1]=pixels[k+2]=clamp(218+shade);pixels[k+3]=255;
+  height[k]=height[k+1]=height[k+2]=clamp(128+relief);height[k+3]=255;
+ }
+ const make=(d,color)=>{const t=new THREE.DataTexture(d,N,N,THREE.RGBAFormat);
+  t.colorSpace=color?THREE.SRGBColorSpace:THREE.NoColorSpace;
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repeatX,repeatY);
+  t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t;};
+ return {map:make(pixels,true),bumpMap:make(height,false)};
+}
+export function applyMapFinish(material,kind,{repeatX=1,repeatY=1,bump=.035}={}){
+ if(material.map)return material;
+ Object.assign(material,materialFinish(kind,repeatX,repeatY),{bumpScale:bump});
+ material.needsUpdate=true;return material;
+}
