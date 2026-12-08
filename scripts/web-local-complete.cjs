@@ -66,7 +66,7 @@ function assert(value,message){if(!value)throw Error(message)}
    assert(info.mode==='TDM'&&info.count===4,'AI room does not match the staged four-seat TDM');
    await page.screenshot({path:output+'/four-teams-battle.png'});
    await page.keyboard.press('c');
-   await page.waitForFunction(()=>document.getElementById('cameraModeBadge').textContent.includes('視角 2/2'));
+   await page.waitForFunction(()=>document.getElementById('cameraModeBadge').textContent.includes('視角 2/3'));
    await page.screenshot({path:output+'/elevated-view.png'});
   });
   for(const mapId of ['desk','chess','circuit','seoul','railway']){
