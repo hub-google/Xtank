@@ -37,8 +37,9 @@ function atlas(kind){
    const growth=noise(u*4,v*32+drift,32)-.5;
    const fiber=noise(u*8,v*128+drift*3,128)-.5;
    const pore=Math.pow(Math.max(0,-fiber*2),5);
-   shade=growth*24+a*13+b*3+c*2+fiber*10-pore*7;
-   relief=growth*12+fiber*12-pore*6;
+   const fine=noise(u*16,v*256+drift*5,256)-.5;
+   shade=growth*29+a*13+b*4+c*3+fiber*13+fine*7-pore*9;
+   relief=growth*12+fiber*12+fine*6-pore*6;
   }else if(kind==='marble'||kind==='marble-dark'){
    // Two warped, periodic mineral fields: branching veins and diffuse clouds.
    // Dark marble has real light-colored veins, not black paint over gray noise.
@@ -50,12 +51,14 @@ function atlas(kind){
    const thin=Math.exp(-Math.pow((field-.52)/.022,2));
    const diffuse=Math.exp(-Math.pow((field-.52)/.13,2));
    const branch=Math.exp(-Math.pow((secondary-.47)/.025,2));
-   const vein=(thin*.32+diffuse*.42+branch*.12)*(.4+noise(u*8,v*8,8));
+   const fracture=noise(u*29+dx*1.8,v*29+dy*1.8,29);
+   const fleck=Math.exp(-Math.pow((fracture-.53)/.012,2))*.16;
+   const vein=(thin*.42+diffuse*.25+branch*.15+fleck)*(.4+noise(u*8,v*8,8));
    const cloud=noise(u*4,v*4,4)-.5,grain=a*12+b*7+c*3;
    if(kind==='marble-dark'){
     // Diffuse mineral clouds instead of a luminous-looking thin cyan line.
     const mottling=noise(u*16,v*16,16)-.5;
-    const mineral=Math.pow(Math.max(0,cloud+.32),2)*95+Math.max(0,mottling)*28+vein*30;
+    const mineral=Math.pow(Math.max(0,cloud+.32),2)*65+Math.max(0,mottling)*24+vein*43;
     rgb=[12+grain*.64+mineral*.82,23+grain*.76+mineral,23+grain*.70+mineral*.89];
    }else{
     const mottling=noise(u*16,v*16,16)-.5;
@@ -89,9 +92,10 @@ function atlas(kind){
    const panelX=Math.floor(px/64),panelY=Math.floor(py/64);
    const panelTone=(hash(panelX,panelY)-.5)*22;
    const gray=border?194:138+panelTone;
-   const scuff=Math.max(0,noise(u*8,v*48,48)-.73)*32;
+   const scuff=Math.max(0,noise(u*8,v*48,48)-.65)*46;
+   const rust=Math.max(0,noise(u*12,v*12,12)-.62)*Math.exp(-edge*.12)*45;
    const patina=a*45+b*25+c*10+oxidation*25+wear+scuff+dome*64-(join?40:0);
-   rgb=[gray+patina*.91,gray+patina,gray+(border?-5:5)+patina];
+   rgb=[gray+patina*.91+rust,gray+patina+rust*.35,gray+(border?-5:5)+patina-rust*.5];
    relief=b*18+c*3+(border?20:0)-(join?37:0)+dome*60;
   }else if(kind==='stone'||kind==='plaster'){
    shade=a*25+b*20+c*10;relief=a*16+b*24+c*12;
@@ -119,9 +123,13 @@ function atlas(kind){
    // Fine etched substrate under the major geometry traces. Micro detail
    // is baked into the existing texture; no additional render objects.
    const sx=u*32,sy=v*32,fx=sx%1,fy=sy%1;
-   const trace=((Math.floor(sy)%4===1&&fy<.06&&fx<.8)||(Math.floor(sx)%5===2&&fx<.06&&fy>.2));
-   const via=Math.hypot(fx-.22,fy-.22)<.055;
-   rgb=trace||via?[190+a*12,199+a*12,178+a*12]:[218+a*13+b*7+c*3+weave*2,218+a*13+b*7+c*3+weave*2,218+a*13+b*7+c*3+weave*2];
+   // Repeating etched routing blocks: paired bus tracks, 45-degree bends,
+   // plated vias and short junctions. Faint enough not to compete with cover.
+   const bx=(u*8)%1,by=(v*8)%1;
+   const route=(Math.abs(by-.22)<.012&&bx>.12&&bx<.72)||(Math.abs(by-.29)<.012&&bx>.12&&bx<.65)||(Math.abs(bx-by-.43)<.017&&bx>.65&&bx<.85)||(Math.abs(bx-.85)<.012&&by>.42&&by<.76);
+   const trace=route||((Math.floor(sy)%4===1&&fy<.035&&fx<.8)||(Math.floor(sx)%5===2&&fx<.035&&fy>.2));
+   const via=Math.hypot(bx-.12,by-.22)<.022||Math.hypot(bx-.85,by-.76)<.022;
+   rgb=via?[223,217,183]:trace?[205+a*12,212+a*12,182+a*12]:[218+a*13+b*7+c*3+weave*2,218+a*13+b*7+c*3+weave*2,218+a*13+b*7+c*3+weave*2];
    relief=b*5+weave*2+(trace||via?7:0);
   }else{
    shade=a*17+b*13+c*8;relief=b*14+c*9;
