@@ -54,7 +54,8 @@ test('classic facade inlays have separated depth bands and stay on collision sur
    else if(hasSteppedRoof(o))assert.ok(p.y+scale.y/2<=classicSolidLayers(o)[1].y1+.01,'facade must not float above wall');
    layers.add(Math.round(gap*10000));
   }
-  assert.ok(layers.size>=2,'layered artwork '+o.name);
+  if(id==='seoul')assert.ok(layers.size>=2,'layered artwork '+o.name);
+  else{const body=model.children.find(m=>m.name==='solid-body');assert.ok(body.material.map&&body.material.bumpMap,'railway steel panel surface '+o.name);}
  }
 });
 

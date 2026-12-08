@@ -525,11 +525,11 @@ function updateFollowCamera(player,dt){
   camera.lookAt(cameraTarget);
   return;
  }
- const pose=cameraPose({...player,aimYaw:fpsYaw},cameraMode,cameraArena);
+ const pose=cameraPose({...player,aimYaw:fpsYaw},cameraMode,cameraMode===3?{...cameraArena,obstacles:match?.obstacles}:cameraArena);
  const desired=new THREE.Vector3(pose.position.x,pose.position.y,pose.position.z);
  const target=new THREE.Vector3(pose.target.x,pose.target.y,pose.target.z);
  cameraTarget.lerp(target,Math.min(1,dt*5.2));
- if(cameraMode===4){camera.position.copy(desired);cameraTarget.copy(target);camera.lookAt(target);return;}
+ if(cameraMode===4||cameraMode===3){camera.position.copy(desired);cameraTarget.copy(target);camera.lookAt(target);return;}
  camera.position.lerp(desired,Math.min(1,dt*7));
  camera.lookAt(cameraTarget);
 }
@@ -899,6 +899,7 @@ function viewUpdate(dt){
     animateTankVisual(m,t,dt,performance.now()/1000);
     m.userData.teamRing.material.color.setHex(tankTeamColor(t));
     updateNameplate(m.userData.nameplate,t);
+    m.userData.nameplate.visible=t.id!=='player';
     const distance=camera.position.distanceTo(m.position);const plateWidth=Math.max(3,Math.min(10,distance*.12));m.userData.nameplate.scale.set(plateWidth,plateWidth*.1875,1);
     const billboard=m.userData.statusBillboard;
     if(billboard){

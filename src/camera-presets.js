@@ -28,11 +28,25 @@ function overheadDistance(player,dx,dz,distance,arena){
   : direction<0?(margin-center)/direction:Infinity;
  return Math.max(0,Math.min(distance,room(player.x,dx,arena.width),room(player.z,dz,arena.depth)));
 }
+// Conservative obstacle sweep: the chase lens may approach the tank but
+// cannot cross a solid footprint. Existing aim direction is unchanged.
+function chaseDistance(player,dx,dz,distance,arena,height){
+ if(!Array.isArray(arena?.obstacles))return distance;
+ const margin=.28;
+ for(let d=.25;d<=distance+.25;d+=.25){
+  const s=Math.min(d,distance),x=player.x+dx*s,z=player.z+dz*s,y=1.5+(height-1.5)*s/Math.max(distance,.01);
+  if(arena.obstacles.some(o=>o.height+margin>=y&&(o.type==='circle'
+    ?Math.hypot(x-o.x,z-o.z)<o.r+margin
+    :x>o.x1-margin&&x<o.x2+margin&&z>o.z1-margin&&z<o.z2+margin)))return Math.max(0,s-.5);
+ }
+ return distance;
+}
 export function cameraPose(player,mode,arena=null){
  if(!CAMERA_MODES.includes(mode))throw Error('INVALID_CAMERA_MODE');
  const preset=CAMERA_VIEWS[mode],angle=normalizeAimYaw(player.aimYaw||0);
  const dx=Math.sin(angle),dz=Math.cos(angle);
- const distance=mode!==4&&arena?overheadDistance(player,dx,dz,preset.distance,arena):preset.distance;
+ const bounded=mode!==4&&arena?overheadDistance(player,dx,dz,preset.distance,arena):preset.distance;
+ const distance=mode===3?chaseDistance(player,dx,dz,bounded,arena,preset.height):bounded;
  return {
   position:{x:player.x+dx*distance,y:preset.height,z:player.z+dz*distance},
   target:mode===4?{x:player.x-dx*15,y:1.2,z:player.z-dz*15}:mode===3?{x:player.x-dx*14,y:2.1,z:player.z-dz*14}:{x:player.x-dx*5,y:0,z:player.z-dz*5}

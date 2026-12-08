@@ -22,3 +22,9 @@ test('spectating and non-FPS perspectives retain their chosen camera view',()=>{
  assert.equal(yawAfterPlayerRespawn(ev,1.2,{...opts,spectating:true}),1.2);
  assert.equal(yawAfterPlayerRespawn(ev,1.2,{...opts,cameraMode:0}),1.2);
 });
+
+
+test('classic chase view also reorients local respawns toward battle',()=>{
+ const yaw=yawAfterPlayerRespawn({type:'respawn',id:'player',x:7,z:8},2.8,{...opts,cameraMode:3});
+ assert.ok(facesInterior(7,8,yaw));
+});

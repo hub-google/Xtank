@@ -46,7 +46,9 @@ async function run(){
     await page.selectOption('#roomCapacity','2');await page.selectOption('#mapSelect',map);await page.selectOption('#tankSelect','R');
     await page.locator('#startButton').click();
     await page.waitForFunction(()=>window.xtankDiagnostics()?.match?.tick>.4,null,{timeout:65000});
-    const initial=await snapshot(page);
+    const initial=await snapshot(page);assert.equal(initial.view,3);
+    await page.keyboard.press('c');
+    await page.waitForFunction(()=>window.xtankDiagnostics().view.mode===4);
     await page.keyboard.press('c');
     await page.waitForFunction(()=>window.xtankDiagnostics().view.mode===2);
     await page.keyboard.down('s');
@@ -60,6 +62,8 @@ async function run(){
     assert.equal(edge.map,map);assert.equal(edge.view,2);assert.ok(edge.tank[0]>=1.5&&edge.tank[0]<2.1);
     assert.ok(edge.camera[0]>=.5&&edge.camera[0]<2.2,'overhead camera left the arena at the west wall');
     assert.equal(edge.aim,initial.aim);
+    await page.keyboard.press('c');
+    await page.waitForFunction(()=>window.xtankDiagnostics().view.mode===3);
     await page.keyboard.press('c');
     await page.waitForFunction(()=>{const d=window.xtankDiagnostics();return d.view.mode===4&&d.camera[1]<1.3;});
     const near=await snapshot(page);

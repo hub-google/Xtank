@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CAMERA_VIEWS,cameraPose,normalizeAimYaw,headingToward} from '../src/camera-presets.js';
-test('only near and overhead pilot cameras, both follow aim',()=>{
+test('classic chase, near and overhead pilot cameras follow aim',()=>{
  const player={x:24,z:16,yaw:0,aimYaw:0};
- assert.equal(Object.keys(CAMERA_VIEWS).length,2);
+ assert.equal(Object.keys(CAMERA_VIEWS).length,3);
+ const chase=cameraPose(player,3);assert.equal(chase.position.z,23);assert.equal(chase.position.y,3.7);assert.ok(chase.target.z<player.z);
  const near=cameraPose(player,4),top=cameraPose(player,2);
  assert.equal(near.position.z,15.7);
  assert.equal(top.position.y,22);assert.ok(top.target.z<16);
@@ -38,4 +39,11 @@ test('all four team-side spawns initially face the populated interior',()=>{
 test('heading calculation refuses non-finite positions and avoids NaN at center',()=>{
  assert.equal(headingToward(42,28,42,28),0);
  assert.throws(()=>headingToward(NaN,28,42,28),/INVALID_HEADING_TARGET/);
+});
+
+
+test('chase camera stays before a wall and retains the aim target',()=>{
+ const player={x:20,z:20,aimYaw:0};const full=cameraPose(player,3);
+ const near=cameraPose(player,3,{width:300,depth:300,obstacles:[{type:'box',x1:15,x2:25,z1:23,z2:31,height:9}]});
+ assert.ok(near.position.z<23);assert.deepEqual(near.target,full.target);
 });
