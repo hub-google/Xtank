@@ -696,7 +696,7 @@ else if(session?.access_token){
 }
 window.xtankAccount={show,hide,showBattleStats:(id=null)=>{statsTarget=id;tab='battleStats';show();},refresh:reload,getAccessToken:getToken,savePreferences,saveCloudBindings,getActiveVehicle:()=>activeVehicle,getNickname:()=>dashboard?.profile?.display_name,isQaGuest:()=>qaGuest,lobbyChat:body=>{if(!activeVehicle)throw Error('請先選擇坦克');return rpcNamed('xtank_lobby_chat',{p_vehicle_id:activeVehicle.vehicle_id,p_body:body??null});},
  getMatchReceipt:matchId=>rpcNamed('xtank_player_match_receipt',{p_match_id:matchId}),
- getSignedInPlayerId:()=>dashboard?.profile?.player_id??null};
+ getSignedInPlayerId:()=>dashboard?.profile?.player_id??null,getAccountEpoch:()=>accountEpoch};
 
 async function vehicleRpc(action,payload={}){return rpcNamed('xtank_vehicle_api',{p_action:action,p_payload:payload});}
 function gate(){
