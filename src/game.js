@@ -34,7 +34,7 @@ import './style.css';
 import {equipmentIcon} from './equipment-icon.js';
 import {createTankVisual,animateTankVisual} from './tank-visuals.js';
 import {batchBattleTank} from './battle-tank-batch.js';
-import {createProjectileVisual} from './projectile-visuals.js';
+import {createProjectileAssetCache} from './projectile-visuals.js';
 import {createProjectileTrail,updateProjectileTrail,trailStyle,recordTrailPoint} from './projectile-trail.js';
 import {localRoomRoster,localRoomSummary} from './local-room.js';
 import {createStudioReflection} from './tank-surface.js';
@@ -636,13 +636,15 @@ function tankModel(t){
   const canvas=document.createElement('canvas');canvas.width=512;canvas.height=96;const tex=new THREE.CanvasTexture(canvas);const plate=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false}));plate.position.set(0,2.65,0);plate.scale.set(3.0,.5625,1);group.add(plate);group.userData.nameplate=plate;updateNameplate(plate,t);
   group.userData.teamRing=teamRing;scene.add(group);return group;
 }
+const projectileAssets=createProjectileAssetCache();
 function releaseBulletModel(model){
  const trail=model.userData.trail;
  if(trail)removeAndRelease(trail.mesh);
- removeAndRelease(model);
+ // Geometry and materials belong to the per-match asset cache.
+ model.parent?.remove(model);
 }
 function bulletModel(b){
- const visual=createProjectileVisual(b.kind,WEAPONS[b.kind]);
+ const visual=projectileAssets.create(b.kind,WEAPONS[b.kind]);
  const trail=createProjectileTrail(b.kind,WEAPONS[b.kind]);
  if(trail){visual.userData.trail=trail;scene.add(trail.mesh);}
  scene.add(visual);
@@ -681,6 +683,7 @@ function clearModels(){
   for(const p of sparks)removeAndRelease(p.mesh);
   for(const m of models.values())removeAndRelease(m);
   for(const m of bulletModels.values())releaseBulletModel(m);
+  projectileAssets.clear();
   for(const m of zoneModels.values())removeAndRelease(m);
   models=new Map();bulletModels=new Map();zoneModels=new Map();sparks.length=0;projectileSamples.clear();
 }
