@@ -13,6 +13,7 @@ import {applyMapFinish} from './map-materials.js';
 import {isClassicMap} from './classic-maps.js';
 import {createClassicObstacle} from './classic-map-art.js';
 import {createArenaContactShadows} from './arena-contact-shadows.js';
+import {setArenaProfileDetail,arenaProfileGeometries} from './arena-profile-detail.js';
 import {createMapSurfaceDetails} from './map-surface-details.js';
 import {batchStaticBoxes} from './static-box-batch.js';
 import {ceramicDimensions,notebookDimensions} from './desk-props.js';
@@ -275,6 +276,7 @@ const grid = new THREE.GridHelper(WIDTH,Math.round(WIDTH/2),0x7b6651,0x937559);
 grid.position.set(WIDTH/2,-.064,DEPTH/2);grid.material.transparent=true;grid.material.opacity=.19;scene.add(grid);
 arenaBorders.push(box(WIDTH+1,2,.85,steel,WIDTH/2,.50,-.3),box(WIDTH+1,2,.85,steel,WIDTH/2,.50,DEPTH+.3),box(.85,2,DEPTH+1,steel,-.3,.50,DEPTH/2),box(.85,2,DEPTH+1,steel,WIDTH+.3,.50,DEPTH/2));
 const levelGroup=new THREE.Group();scene.add(levelGroup);
+let arenaProfileReduced=false;
 // A dark walnut surround frames the actual central 8x8 board; previously
 // the peripheral floor used ivory, making the battlefield seem uniformly flat.
 const boardSurround=applyMapFinish(mat(0xffffff,.68,.01),'marble-dark',{repeatX:8,repeatY:8,bump:.018});
@@ -290,6 +292,7 @@ function releaseRenderResources(root){
     if(!object.isMesh&&!object.isSprite)return;
     if(object.isInstancedMesh)object.dispose();
     if(object.geometry)geometry.add(object.geometry);
+    for(const g of arenaProfileGeometries(object))geometry.add(g);
     for(const material of Array.isArray(object.material)?object.material:[object.material]){
       if(material&&!permanentMaterials.has(material))materials.add(material);
     }
@@ -437,6 +440,7 @@ function buildLevel(mapId,obstacles){
   }
   batchStaticBoxes(levelGroup);
   levelGroup.add(createArenaContactShadows(mapId,obstacles));
+  setArenaProfileDetail(levelGroup,arenaProfileReduced);
 }
 buildLevel('desk',OBSTACLES);
 const roomFloor=box(Math.max(WIDTH,DEPTH)+40,1,Math.max(WIDTH,DEPTH)+40,mat(0x182d3b),WIDTH/2,-5,DEPTH/2);roomFloor.receiveShadow=false;
@@ -954,7 +958,7 @@ function viewUpdate(dt){
   if(!match||!match.tanks.length)return;
   // First-person cockpit is animated using the same weapon cooldown as the outside model.
   const playerTank=match.tanks[0];
-  if(firstPersonModel&&firstPersonKind===playerTank.kind)
+  if(firstPersonModel?.visible&&firstPersonKind===playerTank.kind)
     animateTankVisual(firstPersonModel,playerTank,dt,performance.now()/1000);
   for(const t of match.tanks){
     let m=models.get(t.id);
@@ -1228,6 +1232,8 @@ function applyGraphicsQuality(){
  if(contextLost)return;
  const quality=GRAPHICS_PRESETS[graphicsQuality];
  const shadows=quality.shadows&&!qualityReduced;
+ arenaProfileReduced=softwareGPU&&qualityReduced&&!qaNativeArt;
+ setArenaProfileDetail(levelGroup,arenaProfileReduced);
  renderer.shadowMap.enabled=shadows;
  sun.castShadow=shadows;
  if(sun.shadow.mapSize.width!==quality.shadowSize||sun.shadow.mapSize.height!==quality.shadowSize){
@@ -1881,8 +1887,11 @@ handleEvents=function(events){
  if(qaEvents.length>4000)qaEvents.splice(0,qaEvents.length-4000);
  return qaHandle(events);
 };
+// A minimal local QA sampler avoids serializing all projectiles, events,
+ // tanks and camera projections on every animation callback during benchmarks.
+if(['localhost','127.0.0.1','[::1]'].includes(location.hostname))Object.defineProperty(window,'xtankFrameSample',{value:()=>({frame:renderer.info.render.frame,tick:match?.tick??0}),writable:false});
 Object.defineProperty(window,'xtankDiagnostics',{value:()=>JSON.parse(JSON.stringify({
- now:performance.now()/1000,gpuRenderer,softwareGPU,frameMs,viewport:{width:innerWidth,height:innerHeight},view:{mode:cameraMode,name:CAMERA_VIEWS[cameraMode].name,yaw:fpsYaw},mapBounds:{width:WIDTH,depth:DEPTH},qualityReduced,graphics:{quality:graphicsQuality,pixelRatio:renderer.getPixelRatio(),shadows:renderer.shadowMap.enabled,highContrast},paused,contextLost,controls:{bindings,selectedItem,selectedWeapon,aimSensitivity},online:!!online,networkSlot,networkRoomId,
+ now:performance.now()/1000,gpuRenderer,softwareGPU,frameMs,viewport:{width:innerWidth,height:innerHeight},view:{mode:cameraMode,name:CAMERA_VIEWS[cameraMode].name,yaw:fpsYaw},mapBounds:{width:WIDTH,depth:DEPTH},qualityReduced,graphics:{quality:graphicsQuality,pixelRatio:renderer.getPixelRatio(),shadows:renderer.shadowMap.enabled,highContrast,arenaProfileReduced},paused,contextLost,controls:{bindings,selectedItem,selectedWeapon,aimSensitivity},online:!!online,networkSlot,networkRoomId,
  match:match?{mode:match.mode,mapId:match.mapId,target:match.target,time:match.time,tick:match.tick,ended:match.ended,
  tanks:match.tanks,projectiles:match.projectiles,scores:match.scores,flag:match.flag,
  smokes:match.smokes,repairFields:match.repairFields}:null,
