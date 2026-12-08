@@ -60,6 +60,18 @@ test('33 railway armour solids render in four shared-material batches without ge
   assert.ok(actual.min.distanceTo(expected.min)<1e-4&&actual.max.distanceTo(expected.max)<1e-4);
   for(const m of merged.children){assert.equal(m.castShadow,true);assert.equal(m.receiveShadow,true);mats.add(m.material);}
   assert.equal(mats.size,1);
+  assert.equal([...mats][0].vertexColors,true);
+  const palette=new Set();
+  for(const m of merged.children){
+   const pos=m.geometry.getAttribute('position'),col=m.geometry.getAttribute('color');
+   assert.equal(col.count,pos.count);
+   for(let i=0;i<col.count;i++){
+    const values=[col.getX(i),col.getY(i),col.getZ(i)];
+    assert.ok(values.every(v=>Number.isFinite(v)&&v>=.7&&v<=1));
+    palette.add(values.map(v=>v.toFixed(2)).join(','));
+   }
+  }
+  assert.ok(palette.size>=4,'maze must retain distinguishable steel styles');
  }finally{
   for(const m of merged.children)m.geometry.dispose();
   for(const m of mats){m.map.dispose();m.bumpMap.dispose();m.dispose();}
