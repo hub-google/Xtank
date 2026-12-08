@@ -68,15 +68,20 @@ function atlas(kind){
    shade=a*49+b*23+c*9+oxidation*27-seam*89-grime*39+dome*53-recess*20+scratches;
    relief=b*14+c*3-seam*75+dome*98-recess*28;
   }else if(kind==='steelplate'){
-   const px=u*128,py=v*128;
-   const seam=Math.min(px%64,py%64,64-px%64,64-py%64);const dx=(px%64)-7,dy=(py%64)-7;
-   const rivet=Math.hypot(Math.min(Math.abs(dx),Math.abs(px%64-56)),Math.min(Math.abs(dy),Math.abs(py%64-56)));
-   const dome=rivet<1.8?Math.sqrt(Math.max(0,1-(rivet/1.8)**2)):0;
-   const wear=Math.max(0,noise(u*64,v*4,64)-.72)*30,edgeGrime=Math.exp(-seam*.28);
-   // Narrower seams and lower, smaller rivets at tank-eye height.
-   const oxidation=noise(u*16,v*16,16)-.5;
-   shade=a*49+b*27+c*12+oxidation*28+(seam<.65?-42:0)-edgeGrime*23+dome*48+wear;
-   relief=b*21+c*4+(seam<.65?-40:0)+dome*70;
+   // Original railway floor: inset dark steel plates in worn, riveted
+   // perimeter strips, not identical green squares divided by black lines.
+   const px=u*128,py=v*128,sx=px%64,sy=py%64;
+   const ex=Math.min(sx,64-sx),ey=Math.min(sy,64-sy),edge=Math.min(ex,ey);
+   const border=edge<4.5,join=edge<.55;
+   const horizontal=Math.hypot(Math.abs(ey-2.3),Math.abs((sx+6)%12-6));
+   const vertical=Math.hypot(Math.abs(ex-2.3),Math.abs((sy+6)%12-6));
+   const rivet=Math.min(horizontal,vertical);
+   const dome=rivet<1.05?Math.sqrt(Math.max(0,1-(rivet/1.05)**2)):0;
+   const oxidation=noise(u*16,v*16,16)-.5,wear=Math.max(0,noise(u*64,v*4,64)-.72)*27;
+   const gray=border?194:138;
+   const patina=a*45+b*25+c*10+oxidation*25+wear+dome*64-(join?40:0);
+   rgb=[gray+patina*.91,gray+patina,gray+(border?-5:5)+patina];
+   relief=b*18+c*3+(border?20:0)-(join?37:0)+dome*60;
   }else if(kind==='stone'||kind==='plaster'){
    shade=a*25+b*20+c*10;relief=a*16+b*24+c*12;
    if(kind==='stone'){
