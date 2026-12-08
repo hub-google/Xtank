@@ -1,0 +1,61 @@
+name: XTANK 第十二輪獨立實戰與全功能驗收
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/round12-acceptance.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  suite:
+    name: ${{ matrix.suite }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [regression, arsenal, local-matches, multiplayer-lan, tank-art, balance, railway, chess, desk, circuit, seoul]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - if: matrix.suite == 'regression'
+        run: npm test
+      - if: matrix.suite == 'balance'
+        run: |
+          mkdir -p balance-results
+          node scripts/m1-combat-balance.mjs > balance-results/combat.json
+          node scripts/m1-balance-matrix.mjs > balance-results/matrix.json
+      - if: matrix.suite != 'regression' && matrix.suite != 'balance'
+        run: |
+          npm run build:web
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install --with-deps --only-shell chromium
+      - if: matrix.suite == 'arsenal'
+        run: node scripts/web-features.cjs
+      - if: matrix.suite == 'local-matches'
+        run: node scripts/web-local-complete.cjs
+      - if: matrix.suite == 'multiplayer-lan'
+        run: node scripts/web-multiplayer.cjs
+      - if: matrix.suite == 'tank-art'
+        run: node scripts/web-visual.cjs
+      - if: contains(fromJSON('["railway","chess","desk","circuit","seoul"]'), matrix.suite)
+        run: node scripts/qa-five-map-review.cjs
+        env:
+          XTANK_MAP: ${{ matrix.suite }}
+      - if: always() && matrix.suite != 'regression'
+        uses: actions/upload-artifact@v4
+        with:
+          name: xtank-round12-${{ matrix.suite }}
+          path: |
+            feature-results/
+            acceptance-results/
+            multiplayer-results/
+            visual-results/
+            balance-results/
+            five-map-review/
+          if-no-files-found: error
