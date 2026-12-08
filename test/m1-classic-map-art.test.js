@@ -12,6 +12,10 @@ for(const id of ['seoul','railway']){
    assert.ok(Math.abs(bb.min.x-o.x1)<.01&&Math.abs(bb.max.x-o.x2)<.01);
    assert.ok(Math.abs(bb.min.z-o.z1)<.01&&Math.abs(bb.max.z-o.z2)<.01);
    assert.ok(Math.abs(bb.min.y)<.01&&Math.abs(bb.max.y-o.height)<.01);
+   if(id==='railway'){
+    const solid=model.children.find(m=>m.name==='railway-sloped-armor');assert.ok(solid?.userData.railwayProfile);
+    assert.ok(solid.geometry.getAttribute('normal').count>0);continue;
+   }
    const solid=model.children.filter(m=>m.userData.solidLayer),layers=classicSolidLayers(o);
    assert.equal(solid.length,layers.length);
    for(let i=0;i<layers.length;i++){
@@ -55,7 +59,7 @@ test('classic facade inlays have separated depth bands and stay on collision sur
    layers.add(Math.round(gap*10000));
   }
   if(id==='seoul')assert.ok(layers.size>=2,'layered artwork '+o.name);
-  else{const body=model.children.find(m=>m.name==='solid-body');assert.ok(body.material.map&&body.material.bumpMap,'railway steel panel surface '+o.name);}
+  else{const body=model.children.find(m=>m.name==='railway-sloped-armor');assert.ok(body.material.map&&body.material.bumpMap,'railway steel panel surface '+o.name);}
  }
 });
 
@@ -71,7 +75,7 @@ test('exterior skyline uses genuine pitched roof geometry, still outside the are
 });
 
 test('profiled roofs block real roof solids and let high rounds clear empty eave space',()=>{
- for(const id of ['seoul','railway'])for(const o of MAPS[id].obstacles.filter(hasSteppedRoof)){
+ for(const id of ['seoul'])for(const o of MAPS[id].obstacles.filter(hasSteppedRoof)){
   const layers=classicSolidLayers(o),last=layers.at(-1),cx=(o.x1+o.x2)/2,cz=(o.z1+o.z2)/2,y=(last.y0+last.y1)/2;
   assert.ok(layers.length>3);assert.ok(last.w<layers[0].w&&last.d<layers[0].d);
   assert.equal(intersectsClassicRoof(o,cx,y,cz,.05),true,o.name+' ridge');

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {applyMapFinish} from './map-materials.js';
 import {isClassicMap} from './classic-maps.js';
-import {classicSolidLayers,hasSteppedRoof} from './classic-map-volumes.js';
+import {classicSolidLayers,hasSteppedRoof,railwayArmorProfile} from './classic-map-volumes.js';
 const mat=(color,roughness=.72,metalness=.04)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
 function mesh(group,geometry,material,x,y,z,shadow=true){
  const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);m.castShadow=shadow;m.receiveShadow=shadow;group.add(m);return m;
@@ -158,8 +158,29 @@ export function createClassicObstacle(mapId,o){
  return g;
 }
 function railwayArmor(g,o){
- const layers=classicSolidLayers(o),body=applyMapFinish(mat(0x68737c,.79,.25),'steelplate',{repeatX:2,repeatY:2,bump:.10}),base=applyMapFinish(mat(0x30383e,.86,.18),'steelplate',{repeatX:2,repeatY:1,bump:.08}),roof=applyMapFinish(mat(0x4e5961,.84,.24),'steelplate',{repeatX:2,repeatY:2,bump:.08});
- for(const part of layers){const m=box(g,part.kind==='base'?base:part.kind==='body'?body:roof,part.w,part.y1-part.y0,part.d,0,(part.y0+part.y1)/2,0);m.name='solid-'+part.kind;m.userData.solidLayer=true;}
+ const profile=railwayArmorProfile(o),{alongZ,length,points}=profile;
+ const vertices=[],uvs=[],center=new THREE.Vector3(0,o.height*.45,0);
+ const point=(p,end)=>new THREE.Vector3(alongZ?p[0]:end,p[1],alongZ?end:p[0]);
+ // Triangulate each face separately: planar normals, real slopes, no stairs.
+ // UV dimensions are measured in world units rather than stretching a single image.
+ function face(vs,uv){
+  const normal=vs[1].clone().sub(vs[0]).cross(vs[2].clone().sub(vs[0]));
+  const middle=vs.reduce((sum,p)=>sum.add(p),new THREE.Vector3()).divideScalar(vs.length);
+  const reverse=normal.dot(middle.sub(center))<0;
+  for(let j=1;j<vs.length-1;j++)for(const k of reverse?[0,j+1,j]:[0,j,j+1]){
+   vertices.push(vs[k].x,vs[k].y,vs[k].z);uvs.push(...uv[k]);
+  }
+ }
+ for(let i=0;i<points.length;i++){
+  const p=points[i],q=points[(i+1)%points.length],span=Math.hypot(q[0]-p[0],q[1]-p[1]);
+  face([point(p,-length/2),point(p,length/2),point(q,length/2),point(q,-length/2)],[[0,0],[length/16,0],[length/16,span/16],[0,span/16]]);
+ }
+ for(const end of [-length/2,length/2])face(points.map(p=>point(p,end)),points.map(p=>[(p[0]-points[0][0])/16,p[1]/16]));
+ const geometry=new THREE.BufferGeometry();
+ geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+ geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geometry.computeVertexNormals();
+ const steel=applyMapFinish(mat(0x83909a,.77,.34),'armorplate',{bump:.13});
+ const solid=mesh(g,geometry,steel,0,0,0);solid.name='railway-sloped-armor';solid.userData.railwayProfile=profile;
  return g;
 }
 export function createClassicFloor(mapId,width,depth){

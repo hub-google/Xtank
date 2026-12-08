@@ -4,7 +4,7 @@ import * as THREE from 'three';
 // material definitions work in Node geometry checks and browser rendering.
 // Shared immutable texture sources avoid duplicating HD pixel data per obstacle.
 const atlases=new Map();
-export const mapTextureResolution=kind=>['marble','marble-dark','steelplate','wood'].includes(kind)?1024:kind==='stone'?512:256;
+export const mapTextureResolution=kind=>['marble','marble-dark','steelplate','armorplate','wood'].includes(kind)?1024:kind==='stone'?512:256;
 const clamp=(v)=>Math.max(0,Math.min(255,Math.round(v)));
 const hash=(x,y)=>{
  let n=Math.imul(x+101,374761393)+Math.imul(y+71,668265263);
@@ -41,6 +41,17 @@ function atlas(kind){
     rgb=[233-mineral+grain,230-mineral+grain,219-mineral*.90+grain];
    }
    relief=b*5-vein*4;
+  }else if(kind==='armorplate'){
+   // Large individual steel panels, machined seams, round raised rivets,
+   // directional wear and edge grime. Relief is independent of color.
+   const sx=u*2%1,sy=v*2%1,edge=Math.min(sx,sy,1-sx,1-sy);
+   const rivet=Math.hypot(Math.min(Math.abs(sx-.085),Math.abs(sx-.915)),Math.min(Math.abs(sy-.085),Math.abs(sy-.915)));
+   const dome=rivet<.038?Math.sqrt(Math.max(0,1-(rivet/.038)**2)):0;
+   const recess=Math.exp(-Math.pow((rivet-.045)/.011,2));
+   const seam=edge<.013?1:0,grime=Math.exp(-edge*27);
+   const scratches=Math.max(0,noise(u*64,v*4,64)-.70)*35;
+   shade=a*36+b*12+c*5-seam*95-grime*30+dome*64-recess*20+scratches;
+   relief=b*7-seam*75+dome*110-recess*28;
   }else if(kind==='steelplate'){
    const px=u*128,py=v*128;
    const seam=Math.min(px%64,py%64,64-px%64,64-py%64);const dx=(px%64)-7,dy=(py%64)-7;

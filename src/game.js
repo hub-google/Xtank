@@ -282,7 +282,7 @@ function buildLevel(mapId,obstacles){
   levelGroup.add(['desk','chess','railway'].includes(mapId)?createReferenceBackdrop(mapId,WIDTH,DEPTH):createArenaBackdrop(mapId,WIDTH,DEPTH));
   if(mapId!=='chess')levelGroup.add(createMapSurfaceDetails(mapId,WIDTH,DEPTH,obstacles));
   scene.background=new THREE.Color(mapId==='seoul'?0x8396aa:mapId==='railway'?0x071333:mapId==='circuit'?0x193447:0x020305);
-  scene.environmentIntensity=['desk','chess','railway'].includes(mapId)?.30:.93;
+  scene.environmentIntensity=mapId==='railway'?.50:['desk','chess'].includes(mapId)?.30:.93;
   scene.fog.color.copy(scene.background);
   scene.fog.near=mapId==='seoul'||mapId==='railway'?190:220;
   scene.fog.far=mapId==='seoul'||mapId==='railway'?570:520;
@@ -292,7 +292,7 @@ function buildLevel(mapId,obstacles){
     chess:{sky:0xc8dce8,ground:0x172d32,key:0xfff1dc,hemi:.62,sun:2.8},
     circuit:{sky:0xc9e5dd,ground:0x263c32,key:0xf0f5ec,hemi:1.0,sun:2.3},
     seoul:{sky:0xc5dce7,ground:0x8f826d,key:0xffe1ae,hemi:.95,sun:2.55},
-    railway:{sky:0xa5c6fa,ground:0x25303b,key:0xd3e3f5,hemi:.73,sun:2.8}
+    railway:{sky:0xb7d4ff,ground:0x303b48,key:0xddeaff,hemi:1.05,sun:3.0}
   };
   const lighting=lightThemes[mapId]||lightThemes.desk;
   hemi.color.setHex(lighting.sky);hemi.groundColor.setHex(lighting.ground);hemi.intensity=lighting.hemi;
@@ -606,9 +606,22 @@ function makeFlag(){
   flagGroup=new THREE.Group();
   cylinder(.07,2.8,steel,0,1.4,0,flagGroup);
   const pennant=new THREE.Group();pennant.position.y=2.35;
-  const triangle=(points,color,z)=>{const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(points.flatMap(([x,y])=>[x,y,z]),3));geometry.computeVertexNormals();return new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color,side:THREE.DoubleSide,roughness:.88,emissive:color,emissiveIntensity:.13}));};
-  pennant.add(triangle([[0,.46],[-1.65,0],[0,-.46]],0xf1eae2,0));
-  for(const side of [-1,1])pennant.add(triangle([[-.055,.365],[-1.43,0],[-.055,-.365]],0xc92227,side*.013));
+  // A subdivided cloth triangle, with the white border baked into the
+  // vertex colours and all points displaced together by a light breeze.
+  const positions=[],colors=[],steps=48,white=new THREE.Color(0xf4f1e9),red=new THREE.Color(0xc21f2d);
+  const point=(u,v)=>[-1.65*u,(1-u)*.46*v,0];
+  function vertex(u,v){positions.push(...point(u,v));const border=u<.035||u>.90||Math.abs(v)>.80;const c=border?white:red;colors.push(c.r,c.g,c.b);}
+  for(let i=0;i<steps;i++)for(let j=0;j<12;j++){
+   const u=i/steps,U=(i+1)/steps,v=-1+2*j/12,V=-1+2*(j+1)/12;
+   vertex(u,v);vertex(U,v);vertex(U,V);vertex(u,v);vertex(U,V);vertex(u,V);
+  }
+  const geo=new THREE.BufferGeometry(),attr=new THREE.Float32BufferAttribute(positions,3);
+  geo.setAttribute('position',attr);geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
+  const cloth=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide,roughness:.96,emissive:0x260606,emissiveIntensity:.12}));
+  pennant.add(cloth);pennant.userData.wave=time=>{
+   for(let i=0;i<attr.count;i++){const x=positions[i*3],u=-x/1.65;attr.setZ(i,u*.11*Math.sin(time*5-u*9+positions[i*3+1]*2));}
+   attr.needsUpdate=true;geo.computeVertexNormals();
+  };
   flagGroup.add(pennant);
   const orb=new THREE.Mesh(new THREE.SphereGeometry(.10,12,12),mat(0xe3e8ec));orb.position.y=2.85;flagGroup.add(orb);
   const ring=new THREE.Mesh(new THREE.RingGeometry(1,1.16,32),new THREE.MeshBasicMaterial({color:0xffd749,side:THREE.DoubleSide}));
@@ -988,6 +1001,7 @@ function viewUpdate(dt){
   if(flagGroup.visible){
     flagGroup.position.set(match.flag.x,.03,match.flag.z);
     flagGroup.children[1].rotation.y=Math.atan2(camera.position.x-flagGroup.position.x,camera.position.z-flagGroup.position.z)+Math.sin(performance.now()*.003)*.14;
+    flagGroup.children[1].userData.wave?.(performance.now()/1000);
   }
   updateFollowCamera(match.tanks[0],dt);
   // Apply after the current camera pose, not the previous frame's pose.
