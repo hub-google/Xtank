@@ -371,3 +371,49 @@
  #hud #weaponList .slot{background:#0e1416!important;border:1px solid #667176!important;}
  #hud .stats{background:#080b0d!important;border:2px solid #c1c7c9!important;}
 }
+
+/* Reference-led HD refinement: crisp chrome rims, dark instrument faces,
+   larger readable labels. No bitmap upscale or changes to control hit areas. */
+.classic-roster-screen .vehicle-card-label{
+ background:linear-gradient(#eff2f3,#b7bdc0 54%,#8b9397)!important;
+ color:#11191d!important;
+}
+.classic-roster-screen .vehicle-card-label strong{color:#11191d!important;font-size:13px;letter-spacing:.055em;}
+.classic-roster-screen .vehicle-card-label small{color:#27363f!important;font-size:11px;}
+.classic-roster-screen .vehicle-card.is-focused{
+ box-shadow:0 0 0 1px #86e4ee,inset 0 -4px #17c9dd!important;
+}
+.classic-roster-screen .vehicle-thumb{
+ background:radial-gradient(ellipse at 52% 90%,#565a5c 0,#25282a 29%,#0b0d0f 60%,#030405 88%)!important;
+}
+.classic-shop-screen .shop-tile strong{font-size:11px!important;color:#f4f5f3!important;}
+.classic-shop-screen .shop-tile small{font-size:10px!important;color:#fff0a5!important;}
+.classic-shop-screen .shop-tile[aria-pressed="true"]{
+ outline:2px solid #f4da5a;outline-offset:-2px;filter:none!important;
+ background:linear-gradient(145deg,#555f61,#1e2327)!important;
+}
+@media(pointer:fine) and (min-width:960px){
+ #hud .classic-hud-wing:before,#hud .classic-hud-wing:after{
+  content:'';position:absolute;inset:0;border:0!important;
+  clip-path:polygon(0 0,69% 0,75% 7%,100% 100%,0 100%);
+ }
+ #hud .classic-hud-wing:before{background:linear-gradient(170deg,#f5f7f8,#8a9398 12%,#d2d7d8 21%,#414a51 56%,#c5cdd1 87%,#f1f4f4)!important;z-index:-2;}
+ #hud .classic-hud-wing:after{inset:4px;background:linear-gradient(165deg,#20262b,#070a0d 37%,#10151a)!important;z-index:-1;}
+ #hud .classic-hud-right:after{transform:scaleX(-1);}
+ #hud .classic-hud-left .classic-hud-health{right:46px;}
+ #hud .classic-hud-right .classic-hud-health{left:46px;}
+ #hud .classic-hud-meter-title{font-size:11px;letter-spacing:.025em;}
+ #hud .classic-hud-icon .equipment-icon{width:62px;height:62px;}
+ #hud .classic-hud-icon strong{font-size:12px;}
+ #hud .classic-hud-name{font-size:11px!important;}
+ #hud .classic-bank-title{font-size:11px;}
+ #hud #weaponList .slot .weapon-name{font-size:11px!important;}
+}
+@media(pointer:fine) and (min-width:1600px){
+ .classic-roster-screen .vehicle-thumb{height:190px!important;}
+ .xtank-account-dialog .classic-roster-screen .vehicle-card{grid-template-rows:minmax(190px,1fr) 38px;min-height:235px!important;}
+ .classic-shop-screen .shop-tile{height:95px!important;grid-template-rows:58px 18px 12px;}
+ .classic-shop-screen .shop-tile .equipment-icon{width:52px!important;height:52px!important;}
+ #hud .classic-hud-wing{height:125px;}
+ #hud .classic-radar-frame,#hud .weapons.classic-weapon-console{bottom:136px!important;}
+}

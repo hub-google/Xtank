@@ -36,7 +36,7 @@ function box(p,m,w,h,d,x=0,y=0,z=0){
 }
 function cyl(p,m,r1,r2,h,x=0,y=0,z=0,n=20){
  const host=mesh(p,new THREE.CylinderGeometry(r1,r2,h,Math.max(32,n),1,false),m,x,y,z);
- if(Math.max(r1,r2)>=.28&&h>=.18)addCylinderPanelSeams(host,r1,r2,h,n);
+ if(Math.max(r1,r2)>=.28&&h>=.18)addCylinderPanelSeams(host,r1,r2,h,Math.max(32,n));
  return host;
 }
 function hull(parent,material,w,l,h,y,shape){

@@ -28,14 +28,18 @@ async function main(){
   };
   const capture=async name=>{await page.screenshot({path:out+'/'+name+'.png',timeout:30000});results.push(name);fs.writeFileSync(out+'/results.json',JSON.stringify(results,null,2));};
   await start('hurricane');
+  await wait(()=>window.xtankDiagnostics().view.mode===3);
+  await capture('00-chase');
+  await page.keyboard.press('c');
   await wait(()=>window.xtankDiagnostics().view.mode===4);
   await capture('01-near');
   await page.keyboard.press('c');
   await wait(()=>window.xtankDiagnostics().view.mode===2);
   await sleep(350);await capture('02-overhead');
+  await page.keyboard.press('c');await wait(()=>window.xtankDiagnostics().view.mode===3);
   await page.keyboard.press('c');await wait(()=>window.xtankDiagnostics().view.mode===4);
   for(const weapon of ['laser','skull_thunder','flak','flak_2','flak_3','tomahawk','mine','cloaking_mine']){
-    await start(weapon);await page.keyboard.press('c');await wait(()=>window.xtankDiagnostics().view.mode===2);
+    await start(weapon);await page.keyboard.press('c');await wait(()=>window.xtankDiagnostics().view.mode===4);await page.keyboard.press('c');await wait(()=>window.xtankDiagnostics().view.mode===2);
     await wait(k=>window.xtankDiagnostics().match.tanks[0].weapon===k,weapon);
     await page.keyboard.down('Control');
     try{

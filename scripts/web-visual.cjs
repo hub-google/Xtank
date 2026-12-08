@@ -80,7 +80,11 @@ async function main(){
    const active=await page.evaluate(()=>window.xtankDiagnostics());
    const pilot=active.match.tanks.find(t=>t.id==='player');
    if(!pilot||pilot.kind!==tank)throw Error('Selection did not enter the correct tank: '+tank);
-   if(active.view.mode!==4)throw Error('Wrong default camera for '+tank);
+   if(active.view.mode!==3)throw Error('Wrong default camera for '+tank);
+   await capture(page,{path:output+'/combat-'+tank+'-chase.png',timeout:25000});
+   manifest.combatVehicles.push({tank,view:'chase',file:'combat-'+tank+'-chase.png'});
+   await page.keyboard.press('c');
+   await page.waitForFunction(()=>window.xtankDiagnostics()?.view?.mode===4,null,{timeout:10000});
    await capture(page,{path:output+'/combat-'+tank+'-close.png',timeout:25000});
    manifest.combatVehicles.push({tank,view:'close',file:'combat-'+tank+'-close.png'});
    await page.keyboard.press('c');
@@ -93,14 +97,14 @@ async function main(){
   for(const [width,height] of [[1366,768],[1920,1080]]){
    await page.setViewportSize({width,height});
    for(const mapId of maps){
-    await page.selectOption('#graphicsQuality','balanced');
+    await page.selectOption('#graphicsQuality',width===1920?'high':'balanced');
     await page.selectOption('#mapSelect',mapId);
     await capture(page,{path:output+'/lobby-'+mapId+'-'+width+'.png',timeout:20000});
     await page.locator('#startButton').click();
     await page.waitForFunction(()=>window.xtankDiagnostics()?.match?.tick>.2,null,{timeout:45000});
     const state=await page.evaluate(()=>window.xtankDiagnostics());
     const pilot=state.match.tanks.find(t=>t.id==='player');
-    if(state.match.mapId!==mapId||state.view.mode!==4||pilot?.kind!==defaultTank||
+    if(state.match.mapId!==mapId||state.view.mode!==3||pilot?.kind!==defaultTank||
        state.viewport.width!==width||state.viewport.height!==height)throw Error('Wrong battle map, viewport, tank, or camera '+mapId);
     await capture(page,{path:output+'/battle-'+mapId+'-'+width+'.png',timeout:25000});
     manifest.maps.push({mapId,width,height,mode:state.view.name,bounds:state.mapBounds});
@@ -108,7 +112,7 @@ async function main(){
    }
   }
   if(manifest.errors.length)throw Error('Uncaught browser errors: '+manifest.errors.join('; '));
-  if(manifest.vehicles.length!==32||manifest.maps.length!==maps.length*2||manifest.selection.length!==8||manifest.combatVehicles.length!==16)throw Error('Incomplete visual evidence');
+  if(manifest.vehicles.length!==32||manifest.maps.length!==maps.length*2||manifest.selection.length!==8||manifest.combatVehicles.length!==24)throw Error('Incomplete visual evidence');
   console.log('Captured',manifest.vehicles.length,'vehicle views and',manifest.maps.length,'map battles');
  }catch(error){
   manifest.errors.push(String(error));process.exitCode=1;console.error(error);
