@@ -150,6 +150,9 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// Refresh directional shadows on the simulation cadence rather than every
+// high-refresh render. At 60 FPS this avoids two of three shadow passes.
+renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.45;
@@ -196,6 +199,12 @@ function ceramicTexture(d,strawberry=false){
  const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
  const color=strawberry?'#b02124':'#d27a19',paper=strawberry?'#f4eedb':'#f4b749';
  ctx.fillStyle=paper;ctx.fillRect(0,0,w,h);
+ // Continuous label stock and slight cylindrical print wear, including the
+ // area between the two fruit logos (visible from every spawn angle).
+ const stock=ctx.createLinearGradient(0,0,0,h);
+ stock.addColorStop(0,'rgba(55,30,12,.18)');stock.addColorStop(.065,'rgba(255,255,255,.11)');
+ stock.addColorStop(.38,'rgba(255,255,255,0)');stock.addColorStop(.96,'rgba(40,20,10,.14)');
+ stock.addColorStop(1,'rgba(25,15,8,.22)');ctx.fillStyle=stock;ctx.fillRect(0,0,w,h);
  const unit=h/512;
  const rand=i=>((Math.sin(i*127.1+17.4)*43758.5453)%1+1)%1;
  for(let i=0;i<2;i++){
@@ -220,12 +229,15 @@ function ceramicTexture(d,strawberry=false){
   ctx.font='13px Arial,sans-serif';ctx.fillText('ORIGINAL FRUIT RECIPE',0,151,span*.8);
   ctx.restore();
  }
+ // Fine rolled-edge print stripe and registration details without a new mesh.
+ ctx.fillStyle='rgba(75,48,28,.16)';ctx.fillRect(0,h*.965,w,h*.007);
+ ctx.fillStyle='rgba(255,245,215,.22)';ctx.fillRect(0,h*.955,w,h*.005);
  for(let i=0;i<4000;i++){const x=rand(i*3)*w,y=rand(i*3+1)*h;ctx.fillStyle=i%2?'rgba(255,255,255,.035)':'rgba(45,24,12,.025)';ctx.fillRect(x,y,1.3,1.3);}
  const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;
  t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
 }
 const wood=mat(0xd6b082,.62,.015),paper=mat(0xe5dfcc),bluePaper=mat(0x526784);
-wood.map=surfaceTexture('wood');wood.bumpMap=wood.map;wood.bumpScale=.025;
+applyMapFinish(wood,'wood',{repeatX:8,repeatY:12,bump:.036});
 paper.map=surfaceTexture('paper');paper.bumpMap=paper.map;paper.bumpScale=.007;
 const steel=mat(0x495c6b,.4,.45),pencilMat=mat(0xf0bd48),dark=mat(0x192430);
 function box(w,h,d,material,x,y,z,parent=scene){
@@ -276,6 +288,7 @@ function removeAndRelease(root){
   releaseRenderResources(root);
 }
 function buildLevel(mapId,obstacles){
+  renderer.shadowMap.needsUpdate=true;
   // Disposing geometry alone leaks WebGL programs/materials over repeated matches.
   releaseRenderResources(levelGroup);
   levelGroup.clear();
@@ -326,7 +339,7 @@ function buildLevel(mapId,obstacles){
     }
   }
   for(const o of obstacles){
-    if(isClassicMap(mapId)){levelGroup.add(createClassicObstacle(mapId,o));continue;}
+    if(isClassicMap(mapId)){const root=createClassicObstacle(mapId,o);if(mapId==='seoul')batchStaticBoxes(root,{includeShadowCasters:true});levelGroup.add(root);continue;}
     if(mapId==='desk'&&o.name==='lamp'){levelGroup.add(createDeskLamp(o));continue;}
     if(mapId==='desk'&&o.name.includes('pencil')){levelGroup.add(createPencilVisual(o));continue;}
     if(mapId==='circuit'&&o.name.includes('chip')){levelGroup.add(createChipVisual(o));continue;}
@@ -1251,7 +1264,7 @@ document.addEventListener('xtank-player-preferences',event=>{
 // the authoritative 20 Hz simulation or input processing.
 // Frame lag is measured on the callback AFTER an actual render; skipped
 // frames never erase the slow-GPU estimate, avoiding cadence oscillations.
-let lastBattleRender=-Infinity,renderLagEstimate=16,renderedPreviousFrame=false;
+let lastBattleRender=-Infinity,renderLagEstimate=16,renderedPreviousFrame=false,lastShadowRender=-Infinity,lastSlowSample=-Infinity;
 function animate(now){
   requestAnimationFrame(animate);
   const elapsed=Math.max(0,(now-last)/1000||0);
@@ -1261,9 +1274,11 @@ function animate(now){
   // Use sustained real battle frame times, not lobby loads or deliberately
   // skipped frames. Reduce expensive rendering before it falls to 12 FPS.
   if(!document.hidden&&match&&!paused&&renderedPreviousFrame){
-    if(renderLagEstimate>34&&elapsed>.034)slowFrames+=Math.min(elapsed,.2);
-    else slowFrames=Math.max(0,slowFrames-elapsed);
-  }else if(!match||paused||document.hidden)slowFrames=0;
+    const sampleSeconds=Number.isFinite(lastSlowSample)?Math.min(.5,Math.max(0,(now-lastSlowSample)/1000)):0;
+    lastSlowSample=now;
+    if(renderLagEstimate>34)slowFrames+=sampleSeconds;
+    else slowFrames=Math.max(0,slowFrames-sampleSeconds);
+  }else if(!match||paused||document.hidden){slowFrames=0;lastSlowSample=-Infinity;}
   renderedPreviousFrame=false;
   if(!qualityReduced&&slowFrames>2){
     qualityReduced=true;try{sessionStorage.setItem('xtankLowPower','1');}catch{}if(!contextLost)reduceGraphics();
@@ -1287,6 +1302,7 @@ function animate(now){
     const cadence=renderCadenceMs({softwareGPU,qualityReduced,renderFrameLagMs:renderLagEstimate});
     if(!cadence||now-lastBattleRender>=cadence){
       viewUpdate(dt);
+      if(renderer.shadowMap.enabled&&now-lastShadowRender>=50){renderer.shadowMap.needsUpdate=true;lastShadowRender=now;}
       renderer.render(scene,camera);
       captureCombatFrame();
       lastBattleRender=now;
