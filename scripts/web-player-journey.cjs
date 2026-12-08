@@ -116,6 +116,56 @@ await page.locator('#xtankAccountOverlay').waitFor({state:'hidden'});await page.
  await page.locator('#pauseHomeButton').click();
  assert.match(await page.locator('#mapPreviewTitle').textContent(),/巨型書桌/,'after the AI room closes, preview returns to the untouched setup');
  assert.deepEqual(errors,[]);console.log('PASS public player journey (mock account API): login, create, upgrade, select, lobby, store, four-seat local room, battle and clean return');
+ // Delay old-account reads, then use a real second-tab storage event to
+ // invalidate that session. The actual UI must never render its late data.
+ const marker='QA_OLD_ACCOUNT_PRIVATE_DATA';
+ let releaseReads,communityStarted=false,questStarted=false;
+ const held=new Promise(resolve=>{releaseReads=resolve;});
+ const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'POST,OPTIONS'};
+ const mock=async(route,data)=>{
+  if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+  return route.fulfill({status:200,json:data,headers});
+ };
+ await page.route('**/rest/v1/rpc/xtank_community_api',async route=>{
+  if(route.request().method()==='OPTIONS')return mock(route,{});
+  communityStarted=true;await held;
+  await mock(route,{clans:[],public_clans:[],mail:[{mail_id:'qa-old-mail',title:marker,body:marker}],notifications:[]});
+ });
+ await page.route('**/rest/v1/rpc/xtank_quest_api',async route=>{
+  if(route.request().method()==='OPTIONS')return mock(route,{});
+  questStarted=true;await held;
+  await mock(route,{quests:[{quest_id:'qa-old-quest',display_name:marker,target:1,progress:1,cycle_key:'qa',reward:{COIN:1}}]});
+ });
+ await page.locator('#xtankCommunityOpen').click();
+ for(let i=0;!communityStarted&&i<100;i++)await page.waitForTimeout(50);
+ assert.ok(communityStarted,'real community request must start before account change');
+ await page.locator('#xtankCommunityClose').click();
+ await page.locator('#xtankQuestsOpen').click();
+ for(let i=0;!questStarted&&i<100;i++)await page.waitForTimeout(50);
+ assert.ok(questStarted,'real quest request must start before account change');
+ const oldEpoch=await page.evaluate(()=>window.xtankAccount.getAccountEpoch());
+ // A different same-origin tab actually removes the stored Auth session.
+ // This is the browser's real storage event, not a fabricated DOM event.
+ const other=await context.newPage();
+ try{
+  const clearUrl=new URL('qa-session-clear',url).href;
+  await other.route(clearUrl,route=>route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><title>Account isolation test</title>'}));
+  await other.goto(clearUrl);
+  await other.evaluate(()=>localStorage.removeItem('xtank_auth_session_v1'));
+  await page.waitForFunction(e=>window.xtankAccount.getAccountEpoch()>e,oldEpoch);
+  assert.ok(await page.locator('#xtankCommunityOverlay').isHidden());
+  assert.ok(await page.locator('#xtankQuestOverlay').isHidden());
+  assert.ok(await page.locator('#xtankAdminLayer').isHidden());
+  releaseReads();
+  await page.waitForTimeout(600);
+  for(const selector of ['#xtankCommunityMain','#xtankQuestList','#xtankAdminMain']){
+   assert.ok(!(await page.locator(selector).textContent()).includes(marker));
+   assert.equal(await page.locator(selector).textContent(),'');
+  }
+  assert.ok(await page.locator('#xtankAdminOpen').isHidden());
+  assert.deepEqual(errors,[]);
+  console.log('PASS delayed social/quest responses discarded after actual cross-tab logout');
+ }finally{releaseReads();await other.close();}
  }catch(error){await page.screenshot({path:'test-results/new-journey-failure.png'}).catch(()=>{});console.error('JOURNEY_FAILURE',JSON.stringify(await page.evaluate(()=>({url:location.href,body:document.body.className,overlayHidden:document.querySelector('#xtankAccountOverlay')?.hidden,screen:document.querySelector('#xtankAccountOverlay')?.dataset.screen,status:document.querySelector('#xtankAccountStatus')?.textContent,selected:window.xtankAccount?.getActiveVehicle?.(),menuHidden:document.querySelector('#startMenu')?.hidden,lobby:!!document.querySelector('.lobby-heading'),errors:[] })).catch(e=>({error:e.message}))),errors);throw error;}finally{await context.close();}
 }
 module.exports={verifyPlayerJourney};
