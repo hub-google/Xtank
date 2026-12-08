@@ -1372,15 +1372,17 @@ const displayMode=el('gameDisplayMode');
 if(displayMode)displayMode.value=readInputPreference('xtankDisplayMode',v=>v==='fullscreen'?'fullscreen':'windowed','windowed');
 async function applyBattleDisplayMode(){try{if(displayMode?.value==='fullscreen'&&!document.fullscreenElement){if(!document.fullscreenEnabled)throw Error('瀏覽器不支援全螢幕');await document.documentElement.requestFullscreen();}else if(displayMode?.value==='windowed'&&document.fullscreenElement)await document.exitFullscreen();if(el('displayModeStatus'))el('displayModeStatus').textContent='';}catch(error){if(el('displayModeStatus'))el('displayModeStatus').textContent='無法切換：'+error.message;}}
 displayMode?.addEventListener('change',()=>{saveInputPreference('xtankDisplayMode',displayMode.value);void applyBattleDisplayMode();});
-const fullscreenButtons=[el('fullscreenMenu'),el('fullscreenPause')].filter(Boolean);
+const fullscreenButtons=[el('fullscreenGlobal'),el('fullscreenMenu'),el('fullscreenPause')].filter(Boolean);
 for(const button of fullscreenButtons){
  button.disabled=!document.fullscreenEnabled;
  button.addEventListener('click',async()=>{
   try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}
-  catch(error){button.title='無法切換全螢幕：'+error.message;}
+  catch(error){button.title='無法切換全螢幕：'+error.message;if(el('displayModeStatus'))el('displayModeStatus').textContent=button.title;if(button.id==='fullscreenGlobal')window.alert(button.title);}
  });
 }
-document.addEventListener('fullscreenchange',()=>{for(const button of fullscreenButtons)button.textContent=document.fullscreenElement?'退出全螢幕':'全螢幕';});
+function syncFullscreenButtons(){const full=Boolean(document.fullscreenElement);for(const button of fullscreenButtons){button.textContent=full?'退出全螢幕':'全螢幕';button.setAttribute('aria-pressed',String(full));button.setAttribute('aria-label',full?'退出全螢幕':'進入全螢幕');if(!document.fullscreenEnabled)button.title='此瀏覽器不支援全螢幕';}}
+syncFullscreenButtons();
+document.addEventListener('fullscreenchange',()=>{syncFullscreenButtons();if(displayMode){displayMode.value=document.fullscreenElement?'fullscreen':'windowed';saveInputPreference('xtankDisplayMode',displayMode.value);}});
 
 document.addEventListener('pointerdown',()=>battleAudio.unlock(),{passive:true});
 document.addEventListener('keydown',()=>battleAudio.unlock(),{passive:true});
