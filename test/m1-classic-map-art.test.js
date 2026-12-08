@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {Game,MAPS,WIDTH,DEPTH} from '../src/simulation.js';
 import {createClassicObstacle,createClassicFloor,createClassicBackdrop} from '../src/classic-map-art.js';
-import {classicSolidLayers,hasSteppedRoof,intersectsClassicRoof} from '../src/classic-map-volumes.js';
+import {classicSolidLayers,hasSteppedRoof,intersectsClassicRoof,hasContinuousRoof,continuousRoofRings,roofFrustumDistanceSquared} from '../src/classic-map-volumes.js';
 for(const id of ['seoul','railway']){
  test(id+' every solid visual matches authoritative layer geometry',()=>{
   for(const o of MAPS[id].obstacles){
@@ -16,12 +16,19 @@ for(const id of ['seoul','railway']){
     const solid=model.children.find(m=>m.name==='railway-sloped-armor');assert.ok(solid?.userData.railwayProfile);
     assert.ok(solid.geometry.getAttribute('normal').count>0);continue;
    }
-   const solid=model.children.filter(m=>m.userData.solidLayer),layers=classicSolidLayers(o);
+   const solid=model.children.filter(m=>m.userData.solidLayer),layers=classicSolidLayers(o).filter(l=>!hasContinuousRoof(o)||l.kind!=='roof');
    assert.equal(solid.length,layers.length);
    for(let i=0;i<layers.length;i++){
     const m=solid[i],l=layers[i],p=m.geometry.parameters;
     assert.equal(p.width,l.w);assert.equal(p.depth,l.d);assert.ok(Math.abs(p.height-(l.y1-l.y0))<.001);
     assert.ok(Math.abs(m.position.y-(l.y1+l.y0)/2)<.001);
+   }
+   if(hasContinuousRoof(o)){
+    const roof=model.getObjectByName('solid-continuous-roof');assert.ok(roof?.userData.continuousRoof);
+    const rings=continuousRoofRings(o),pos=roof.geometry.getAttribute('position'),cx=(o.x1+o.x2)/2,cz=(o.z1+o.z2)/2;
+    assert.equal(pos.count,24*(rings.length-1)+12);
+    for(let i=0;i<pos.count;i++)assert.equal(intersectsClassicRoof(o,cx+pos.getX(i),pos.getY(i),cz+pos.getZ(i),.001),true,'visible roof vertex must collide');
+    for(let i=1;i<rings.length;i++){const a=rings[i-1],b=rings[i],y=(a.y+b.y)/2,x=(a.w+b.w)/4,z=(a.d+b.d)/4;assert.ok(roofFrustumDistanceSquared(x,y,z,a,b)<1e-12);assert.ok(roofFrustumDistanceSquared(x+1,y,z+1,a,b)>.001);}
    }
   }
  });
@@ -106,4 +113,13 @@ test('railway reference rock walls stay outside collision arena',async()=>{
  const root=createReferenceBackdrop('railway',WIDTH,DEPTH),walls=root.children.filter(m=>m.name.startsWith('railway-continuous-rock-wall-'));
  assert.equal(walls.length,4);
  for(const wall of walls){const bb=new THREE.Box3().setFromObject(wall);assert.ok(bb.max.x<0||bb.min.x>WIDTH||bb.max.z<0||bb.min.z>DEPTH);assert.ok(bb.max.y-bb.min.y>16);assert.ok(wall.geometry.getAttribute('normal').count>0);}
+});
+
+// Exact closest points on tapered side, cap and outside corner.
+test('continuous frustum has no invisible stepped collision',()=>{
+ const a={y:0,w:10,d:10},b={y:5,w:4,d:4};
+ assert.equal(roofFrustumDistanceSquared(0,2,0,a,b),0);
+ assert.ok(roofFrustumDistanceSquared(3.5,2.5,0,a,b)<1e-12);
+ assert.ok(Math.abs(roofFrustumDistanceSquared(0,6,0,a,b)-1)<1e-12);
+ assert.ok(roofFrustumDistanceSquared(4.9,4.9,4.9,a,b)>1);
 });
