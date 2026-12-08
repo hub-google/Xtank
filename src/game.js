@@ -1236,7 +1236,7 @@ function applyGraphicsQuality(){
  }
  renderer.shadowMap.needsUpdate=true;
  // No per-fragment exterior point lights to toggle.
- renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,qualityReduced ? .75 : quality.pixelRatioCap));
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,qualityReduced ? (softwareGPU?.5:.75) : quality.pixelRatioCap));
  renderer.setSize(innerWidth,innerHeight);
 }
 function reduceGraphics(){applyGraphicsQuality();}
