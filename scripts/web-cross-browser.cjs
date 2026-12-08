@@ -65,10 +65,10 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
       },{x:before.x,z:before.z},{timeout:60000});
     }finally{await page.keyboard.up('w')}
     check('real-keyboard-movement');
-    await page.keyboard.down('Control');
+    await page.keyboard.down('Space');
     try{
       await page.waitForFunction(()=>window.xtankDiagnostics()?.events.some(e=>e.type==='fire'&&e.owner==='player'),null,{timeout:60000});
-    }finally{await page.keyboard.up('Control')}
+    }finally{await page.keyboard.up('Space')}
     check('real-fire-event');
     await page.screenshot({path:output+'/'+engine+'-battle.png',timeout:60000});
     await page.keyboard.press('Escape');
