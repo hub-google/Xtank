@@ -1,6 +1,7 @@
 // Original UI vector artwork, not official game assets.
 import {WEAPONS} from './simulation.js';
 const shapes={
+ level_potion:'<rect x="23" y="5" width="18" height="9" rx="2" fill="#b9c3cb"/><path d="M25 14 H39 V22 L49 32 V54 Q49 59 44 59 H20 Q15 59 15 54 V32 L25 22Z" fill="#43576c"/><path d="M20 35 H44 V53 H20Z" fill="currentColor"/><path d="M32 22 L22 34 H28 V44 H36 V34 H42Z" fill="#fff4b7"/><text x="32" y="54" text-anchor="middle" font-size="12" font-weight="bold" fill="#172332" stroke="none">+5</text>',
  rocket:'<path d="M32 5 Q45 20 43 32 V54 H21 V32 Q19 20 32 5Z" fill="#b9c3cb"/><path d="M32 5 V54 H43 V32 Q45 20 32 5Z" fill="#65727e"/><path d="M21 40 L9 60 L21 55 M43 40 L55 60 L43 55" fill="#a6b2bf"/><path d="M26 54 H38 V61 H26Z" fill="currentColor"/>',
  mine:'<ellipse cx="32" cy="42" rx="25" ry="14" fill="#535d66"/><ellipse cx="32" cy="34" rx="25" ry="14" fill="#b4bdc6"/><ellipse cx="32" cy="30" rx="12" ry="7" fill="#222a32"/><circle cx="32" cy="30" r="5" fill="currentColor"/>',
  beam:'<path d="M6 44 L34 16 L49 31 L21 59Z" fill="#65727e"/><path d="M28 18 L40 6 L57 23 L45 35Z" fill="#b4bdc6"/><path d="M45 10 L55 0 L64 9 L54 19Z" fill="currentColor"/><path d="M12 49 L38 23" stroke="currentColor" stroke-width="3"/>',
@@ -61,13 +62,13 @@ export function equipmentIcon(id){
    repair:'repair',team_repair:'team_repair',shield_cell:'shield',
    radar_ping:'radar',speed_boost:'boost',smoke:'smoke',
    battlefield:'battlefield',vampire:'vampire',ammo_double:'ammo_double',
-   stun:'stun',slow:'slow'
+   stun:'stun',slow:'slow',level_potion:'level_potion'
   };
   const colors={
    repair:'#ed6865',team_repair:'#50d4a4',shield_cell:'#4ca5e7',
    radar_ping:'#6ee9a0',speed_boost:'#e8c458',smoke:'#b8c7d5',
    battlefield:'#ff6d57',vampire:'#be75f3',ammo_double:'#f8d568',
-   stun:'#7cc7ff',slow:'#6de7dd'
+   stun:'#7cc7ff',slow:'#6de7dd',level_potion:'#edc55e'
   };
   shape=itemShapes[id]||shape;
   color=colors[id]||color;
