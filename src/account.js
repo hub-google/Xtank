@@ -146,7 +146,7 @@ async function reload(){
  // Import a guest's existing local bindings the first time this account has no cloud mapping.
  if(nextDashboard.settings&&Object.keys(nextDashboard.settings.keybindings||{}).length===0){
   try{
-   const local=loadBindings(window.localStorage);
+   const local=loadBindings(window.localStorage,session?.user?.id);
    await rpcNamed('xtank_save_keybindings',{p_bindings:local});
    nextDashboard.settings.keybindings=local;
   }catch(error){console.warn('雲端快捷鍵初始同步未完成：',error.message)}
