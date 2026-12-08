@@ -11,7 +11,7 @@ import {createArenaBackdrop} from './world-environment.js';
 import {createReferenceBackdrop,createSeoulSky} from './reference-arena-art.js';
 import {applyMapFinish} from './map-materials.js';
 import {isClassicMap} from './classic-maps.js';
-import {createClassicObstacle} from './classic-map-art.js';
+import {createClassicObstacle,createRailwayMazeVisual} from './classic-map-art.js';
 import {createArenaContactShadows} from './arena-contact-shadows.js';
 import {setArenaProfileDetail,arenaProfileGeometries} from './arena-profile-detail.js';
 import {createMapSurfaceDetails} from './map-surface-details.js';
@@ -362,7 +362,8 @@ function buildLevel(mapId,obstacles){
       box(.06,.035,DEPTH-2*MAP_SCALE_Z,trace,(2.4+k*4.8)*MAP_SCALE,.016,DEPTH/2,levelGroup).castShadow=false;
     }
   }
-  for(const o of obstacles){
+  if(mapId==='railway')levelGroup.add(createRailwayMazeVisual(obstacles));
+  for(const o of mapId==='railway'?[]:obstacles){
     if(isClassicMap(mapId)){const root=createClassicObstacle(mapId,o);if(mapId==='seoul')batchStaticBoxes(root,{includeShadowCasters:true});levelGroup.add(root);continue;}
     if(mapId==='desk'&&o.name==='lamp'){levelGroup.add(createDeskLamp(o));continue;}
     if(mapId==='desk'&&o.name.includes('pencil')){levelGroup.add(createPencilVisual(o));continue;}
