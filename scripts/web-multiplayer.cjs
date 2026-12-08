@@ -28,10 +28,11 @@ async function main(){
    await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
    await page.waitForFunction(()=>typeof window.xtankDiagnostics==='function',null,{timeout:30000});
    if(!await page.locator('#onlineOptions').evaluate(e=>e.open))await page.locator('#onlineOptions summary').click();
+   if(!await page.locator('#advancedNetworkSetup').evaluate(e=>e.open))await page.locator('#advancedNetworkSetup summary').click();
    await page.locator('#serverAddress').fill(wsUrl);
    await page.locator('#playerName').fill(name);
    await page.locator('#tankSelect').selectOption(tank);
-   await page.locator('#modeSelect').selectOption('FFA');
+   await page.locator('#modeSelect').selectOption('TDM');
    await page.locator('#mapSelect').selectOption('chess');
    await page.locator('#graphicsQuality').selectOption('low');
    return page;
@@ -56,7 +57,7 @@ async function main(){
    for(const page of [owner,guest]){
     await page.waitForFunction(()=>{const d=window.xtankDiagnostics?.();return d?.online&&d.match?.tick>1&&d.match.tanks.length===8&&d.networkFrames.length>0},null,{timeout:35000});
     const state=await page.evaluate(()=>window.xtankDiagnostics());
-    if(state.match.mapId!=='chess'||state.view.mode!==4||state.match.tanks[0].id!=='player')throw Error('first-person slot or map not synced');
+    if(state.match.mapId!=='chess'||state.match.mode!=='TDM'||state.view.mode!==3||state.match.tanks[0].id!=='player')throw Error('default chase camera, room mode, local slot or map not synced');
    }
   });
   await check('remote-player-movement-synchronizes-across-two-visual-clients',async()=>{
