@@ -7,14 +7,21 @@ export function batchStaticBoxes(group){
  const buckets=new Map();
  for(const node of group.children){
   if(!node.isMesh||node.isInstancedMesh||node.castShadow||node.geometry.type!=='BoxGeometry'||Array.isArray(node.material)||node.children.length||!node.visible)continue;
-  const key=node.material.uuid+':'+node.receiveShadow;
+  // Different UV orientations are different batches. The previous unit
+  // box silently discarded the carefully rotated marble veins on chess tiles.
+  const uv=node.geometry.getAttribute('uv');
+  const uvKey=uv?Array.from(uv.array).join(','):'none';
+  const key=node.material.uuid+':'+node.receiveShadow+':'+uvKey;
   if(!buckets.has(key))buckets.set(key,[]);
   buckets.get(key).push(node);
  }
  const result={before:0,after:0};
  for(const nodes of buckets.values()){
   if(nodes.length<3)continue;
-  const batch=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),nodes[0].material,nodes.length);
+  const geometry=new THREE.BoxGeometry(1,1,1);
+  const uv=nodes[0].geometry.getAttribute('uv');
+  if(uv)geometry.setAttribute('uv',uv.clone());
+  const batch=new THREE.InstancedMesh(geometry,nodes[0].material,nodes.length);
   batch.name='static-decoration-batch';batch.castShadow=false;batch.receiveShadow=nodes[0].receiveShadow;
   const scale=new THREE.Matrix4(),matrix=new THREE.Matrix4();
   for(let i=0;i<nodes.length;i++){
