@@ -223,3 +223,27 @@
 .classic-shop-screen .shop-detail dt,.classic-shop-screen .shop-detail dd{font-size:15px}
 .classic-shop-screen .shop-cart-row input{min-height:42px}
 .classic-shop-screen .shop-purchase-buttons button,.classic-shop-screen #shopCheckout{min-height:44px;font-size:15px}
+
+/* Group the existing map canvas, selection and primary action into one usable area. */
+#startMenu .lobby-mode-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#startMenu .lobby-modes{margin:16px 0}
+#startMenu .lobby-quick{padding:16px;border:1px solid #555e66;border-radius:8px;background:#191c20;gap:14px;align-items:start}
+#startMenu .lobby-quick-pickers{margin:0}
+#startMenu .lobby-quick .map-preview{min-width:0;padding:12px;background:#111418;border-color:#505961}
+#startMenu .lobby-quick .map-preview>strong{font-size:17px;line-height:1.45;color:#fff}
+#startMenu .lobby-quick .map-preview canvas{max-width:100%;width:100%;height:auto;aspect-ratio:3/2;object-fit:contain}
+#startMenu .lobby-quick .map-preview-legend{font-size:14px;line-height:1.5}
+#startMenu .lobby-quick-actions{display:grid;gap:8px;align-content:end}
+#startMenu .lobby-quick-actions p{font-size:14px;line-height:1.5}
+#startMenu #lobbyQuickStart{width:100%;white-space:normal}
+#startMenu .lobby-quick-actions[hidden],#startMenu .lobby-quick-pickers[hidden]{display:none!important}
+@media(min-width:1001px){
+ #startMenu .lobby-quick{grid-template-columns:minmax(0,1fr) minmax(220px,1fr)}
+ #startMenu .lobby-quick-pickers{grid-column:1;grid-row:1;display:grid;grid-template-columns:1fr}
+ #startMenu .lobby-quick .map-preview{grid-column:2;grid-row:1/3}
+ #startMenu .lobby-quick-actions{grid-column:1;grid-row:2;align-self:end}
+}
+@media(max-width:480px){
+ #startMenu .lobby-mode-grid{grid-template-columns:1fr}
+ #startMenu .lobby-quick{padding:12px}
+}
