@@ -2,6 +2,8 @@
 const assert=require('node:assert/strict');
 const {spawn}=require('node:child_process');
 const {chromium}=require('playwright');
+const fs=require('node:fs');
+const {captureBattleScreenshot}=require('./battle-screenshot.cjs');
 const port=process.env.XTANK_QA_PORT||'4188';
 const url='http://127.0.0.1:'+port+'/Xtank/?qa_guest=1';
 
@@ -48,10 +50,14 @@ async function run(){
         assert.equal(layout.panels.length,2);
         assert.equal(layout.buttons.length,11);
         for(const {rect} of layout.buttons)assert.ok(rect.width>=44&&rect.height>=38&&rect.left>=0&&rect.right<=width+1&&rect.top>=0&&rect.bottom<=height+1);
-        await page.locator('#touchCameraButton').tap();
-        await page.waitForFunction(()=>window.xtankDiagnostics().view.mode===2);
-        await page.locator('#touchCameraButton').tap();
-        await page.waitForFunction(()=>window.xtankDiagnostics().view.mode===4);
+        // Actual documented order: default chase (3), first person (4), overhead (2), chase.
+        assert.equal(await page.evaluate(()=>window.xtankDiagnostics().view.mode),3);
+        fs.mkdirSync('test-results',{recursive:true});
+        await captureBattleScreenshot(page,{path:'test-results/touch-'+width+'x'+height+'.png',timeout:60000});
+        for(const expected of [4,2,3]){
+          await page.locator('#touchCameraButton').tap();
+          await page.waitForFunction(mode=>window.xtankDiagnostics().view.mode===mode,expected);
+        }
         const forward=page.getByRole('button',{name:'前進'});
         const box=await forward.boundingBox(),point={x:box.x+box.width/2,y:box.y+box.height/2};
         const initial=await page.evaluate(()=>{const p=window.xtankDiagnostics().match.tanks[0];return {x:p.x,z:p.z};});

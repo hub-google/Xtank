@@ -1215,7 +1215,7 @@ function updateHUD(){
   if(target.textContent!==score.target)target.textContent=score.target;
   target.hidden=!score.target;
   if(clock.textContent!==score.clock)clock.textContent=score.clock;
-  const abilityButton=el('hudAbilityButton');if(abilityButton){abilityButton.disabled=spectating||paused||!p.alive||(p.abilityTime<=0&&p.hp<=1);abilityButton.textContent='特殊技能 ['+displayCode(bindings.ability)+'] '+(p.abilityTime>0?'已啟用 · 關閉':p.hp<=1?'能量不足':'啟用');abilityButton.setAttribute('aria-pressed',String(p.abilityTime>0));}
+  const abilityButton=el('hudAbilityButton');if(abilityButton){abilityButton.disabled=spectating||paused||!p.alive||(p.abilityTime<=0&&p.hp<=1);const abilityLabel='特殊技能 ['+displayCode(bindings.ability)+'] '+(p.abilityTime>0?'已啟用 · 關閉':p.hp<=1?'能量不足':'啟用');if(abilityButton.textContent!==abilityLabel)abilityButton.textContent=abilityLabel;const pressed=String(p.abilityTime>0);if(abilityButton.getAttribute('aria-pressed')!==pressed)abilityButton.setAttribute('aria-pressed',pressed);}
   if(!p.alive)el('statusText').textContent='重生倒數 '+Math.ceil(p.respawn)+' 秒';
   else if(p.abilityTime>0)el('statusText').textContent='特殊技能啟用中 · 消耗能量';
   else if(performance.now()<lastHitUntil)el('statusText').textContent=lastHitText;
@@ -1258,7 +1258,8 @@ function updateHUD(){
   el('hudItemName').textContent=activeItem?.name||'空槽';
   const itemState=hudItemState(p,activeItem?currentItemId:null);
   const itemStatus=el('hudItemStatus');
-  itemStatus.hidden=!activeItem||!itemState.disabled;
+  itemStatus.hidden=!activeItem;
+  const ready=String(!itemState.disabled);if(itemStatus.dataset.ready!==ready)itemStatus.dataset.ready=ready;
   if(itemStatus.textContent!==itemState.label)itemStatus.textContent=itemState.label;
   el('hudItemCount').textContent=!activeItem?'—':itemState.remaining===null?'F'+selectedItem:'×'+itemState.remaining;
   const touchItem=el('touchItemButton'),touchUse=el('touchUseItem');

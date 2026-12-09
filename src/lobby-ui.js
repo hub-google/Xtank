@@ -68,7 +68,7 @@ if(!qa){
  right.append(chatDetails);
  const changeTank=document.createElement('button');changeTank.type='button';changeTank.className='lobby-change-tank';changeTank.textContent='更換坦克';changeTank.onclick=()=>$('#hubGarageButton').click();right.querySelector('.lobby-selected').append(changeTank);
  brand.append($('#lobbyGameSettings'));
- const syncQuick=()=>{quickStart.disabled=start.disabled||!room.hidden||!localRoom.hidden;quickActions.hidden=!room.hidden||!localRoom.hidden;pickers.hidden=!room.hidden||!localRoom.hidden;modes.hidden=!room.hidden||!localRoom.hidden;};
+ const syncQuick=()=>{const inRoom=!room.hidden||!localRoom.hidden;quickStart.disabled=start.disabled||inRoom;quickActions.hidden=inRoom;pickers.hidden=inRoom;modes.hidden=inRoom;quick.classList.toggle('lobby-room-preview-only',inRoom);};
  const watchQuick=new MutationObserver(syncQuick);for(const node of [start,room,localRoom])watchQuick.observe(node,{attributes:true,attributeFilter:['hidden','disabled']});syncQuick();
  const chatSend=chat.querySelector('#globalChatSend'),chatInput=chat.querySelector('#globalChatInput');
  const syncChatInput=()=>{chatInput.disabled=chatSend.disabled;chatInput.placeholder=chatSend.disabled?'連線後才能聊天':'輸入大廳訊息';};new MutationObserver(syncChatInput).observe(chatSend,{attributes:true,attributeFilter:['disabled']});syncChatInput();

@@ -1,0 +1,47 @@
+name: Remaining UI candidate acceptance
+on:
+  push:
+    branches: [ui/remaining-usability-20261209]
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [unit, guest, weapon, touch, account]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - if: matrix.suite == 'unit'
+        run: npm test
+      - if: matrix.suite != 'unit'
+        run: |
+          npm run build:web
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+      - if: matrix.suite == 'guest'
+        run: node scripts/web-public-guest.cjs
+      - if: matrix.suite == 'weapon'
+        run: node scripts/web-classic-weapon-bank.cjs
+      - if: matrix.suite == 'touch'
+        run: |
+          node scripts/web-compact-hud.cjs
+          node scripts/web-touch-item-status.cjs
+      - if: matrix.suite == 'account'
+        run: node scripts/web-player-journey.cjs
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.suite != 'unit'
+        with:
+          name: remaining-ui-${{ matrix.suite }}
+          path: |
+            test-results/
+            weapon-bank-results/
+          if-no-files-found: warn
