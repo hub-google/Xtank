@@ -244,6 +244,26 @@ export function createArenaBackdrop(mapId,width,depth,{partition=mapId==='circui
    if(mapId==='desk')deskScene(span,side);else if(mapId==='chess')chessScene(span,side);else circuitScene(span,side);
   }else if(mapId==='seoul')seoulScene(span,side);else railwayScene(span,side);
  }
+ // Respect the existing circuit scene's 30-batch budget. If spatial
+ // partitioning produces more buckets, consolidate the cheapest splits
+ // first (triangles per additional draw call). No instance is discarded.
+ if(partition&&mapId==='circuit'&&batches.size>30){
+  const groups=new Map();
+  for(const [key,list] of batches){
+   const [shape,m,sector]=key.split('|');if(sector==='all')continue;
+   const base=shape+'|'+m;if(!groups.has(base))groups.set(base,[]);
+   groups.get(base).push({key,list,shape});
+  }
+  const candidates=[...groups].filter(([,parts])=>parts.length>1).map(([key,parts])=>{
+   const g=geom(parts[0].shape),tri=(g.index?.count??g.attributes.position.count)/3;
+   return {key,parts,cost:tri*parts.reduce((n,p)=>n+p.list.length,0)/(parts.length-1)};
+  }).sort((a,b)=>a.cost-b.cost);
+  for(const {key,parts} of candidates){
+   if(batches.size<=30)break;
+   for(const p of parts)batches.delete(p.key);
+   batches.set(key+'|all',parts.flatMap(p=>p.list));
+  }
+ }
  for(const [key,instances] of batches){
   const [shape,m,sector]=key.split('|'),mesh=new THREE.InstancedMesh(geom(shape),mats.get(m),instances.length);
   mesh.name='scenery-'+shape+'-'+m+(sector==='all'?'':'-side-'+sector);
