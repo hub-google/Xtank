@@ -247,3 +247,9 @@
  #startMenu .lobby-mode-grid{grid-template-columns:1fr}
  #startMenu .lobby-quick{padding:12px}
 }
+
+/* Existing live room preview should not leave a vacant quick-start column. */
+#startMenu .lobby-quick.lobby-room-preview-only{display:block}
+#startMenu .lobby-quick.lobby-room-preview-only .map-preview{max-width:540px;margin-inline:auto}
+#startMenu .lobby-quick.lobby-room-preview-only .map-preview canvas{max-width:480px}
+#startMenu .lobby-sidebar button:focus-visible,#startMenu .lobby-quick button:focus-visible{outline:3px solid #ffdf65;outline-offset:2px}
