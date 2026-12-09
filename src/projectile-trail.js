@@ -19,12 +19,12 @@ export function trailStyle(kind,w){
 export function createProjectileTrail(kind,w){
  const style=trailStyle(kind,w);if(!style)return null;
  const geometry=new THREE.BufferGeometry();
- const positions=new Float32Array(MAX_POINTS*2*3),colors=new Float32Array(MAX_POINTS*2*3),indices=[];
+ const positions=new Float32Array(MAX_POINTS*2*3),colors=new Float32Array(MAX_POINTS*2*4),indices=[];
  for(let i=0;i<MAX_POINTS-1;i++){const j=i*2;indices.push(j,j+1,j+2,j+1,j+3,j+2);}
  geometry.setIndex(indices);geometry.setAttribute('position',new THREE.BufferAttribute(positions,3).setUsage(THREE.DynamicDrawUsage));
- geometry.setAttribute('color',new THREE.BufferAttribute(colors,3).setUsage(THREE.DynamicDrawUsage));geometry.setDrawRange(0,0);
- const material=new THREE.MeshBasicMaterial({color:0xffffff,vertexColors:true,transparent:true,opacity:style.opacity,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,toneMapped:false});
- const mesh=new THREE.Mesh(geometry,material);mesh.name='actual-projectile-trail';mesh.frustumCulled=false;mesh.visible=false;
+ geometry.setAttribute('color',new THREE.BufferAttribute(colors,4).setUsage(THREE.DynamicDrawUsage));geometry.boundingSphere=new THREE.Sphere(new THREE.Vector3(),0);geometry.setDrawRange(0,0);
+ const material=new THREE.MeshBasicMaterial({color:0xffffff,vertexColors:true,transparent:true,opacity:style.opacity,depthWrite:false,side:THREE.DoubleSide,blending:THREE.NormalBlending,toneMapped:false});
+ const mesh=new THREE.Mesh(geometry,material);mesh.name='actual-projectile-trail';mesh.frustumCulled=true;mesh.visible=false;
  return {mesh,style,history:[]};
 }
 export function recordTrailPoint(history,style,position,now){
@@ -55,6 +55,7 @@ export function updateProjectileTrail(trail,projectile,camera,now,samples=null){
  recordTrailPoint(history,style,position,now);
  const n=history.length;mesh.visible=n>=2;mesh.geometry.setDrawRange(0,Math.max(0,(n-1)*6));if(n<2)return;
  const pos=mesh.geometry.attributes.position,col=mesh.geometry.attributes.color;
+ const bound=mesh.geometry.boundingSphere;bound.center.copy(position);bound.radius=0;
  const {tint,tangent,view,side,edge,eye,up}=scratch;
  tint.setHex(style.color);camera.getWorldPosition(eye);
  for(let i=0;i<n;i++){
@@ -70,8 +71,11 @@ export function updateProjectileTrail(trail,projectile,camera,now,samples=null){
   const pixelFloor=depth*Math.tan((camera.fov||60)*Math.PI/360)*3/1080;
   const width=Math.min(.32,Math.max(style.width,pixelFloor));
   side.normalize().multiplyScalar(width*(.08+phase*.92));
-  const luminance=phase*phase*.88+.075;
-  for(let j=0;j<2;j++){edge.copy(p).addScaledVector(side,j?1:-1);pos.setXYZ(i*2+j,edge.x,edge.y,edge.z);col.setXYZ(i*2+j,tint.r*luminance,tint.g*luminance,tint.b*luminance);}
+  // Normal alpha blending remains colored against bright marble/paper,
+  // where additive blending formerly disappeared into white. Only real
+  // history is rendered; opacity fades continuously toward the old end.
+  const shade=.66+.34*phase,alpha=.04+.96*phase*phase;
+  for(let j=0;j<2;j++){edge.copy(p).addScaledVector(side,j?1:-1);pos.setXYZ(i*2+j,edge.x,edge.y,edge.z);col.setXYZW(i*2+j,tint.r*shade,tint.g*shade,tint.b*shade,alpha);bound.radius=Math.max(bound.radius,bound.center.distanceTo(edge));}
  }
  pos.needsUpdate=true;col.needsUpdate=true;
 }
