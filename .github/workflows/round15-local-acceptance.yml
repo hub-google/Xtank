@@ -1,0 +1,62 @@
+name: XTANK 第十五輪場景裁切與彈道驗收
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/round15-local-acceptance.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    name: 單元與場景幾何
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm test
+  browser:
+    name: ${{ matrix.suite }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [circuit,seoul,chess,desk,railway,weapon-0,weapon-1,weapon-2,weapon-3,weapon-4,arsenal]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm run build:web
+      - run: |
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install --with-deps --only-shell chromium
+      - if: contains(fromJSON('["railway","chess","desk","circuit","seoul"]'), matrix.suite)
+        run: node scripts/qa-five-map-review.cjs
+        env:
+          XTANK_MAP: ${{ matrix.suite }}
+      - if: startsWith(matrix.suite,'weapon-')
+        env:
+          SUITE: ${{ matrix.suite }}
+          XTANK_NATIVE_WEAPON_ART: '1'
+        run: XTANK_WEAPON_SHARD="${SUITE#weapon-}" node scripts/qa-weapon-frame-audio.cjs
+      - if: matrix.suite == 'arsenal'
+        run: node scripts/web-features.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xtank-round15-${{ matrix.suite }}
+          path: |
+            feature-results/
+            five-map-review/
+            weapon-evidence/
+          if-no-files-found: error
