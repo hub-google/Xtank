@@ -512,3 +512,21 @@
  #hud .classic-hud-wing{height:80px}
  #hud .classic-radar-frame,#hud .weapons.classic-weapon-console{bottom:90px!important}
 }
+
+/* Readiness is visible even when usable; do not rely on color alone.
+   Touch already shows the same state in its dedicated action button. */
+@media(pointer:fine) and (min-width:960px){
+ #hud .classic-hud-right .classic-hud-name{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:3px 6px;left:34px;right:92px;line-height:1.25;text-align:right;bottom:7px}
+ #hud #hudItemStatus:not([hidden]){display:inline;font-size:12px;color:#ffe19a;margin:0;white-space:normal}
+ #hud #hudItemStatus[data-ready="true"]{color:#a4f0bd}
+ #hud #scoreText{max-width:calc(100vw - 120px)}
+ #hud .stats:has(#hudExperience){width:min(41vw,610px)!important;gap:4px 8px}
+}
+.classic-shop-screen .shop-inventory .shop-cart{order:-1;margin:0 0 16px}
+.classic-shop-screen .shop-inventory .shop-balance{order:-2;margin:0 0 12px}
+.classic-shop-screen .shop-cart-row{grid-template-columns:minmax(0,1fr) auto}
+.classic-shop-screen .shop-cart-row label{flex-wrap:wrap;justify-content:flex-end;font-size:14px}
+.classic-shop-screen .shop-cart-row input{width:68px;max-width:100%}
+.classic-shop-screen .shop-cart #shopCheckout{width:100%;font-weight:750;background:#e8be58!important;color:#1b1810!important}
+.classic-shop-screen .shop-cart #shopCheckout:disabled{opacity:.45}
+.classic-roster-screen .vehicle-card-label strong{white-space:normal;overflow-wrap:anywhere;text-align:center}
