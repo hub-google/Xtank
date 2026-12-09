@@ -40,3 +40,23 @@ test('far visible trails widen only within the cosmetic cap',()=>{
  const pos=tr.mesh.geometry.attributes.position;const width=new THREE.Vector3().fromBufferAttribute(pos,2).distanceTo(new THREE.Vector3().fromBufferAttribute(pos,3))/2;
  assert.ok(width>tr.style.width);assert.ok(width<=.32001);tr.mesh.geometry.dispose();tr.mesh.material.dispose();
 });
+
+
+test('colored trail fades through vertex alpha and its culling sphere contains every live vertex',()=>{
+ const t=createProjectileTrail('plasma',WEAPONS.plasma),p=new THREE.Object3D(),cam=new THREE.PerspectiveCamera();
+ cam.position.set(0,3,10);cam.lookAt(0,1,0);cam.updateMatrixWorld(true);
+ for(let i=0;i<6;i++){p.position.set(i*.5,.84,-i*.3);updateProjectileTrail(t,p,cam,i*12);}
+ try{
+  assert.equal(t.mesh.material.blending,THREE.NormalBlending);
+  assert.equal(t.mesh.frustumCulled,true);
+  const {position,color}=t.mesh.geometry.attributes,ball=t.mesh.geometry.boundingSphere;
+  assert.equal(color.itemSize,4);assert.ok(t.mesh.visible);
+  for(let i=0;i<t.history.length*2;i++){
+   assert.ok(new THREE.Vector3().fromBufferAttribute(position,i).distanceTo(ball.center)<=ball.radius+1e-5);
+   assert.ok(color.getW(i)>=0&&color.getW(i)<=1);
+   if(i>=2)assert.ok(color.getW(i)>=color.getW(i-2));
+  }
+  assert.ok(color.getW(0)<.1);assert.equal(color.getW(t.history.length*2-1),1);
+  p.visible=false;updateProjectileTrail(t,p,cam,100);assert.equal(t.mesh.visible,false);assert.equal(t.mesh.geometry.drawRange.count,0);
+ }finally{t.mesh.geometry.dispose();t.mesh.material.dispose();}
+});
