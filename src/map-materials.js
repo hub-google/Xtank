@@ -40,8 +40,12 @@ function atlas(kind){
    const fine=noise(u*16,v*256+drift*5,256)-.5;
    // Dark latewood streaks vary along the grain, rather than a blurry uniform wash.
    const latewood=Math.max(0,-growth*2)**3*(.4+noise(u*8,v*16,16));
-   shade=growth*29+a*13+b*4+c*3+fiber*13+fine*7-pore*9-latewood*12;
-   relief=growth*12+fiber*12+fine*6-pore*6;
+   // A warm, mid-tone veneer rather than a white grain mask. Broad figured
+   // bands vary in both directions, so a low camera sees wood, not stripes.
+   const figure=noise(u*5,v*18+drift*.65,18)-.5;
+   shade=growth*20+figure*28+a*12+b*3+c*2+fiber*9+fine*5-pore*7-latewood*9;
+   rgb=[184+shade,172+shade*.93,156+shade*.84];
+   relief=growth*9+figure*5+fiber*9+fine*5-pore*5;
   }else if(kind==='marble'||kind==='marble-dark'){
    // Two warped, periodic mineral fields: branching veins and diffuse clouds.
    // Dark marble has real light-colored veins, not black paint over gray noise.
