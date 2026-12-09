@@ -35,18 +35,19 @@ export function createChipVisual(o){
  // Electrical contact markings follow the actual solid base faces. They
  // are shallow surface inlays, never freestanding collidable-looking pins.
  const pin=material(0xc0a678,.32,.8),tmp=new THREE.Object3D();
+ const m=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),pin,60);
+ let index=0;
  for(const axis of ['x','z'])for(const side of [-1,1]){
   const span=axis==='x'?d:w,out=axis==='x'?w:d,count=axis==='x'?16:14;
-  const m=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),pin,count);
   for(let i=0;i<count;i++){
    const u=span*(-.43+.86*i/(count-1));
    tmp.position.set(axis==='x'?side*(out/2+.002):u,foot*.48,axis==='z'?side*(out/2+.002):u);
    tmp.scale.set(span*.025,foot*.72,1);
    tmp.rotation.set(0,axis==='x'?side*Math.PI/2:side>0?0:Math.PI,0);
-   tmp.updateMatrix();m.setMatrixAt(i,tmp.matrix);
+   tmp.updateMatrix();m.setMatrixAt(index++,tmp.matrix);
   }
-  m.name='chip-contact-inlays';m.computeBoundingBox();m.computeBoundingSphere();g.add(m);
  }
+ m.name='chip-contact-inlays';m.instanceMatrix.setUsage(THREE.StaticDrawUsage);m.computeBoundingBox();m.computeBoundingSphere();g.add(m);
  return g;
 }
 export function createCapacitorVisual(o){
