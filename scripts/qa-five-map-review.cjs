@@ -29,6 +29,7 @@ async function actualScreenshot(page,path){
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4173','--strictPort','--base','/Xtank/'],{stdio:'ignore'});
 (async()=>{
  let browser;
+ const {CAMERA_VIEWS}=await import('../src/camera-presets.js');
  try{
   for(let i=0;i<60;i++){try{if((await fetch(url)).ok)break}catch{}if(i===59)throw Error('preview unavailable');await new Promise(r=>setTimeout(r,300))}
   browser=await chromium.launch({headless:true,args:process.env.XTANK_HARDWARE==='1'?[]:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl','--disable-dev-shm-usage']});
@@ -54,10 +55,10 @@ const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','
   const shot=async(name)=>{
    const mode=name==='overhead'?2:name==='close'?4:3;
    for(let attempt=0;attempt<3;attempt++){
-    await page.waitForFunction(mode=>{const d=window.xtankDiagnostics(),p=d.match?.tanks.find(t=>t.id==='player');return !!p?.alive&&d.view.mode===mode&&Math.abs(d.camera[1]-(mode===2?22:mode===4?1.2:3.7))<(mode===2?1:.2)},mode,{timeout:90000});
+    await page.waitForFunction(({mode,height,tolerance})=>{const d=window.xtankDiagnostics(),p=d.match?.tanks.find(t=>t.id==='player');return !!p?.alive&&d.view.mode===mode&&Math.abs(d.camera[1]-height)<tolerance},{mode,height:CAMERA_VIEWS[mode].height,tolerance:mode===2?1:.2},{timeout:90000});
     const captured=await withParkedBattleFrame(page,async()=>{
      const d=await state();
-     if(!d.player?.alive||d.view.mode!==mode||Math.abs(d.camera[1]-(mode===2?22:mode===4?1.2:3.7))>=(mode===2?1:.2))return false;
+     if(!d.player?.alive||d.view.mode!==mode||Math.abs(d.camera[1]-CAMERA_VIEWS[mode].height)>=(mode===2?1:.2))return false;
      assert.equal(d.map,map);assert.equal(d.vehicles,8);
      await actualScreenshot(page,out+'/'+name+'.png');
      const end=await state();
@@ -91,7 +92,7 @@ const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','
   };
   await switchView(4,1.2,.2);
   await shot('close');
-  await switchView(2,22,1);
+  await switchView(2,CAMERA_VIEWS[2].height,1);
   await shot('overhead');
   // Start a second normal session without the native-art QA override.
   // Performance is measured with the actual public balanced setting and
