@@ -1087,7 +1087,7 @@ function viewUpdate(dt){
     // Spin only the projectile artwork, without undoing its flight direction.
     if(['chemical','roller','blade'].includes(b.kind)&&mesh.userData.spinCore)
       mesh.userData.spinCore.rotation.y+=dt*6;
-    if(mesh.userData.trail)updateProjectileTrail(mesh.userData.trail,mesh,camera,effectNow,online?null:projectileSamples.get(b.id));
+
   }
   const zones=[...(match.smokes||[]).map(z=>({...z,zone:'smoke'})),
     ...(match.repairFields||[]).map(z=>({...z,zone:'repair'}))];
@@ -1116,6 +1116,8 @@ function viewUpdate(dt){
   }
   const followed=match.tanks[0],visual=models.get(followed.id);
   updateFollowCamera(visual?{...followed,x:visual.position.x,z:visual.position.z}:followed,dt);
+  // Use the actual frame's camera for the view-facing ribbon and its bounds.
+  for(const [id,mesh] of bulletModels)if(mesh.userData.trail)updateProjectileTrail(mesh.userData.trail,mesh,camera,effectNow,online?null:projectileSamples.get(id));
   placeBattleNameplates();
   // Apply after the current camera pose, not the previous frame's pose.
   for(const s of sparks)if(s.coverageGuard&&s.life>0){
