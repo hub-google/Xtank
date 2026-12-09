@@ -59,9 +59,13 @@ function drawMapPreview(){
  if(!canvas||!MAPS[id])return;
  el('mapPreviewTitle').textContent=MAPS[id].name+'（俯視障礙示意）';
  const ctx=canvas.getContext('2d');if(!ctx)return;
- // Contain the world at one scale in the existing wide preview footprint.
- const {scale,width:w,height:h,left,top}=fitMapField(canvas.width,canvas.height,WIDTH,DEPTH);
- ctx.fillStyle='#182d45';ctx.fillRect(0,0,canvas.width,canvas.height);
+ // Render at 2× the 480px CSS limit without changing map coordinates or aspect ratio.
+ const previewWidth=240,previewHeight=160,previewScale=4;
+ if(canvas.width!==previewWidth*previewScale)canvas.width=previewWidth*previewScale;
+ if(canvas.height!==previewHeight*previewScale)canvas.height=previewHeight*previewScale;
+ ctx.setTransform(previewScale,0,0,previewScale,0,0);
+ const {scale,width:w,height:h,left,top}=fitMapField(previewWidth,previewHeight,WIDTH,DEPTH);
+ ctx.fillStyle='#182d45';ctx.fillRect(0,0,previewWidth,previewHeight);
  ctx.save();
  ctx.translate(left,top);
  ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();
