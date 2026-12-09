@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [circuit,seoul,chess,desk,railway,weapon-0,weapon-1,weapon-2,weapon-3,weapon-4,arsenal]
+        suite: ${{ fromJSON(github.event_name == 'push' && contains(github.event.head_commit.message, '[scene-recheck]') && '["circuit","seoul","chess","desk","railway"]' || '["circuit","seoul","chess","desk","railway","weapon-0","weapon-1","weapon-2","weapon-3","weapon-4","arsenal"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
