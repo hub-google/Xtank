@@ -36,7 +36,7 @@ function drapeGeometry(){
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();return g;
 }
-export function createArenaBackdrop(mapId,width,depth){
+export function createArenaBackdrop(mapId,width,depth,{partition=mapId==='circuit'||mapId==='seoul'}={}){
  if(!THEMES.includes(mapId)||![width,depth].every(v=>Number.isFinite(v)&&v>0))throw Error('INVALID_BACKDROP_MAP');
  const root=new THREE.Group();root.name='noncolliding-exterior-scenery';root.userData={theme:mapId,collidable:false,art:'miniature-diorama-v2'};
  const scale=Math.min(width,depth)/300,geos=new Map(),mats=new Map(),batches=new Map();
@@ -60,6 +60,7 @@ export function createArenaBackdrop(mapId,width,depth){
   }return key;
  }
  const temp=new THREE.Object3D(),wall=new THREE.Object3D();
+ let wallSide=0;
  const palette={
   plaster:material('plaster',0xd5c9b8,'plaster',.94),
   walnut:material('walnut',0x79543a,'wood',.38),
@@ -81,7 +82,11 @@ export function createArenaBackdrop(mapId,width,depth){
   gold:material('gold',0xc2a373,'steel',.38,.65)
  };
  function add(shape,m,x,y,z,w,h,d,rx=0,ry=0,rz=0,tint=0xffffff){
-  const key=shape+'|'+m;if(!batches.has(key))batches.set(key,[]);
+  // Group curved/high-detail scenery by side, so the renderer can reject
+  // whole batches behind the camera instead of submitting all four walls.
+  // Cheap box scenery stays globally batched to avoid excess draw calls.
+  const sector=partition&&shape!=='box'?wallSide:'all';
+  const key=shape+'|'+m+'|'+sector;if(!batches.has(key))batches.set(key,[]);
   temp.position.set(x*scale,y*scale,z*scale);temp.scale.set(w*scale,h*scale,d*scale);temp.rotation.set(rx,ry,rz);temp.updateMatrix();
   batches.get(key).push([new THREE.Matrix4().multiplyMatrices(wall.matrix,temp.matrix),tint]);
  }
@@ -225,6 +230,7 @@ export function createArenaBackdrop(mapId,width,depth){
   round(palette.dark,u+17,19,-24,4,8,4);sphere(palette.red,u+17,20,-21.8,2.1,2.1,.8);
  }
  for(let side=0;side<4;side++){
+  wallSide=side;
   const span=(side%2?depth:width)/scale;
   const margin=12*scale;
   wall.position.set(...[[0,0,-margin],[width+margin,0,0],[width,0,depth+margin],[-margin,0,depth]][side]);
@@ -239,12 +245,12 @@ export function createArenaBackdrop(mapId,width,depth){
   }else if(mapId==='seoul')seoulScene(span,side);else railwayScene(span,side);
  }
  for(const [key,instances] of batches){
-  const [shape,m]=key.split('|'),mesh=new THREE.InstancedMesh(geom(shape),mats.get(m),instances.length);
-  mesh.name='scenery-'+shape+'-'+m;
+  const [shape,m,sector]=key.split('|'),mesh=new THREE.InstancedMesh(geom(shape),mats.get(m),instances.length);
+  mesh.name='scenery-'+shape+'-'+m+(sector==='all'?'':'-side-'+sector);
   instances.forEach(([matrix,tint],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new THREE.Color(tint));});
   mesh.castShadow=false;mesh.receiveShadow=false;mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
   mesh.computeBoundingBox();mesh.computeBoundingSphere();root.add(mesh);
  }
- for(const [key,m] of mats)if(![...batches.keys()].some(k=>k.endsWith('|'+key))){m.map?.dispose();m.bumpMap?.dispose();m.dispose();}
+ for(const [key,m] of mats)if(![...batches.keys()].some(k=>k.split('|')[1]===key)){m.map?.dispose();m.bumpMap?.dispose();m.dispose();}
  return root;
 }
