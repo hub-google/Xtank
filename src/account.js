@@ -91,10 +91,8 @@ if(recovery)history.replaceState(null,'',location.pathname+location.search);
 try{session=JSON.parse(localStorage.getItem(storeKey)||'null')}catch{session=null}
 const launch=$('#startMenu .panel');
 if(!launch)throw Error('Missing start menu for account hub');
-const open=document.createElement('button');
-open.id='xtankAccountOpen';open.type='button';open.textContent='帳號';
-open.className='hub-login';
-(launch.querySelector('#hubNav')||launch).appendChild(open);
+const open=$('#xtankAccountOpen')||document.createElement('button');
+if(!open.isConnected){open.id='xtankAccountOpen';open.type='button';open.textContent='帳號';open.className='hub-login';(launch.querySelector('#hubNav')||launch).appendChild(open);}
 const overlay=document.createElement('div');
 overlay.id='xtankAccountOverlay';
 overlay.className='xtank-account-layer';

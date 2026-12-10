@@ -4,8 +4,7 @@ const key='sb_publishable_fsrieSLUXlq-_WDpPY9K_w_eO-dN_jT';
 const escapeHtml=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const menu=document.querySelector('#startMenu .panel');
 if(menu){
- const btn=document.createElement('button');btn.id='xtankQuestsOpen';btn.className='secondary';btn.type='button';btn.textContent='任務／成就／限時活動';
- menu.insertBefore(btn,menu.querySelector('.online-box'));
+ const btn=document.querySelector('#xtankQuestsOpen')||document.createElement('button');if(!btn.isConnected){btn.id='xtankQuestsOpen';btn.className='secondary';btn.type='button';btn.textContent='任務／成就／限時活動';menu.insertBefore(btn,menu.querySelector('.online-box'));}
  const overlay=document.createElement('div');overlay.id='xtankQuestOverlay';overlay.className='xtank-quest-overlay';overlay.hidden=true;
  overlay.innerHTML='<section role="dialog" aria-modal="true" aria-label="每日任務" class="xtank-quest-dialog"><header><strong>任務與獎勵</strong><button id="xtankQuestClose">關閉</button></header><p role="status" id="xtankQuestStatus"></p><div id="xtankQuestList"></div></section>';
  document.body.append(overlay);

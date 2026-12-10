@@ -4,8 +4,7 @@ const KEY='sb_publishable_fsrieSLUXlq-_WDpPY9K_w_eO-dN_jT';
 const esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const menu=document.querySelector('#startMenu .panel');
 if(menu){
- const open=document.createElement('button');open.id='xtankAdminOpen';open.textContent='營運管理後台';open.hidden=true;
- menu.insertBefore(open,menu.querySelector('.online-box'));
+ const open=document.querySelector('#xtankAdminOpen')||document.createElement('button');if(!open.isConnected){open.id='xtankAdminOpen';open.textContent='營運管理後台';open.hidden=true;menu.insertBefore(open,menu.querySelector('.online-box'));}
  const layer=document.createElement('div');layer.className='xtank-admin-layer';layer.hidden=true;layer.id='xtankAdminLayer';
  layer.innerHTML='<section role="dialog" aria-modal="true" aria-label="營運管理後台" class="xtank-admin-dialog"><header><strong>X-TANK 營運管理</strong><button id="xtankAdminClose" type="button">關閉</button></header><p id="xtankAdminStatus" role="status"></p><main id="xtankAdminMain"></main></section>';
  document.body.append(layer);

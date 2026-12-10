@@ -7,9 +7,8 @@ const qs=(x,root=document)=>root.querySelector(x);
 let data=null,friendData=null,blockedData=null,friendMatches=[],tab='friends',busy=false,selectedClan=null,selectedFriend=null;
 const menu=qs('#startMenu .panel');
 if(menu){
-  const launch=document.createElement('button');
-  launch.id='xtankCommunityOpen';launch.className='secondary';launch.type='button';launch.textContent='公會／聊天／信件／通知';
-  menu.insertBefore(launch,menu.querySelector('.online-box'));
+  const launch=qs('#xtankCommunityOpen')||document.createElement('button');
+  if(!launch.isConnected){launch.id='xtankCommunityOpen';launch.className='secondary';launch.type='button';launch.textContent='公會／聊天／信件／通知';menu.insertBefore(launch,menu.querySelector('.online-box'));}
   const layer=document.createElement('div');layer.id='xtankCommunityOverlay';layer.className='xtank-community-layer';layer.hidden=true;
   layer.innerHTML='<section class="xtank-community-dialog" role="dialog" aria-modal="true" aria-label="玩家社群"><header><strong>玩家社群</strong><button type="button" id="xtankCommunityClose">關閉</button></header><p id="xtankCommunityStatus" role="status"></p><nav id="xtankCommunityNav"></nav><main id="xtankCommunityMain"></main></section>';
   document.body.append(layer);

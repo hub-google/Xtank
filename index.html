@@ -65,7 +65,124 @@
       </details>
     </aside>
     <section id="startMenu" class="overlay">
-      <div class="panel">
+      <div class="panel"><header class="lobby-header"><div class="lobby-brand">X-TANK <span>REVIVAL</span></div><div class="lobby-profile"><span id="lobbyLevel"></span><strong id="lobbyWallet">—</strong><small>金幣</small><span id="lobbyIdentity"></span></div><p class="lead" id="activeVehicleLabel" hidden>玩家大廳</p><button type="button" id="lobbyGameSettings" class="lobby-action">遊戲設定</button></header><div class="lobby-body"><aside class="lobby-sidebar"><nav class="lobby-tabs"><button type="button" data-view="battle" class="selected">對戰大廳</button></nav><nav id="hubNav" class="hub-nav" aria-label="遊戲主要功能">
+          <button id="hubGarageButton" type="button">我的坦克</button>
+          <button id="hubEquipmentButton" type="button">裝備背包</button>
+          <button id="hubShopButton" type="button">軍需商城</button>
+        <button id="xtankAccountOpen" type="button" class="hub-login">帳號</button><button id="lobbyStatsButton" type="button">戰績查詢</button></nav><div class="lobby-more"><button id="xtankCommunityOpen" class="secondary" type="button">社群</button><button id="xtankQuestsOpen" class="secondary" type="button">任務與獎勵</button><button id="xtankAdminOpen" type="button" hidden>營運管理後台</button></div></aside><section class="lobby-center"><section class="lobby-battle"><div id="lobbyStartupNotice"></div><div class="lobby-heading"><div><h1>對戰大廳</h1><p>選擇模式與地圖，即可開始 AI 對戰。</p></div><button type="button" id="lobbyCreateToggle" class="lobby-action">建立房間</button></div><section class="lobby-modes"><div class="lobby-modes-title"><h2>選擇對戰模式</h2><span>GAME MODES</span></div><div class="lobby-mode-grid"><button type="button" data-mode="TDM" class="lobby-mode-card"><small>01 / TEAM DEATHMATCH</small><strong>團隊死鬥</strong><p>自由分成 2–8 隊，最多一人一隊；最先達到擊殺數的隊伍獲勝。</p><span>選擇此模式</span></button><button type="button" data-mode="FLAG_HOLD" class="lobby-mode-card"><small>02 / FLAG CONTROL</small><strong>奪旗戰</strong><p>搶下唯一旗幟，帶回己方基地取得一分。</p><span>選擇此模式</span></button></div></section><section class="lobby-quick" aria-label="快速開始 AI 對戰"><div class="lobby-quick-pickers"><label>對戰地圖 <select id="mapSelect">
+            <option value="desk">巨型書桌</option>
+            <option value="chess">棋盤戰場</option>
+            <option value="circuit">電路板戰場</option>
+            <option value="seoul">韓國京城</option>
+            <option value="railway">鐵路迷宮</option>
+          </select></label><label id="tankTypeField">坦克型號 <select id="tankSelect">
+            <option value="X">X — 均衡型</option><option value="D">D — 重裝型</option>
+            <option value="M">M — 撞擊型</option><option value="R">R — 極速型</option>
+            <option value="H">H — 高速型</option><option value="A">A — 雷達型</option>
+            <option value="O">O — 高護盾型</option><option value="S">S — 隱形型</option>
+          </select></label></div><section class="map-preview" aria-label="目前選取的戰場預覽">
+          <strong id="mapPreviewTitle">巨型書桌</strong>
+          <canvas id="mapPreview" width="240" height="160" role="img" aria-labelledby="mapPreviewTitle" aria-describedby="mapPreviewSpawnLegend">目前選取地圖的障礙與出生位置預覽</canvas>
+          <small id="mapPreviewSpawnLegend" class="map-preview-legend"></small>
+          <small id="mapPreviewFlagLegend" class="map-preview-legend" hidden>黃色圓點：旗幟可能出現的位置</small>
+        </section><div class="lobby-quick-actions"><button type="button" class="primary" id="lobbyQuickStart">立即開始 AI 對戰</button><p>不用等待其他玩家。練習不計入正式戰績。</p></div></section><section class="lobby-rooms"><div class="lobby-section-title"><h2>公開房間</h2><button id="listRoomsButton" class="secondary" type="button">重新整理</button></div><p id="lobbyEmpty">目前沒有已讀取的房間。</p><div id="publicRoomList" role="region" aria-label="公開房間列表" hidden>
+            <p>公開房間（點選加入）</p>
+            <div class="public-room-search">
+              <label for="publicRoomSearch">搜尋公開房間</label>
+              <input id="publicRoomSearch" type="search" placeholder="輸入房名或房碼" maxlength="64" autocomplete="off">
+            </div>
+            <p id="publicRoomSearchStatus" role="status"></p>
+            <div id="publicRoomResults"></div>
+          </div><p class="net-status" id="networkStatus" role="status" aria-live="polite">本機 AI 可直接開房，不需要伺服器。完成房間設定後即可進入對戰。</p></section><section class="lobby-create" hidden><div class="lobby-section-title"><h2>建立房間</h2><button type="button" id="lobbyCreateClose">返回</button></div><details class="online-box" aria-label="對戰房間設定" id="onlineOptions" open>
+          <summary hidden>對戰房間 · 設定與開戰</summary>
+          <div class="online-content">
+          <h2 hidden>對戰規則與房間設定</h2>
+          <div class="network-grid"><label hidden>對戰模式 <select id="modeSelect">
+            <option value="FFA" hidden>舊版個人混戰</option>
+            <option value="TDM" selected>團隊死鬥（自由分隊）</option>
+            <option value="FLAG_HOLD">奪旗（紅藍兩隊）</option>
+          </select></label>
+            <label id="playerNameField">你的名稱 <input id="playerName" maxlength="20" value="Player" autocomplete="off"></label>
+            <details id="advancedNetworkSetup" class="xtank-network-advanced">
+              <summary>進階：連線自架多人伺服器</summary>
+              <label id="serverAddressField">伺服器 WebSocket 網址
+                <input id="serverAddress" value="" placeholder="wss://你的遊戲伺服器" spellcheck="false">
+              </label>
+            </details>
+            <label>建立房間名稱 <input id="roomName" maxlength="32" placeholder="例如：週末坦克大戰" autocomplete="off"></label>
+            <label>房間人數 <select id="roomCapacity"><option value="2">2 人</option><option value="3">3 人</option><option value="4">4 人</option><option value="5">5 人</option><option value="6">6 人</option><option value="7">7 人</option><option value="8" selected>8 人</option></select></label>
+<label>對戰時間（分鐘） <input id="roomMinutes" type="number" min="1" max="60" step="1" value="10"></label>
+<label>奪旗獲勝分數 <input id="roomFlagTarget" type="number" min="1" max="20" step="1" value="5"></label>
+            <label>先達擊殺數 <input id="roomKillTarget" type="number" min="1" max="200" step="1" value="30"></label>
+            <label>團隊死鬥分隊 <select id="roomTeamCount"><option value="2">2 隊</option><option value="3">3 隊</option><option value="4">4 隊</option><option value="5">5 隊</option><option value="6">6 隊</option><option value="7">7 隊</option><option value="8">8 隊（每人一隊）</option></select></label>
+<label>房間規則 <select id="ruleClass"><option value="growth">經典成長房（套用坦克升級）</option><option value="standard">標準競技房（不套用升級）</option></select></label>
+            
+            
+            <label id="createRoomPasswordField" hidden>建房密碼（選填） <input id="createRoomPassword" type="password" maxlength="40" autocomplete="off" placeholder="留空建立公開房間"></label>
+          </div><p class="lobby-ai-note" id="lobbyAiNote">房間容量 8 人；真人不足時，由 AI 補足空位。</p>
+          <div class="network-buttons">
+            <button id="hostServerButton" class="secondary" type="button">在本機開啟 LAN 伺服器</button>
+            <button id="makeRoomButton" class="primary" type="button">建立房間</button>
+            
+            
+            
+            
+          </div>
+          
+          
+          
+          </div>
+        </details></section><div class="lobby-join" hidden><h2>加入房間</h2><label id="roomCodeField">房間代碼（加入時填寫） <input id="roomCode" maxlength="6" placeholder="例如 A1B2C3" spellcheck="false"></label><label id="roomPasswordField">加入密碼（選填） <input id="roomPassword" type="password" maxlength="40" autocomplete="off" placeholder="公開房間留空"></label><button id="joinRoomButton" class="secondary" type="button">加入</button><button id="quickMatchButton" class="primary" type="button">快速配對</button><button id="spectateRoomButton" class="secondary" type="button">觀戰</button></div><div id="networkLobby" hidden>
+            <p id="roomDetails"></p><p id="roomPeople"></p><p id="networkLatency" aria-live="off">連線延遲：讀取中</p>
+            <form id="xtankRoomSettings" hidden>
+              <strong>房主：修改房間設定</strong>
+              <label>房間名稱 <input name="name" maxlength="32" minlength="2" required></label>
+              <label>模式 <select name="mode"><option value="TDM">團隊死鬥</option><option value="FLAG_HOLD">奪旗</option></select></label>
+              <label>房間人數 <input name="capacity" type="number" min="2" max="8" step="1" required></label>
+<label>對戰時間（分鐘） <input name="minutes" type="number" min="1" max="60" step="1" required></label>
+<label>奪旗獲勝分數 <input name="flagTarget" type="number" min="1" max="20" step="1" required></label>
+              <label>先達擊殺數 <input name="killTarget" type="number" min="1" max="200" step="1" required></label>
+              <label>團隊死鬥分隊 <select name="teamCount"><option value="2">2 隊</option><option value="3">3 隊</option><option value="4">4 隊</option><option value="5">5 隊</option><option value="6">6 隊</option><option value="7">7 隊</option><option value="8">8 隊（每人一隊）</option></select></label>
+<label>房間規則 <select name="ruleClass"><option value="growth">經典成長房</option><option value="standard">標準競技房</option></select></label>
+              <label>地圖 <select name="mapId"><option value="desk">書桌</option><option value="chess">棋盤</option><option value="circuit">電路板</option><option value="seoul">韓國京城</option><option value="railway">鐵路迷宮</option></select></label>
+              <div id="networkTeamColors" class="local-team-colors" aria-label="隊伍顏色"></div><button type="submit" class="secondary">儲存房間設定（取消原準備）</button>
+            </form>
+            <div id="roomModeration" hidden>
+              <strong>房主聊天室管理</strong>
+              <label>選擇玩家 <select id="roomModerationTarget"></select></label>
+              <button id="roomMuteButton" class="secondary" type="button">禁言 5 分鐘</button>
+              <button id="roomUnmuteButton" class="secondary" type="button">解除禁言</button>
+              <button id="roomKickButton" class="secondary" type="button">移出房間</button>
+              <label>慢速模式 <select id="roomSlowMode"><option value="0">關閉</option><option value="2000">2 秒</option><option value="5000">5 秒</option><option value="10000">10 秒</option></select></label>
+            </div>
+            <div id="roomChatMessages" role="log" aria-live="polite" aria-label="房間聊天" style="max-height:110px;overflow:auto;text-align:left;"></div>
+            <form id="roomChatForm" style="display:flex;gap:8px;margin:8px 0">
+              <input id="roomChatInput" maxlength="140" placeholder="房間聊天（140 字以內）" required autocomplete="off" style="min-width:0;flex:1">
+              <button type="submit" class="secondary">傳送</button>
+            </form>
+            <label>所屬隊伍 <select id="teamChoose" hidden><option value="0">紅隊</option><option value="1">藍隊</option></select></label>
+            <button id="readyNetworkButton" class="secondary" type="button">準備</button>
+            <button id="startNetworkButton" class="primary" type="button" hidden>房主：開始連線對戰</button>
+            <button id="leaveNetworkButton" class="secondary" type="button">離開線上房間</button>
+          </div><section class="lobby-local-room" hidden><div class="lobby-section-title"><h2>房間等待</h2><button type="button" id="localRoomBack">離開房間</button></div><p id="localRoomInfo"></p><details id="localRoomEdit"><summary>調整地圖、房間規則與勝利條件</summary><form novalidate><p class="lobby-ai-note">套用後只更新這個 AI 房，保留已選的坦克和分隊。</p><div class="network-grid"></div><p class="lobby-ai-note" id="localSettingWarning" role="status" hidden></p><div class="local-settings-actions"><button type="submit">套用設定</button><button type="button" id="localSettingCancel">取消修改</button></div></form></details><p class="lobby-ai-note" id="localRoomBadSettings" role="status" hidden></p><div id="localRoomSeats"></div><p class="lobby-ai-note" id="localTeamWarning" role="status"></p><p class="lobby-ai-note">AI 練習不發放正式戰績或金幣。</p><button id="startButton" class="primary" type="button">開始 AI 對戰</button></section></section><section class="lobby-settings" hidden><h2>遊戲設定</h2><div class="web-audio-display"><label>音量 <input id="masterVolume" type="range" min="0" max="100" value="70"> <span id="volumeValue">70%</span></label><label>瞄準靈敏度 <input id="aimSensitivity" type="range" min="0.1" max="10" step="0.1" value="1"> <span id="aimSensitivityValue">1.0×</span></label><label>遊戲畫面 <select id="gameDisplayMode"><option value="windowed">視窗遊戲</option><option value="fullscreen">全螢幕遊戲</option></select></label><button id="fullscreenMenu" class="secondary" type="button">立即切換全螢幕</button><span id="displayModeStatus" role="status"></span></div><details open class="control-settings">
+          <summary>自訂快捷鍵</summary><p class="keybind-help">點選動作右方按鍵後按下新鍵；重複鍵位將交換。Esc 取消設定，左鍵射擊及右鍵使用道具仍可使用。</p>
+          <div id="controlsEditor" class="controls-grid"></div>
+          <button id="resetControlBindings" class="secondary" type="button">恢復預設鍵位</button>
+        </details><div class="display-settings" aria-label="畫面及無障礙設定">
+          <label for="graphicsQuality">畫面品質
+            <select id="graphicsQuality">
+              <option value="low">省電模式</option>
+              <option value="balanced">平衡模式</option>
+              <option value="high">高畫質</option>
+            </select>
+          </label>
+          <label class="contrast-option" for="highContrastToggle">
+            <input type="checkbox" id="highContrastToggle"> 高對比介面
+          </label>
+        </div></section></section><aside class="lobby-right"><div class="lobby-selected"><small>目前坦克</small><strong id="lobbyVehicleName">—</strong><button type="button" class="lobby-change-tank" id="lobbyChangeTank">更換坦克</button></div><details class="lobby-chat-details"><summary>大廳聊天室</summary><section class="lobby-chat" aria-label="大廳聊天"><h2 hidden>大廳聊天室</h2><p id="globalChatStatus" role="status">尚未連線</p><div id="globalChatLog" role="log" aria-live="polite"></div><button id="globalChatConnect" class="secondary" type="button">重新連線</button><form id="globalChatForm"><input id="globalChatInput" maxlength="140" required autocomplete="off" placeholder="輸入大廳訊息"><button type="submit" disabled id="globalChatSend">發送</button></form></section></details></aside></div>
+      </div>
+    </section>
+    <template id="xtankQaLobby">
         <div id="lobbyStartupNotice"></div>
         <p class="eyebrow">致敬 2000 年代的迷你坦克遊戲</p>
         <h1>X-TANK <span>REVIVAL</span></h1>
@@ -213,8 +330,8 @@
           </div>
         </details>
         <p class="note">單機 AI 對戰可直接在此網頁遊玩。真人跨網路多人遊戲必須連接獨立的 WSS 伺服器，GitHub Pages 本身不承載遊戲後端。3D 模型及材質依可取得原作資料自主重建，仍屬復刻開發版，未完成正式原作對照驗收。</p>
-      </div>
-    </section>
+      </template>
+    <script>if(["localhost","127.0.0.1","[::1]"].includes(location.hostname)&&new URLSearchParams(location.search).get("qa_guest")==="1"){document.querySelector("#startMenu .panel").replaceChildren(document.getElementById("xtankQaLobby").content.cloneNode(true));}document.getElementById("xtankQaLobby").remove();</script>
     <section id="resultMenu" class="overlay" hidden>
       <div class="panel"><p class="eyebrow">MATCH COMPLETE</p><h1 id="resultTitle">對戰結束</h1>
         <div id="resultStats"></div><p id="resultRewards" role="status" aria-live="polite"></p><button id="againButton" class="primary">重新開戰</button>
