@@ -7,8 +7,8 @@ import urllib.request
 import urllib.error
 
 repo = os.environ["GITHUB_REPOSITORY"]
-if repo.lower() != "hub-google/xtank":
-    raise SystemExit("Refusing cleanup outside hub-google/Xtank")
+if repo.lower() != "lab-google/xtank":
+    raise SystemExit("Refusing cleanup outside lab-google/Xtank")
 current = int(os.environ["GITHUB_RUN_ID"])
 base = "https://api.github.com/repos/" + repo
 headers = {"Authorization": "Bearer " + os.environ["GH_TOKEN"],

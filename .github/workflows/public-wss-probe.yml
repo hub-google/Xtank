@@ -24,7 +24,7 @@ jobs:
         env:
           CONFIGURED_WSS: ${{ vars.XTANK_PUBLIC_WSS_URL }}
           WORKER: ${{ matrix.worker }}
-          SITE: https://hub-google.github.io/Xtank/
+          SITE: https://lab-google.github.io/Xtank/
         run: |
           mkdir -p evidence
           node --input-type=module <<'NODE'

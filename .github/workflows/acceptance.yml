@@ -124,7 +124,7 @@ jobs:
       - name: 確認正式網站版本
         env:
           EXPECTED_REVISION: ${{ inputs.revision }}
-          PAGE_URL: https://hub-google.github.io/Xtank/
+          PAGE_URL: https://lab-google.github.io/Xtank/
         run: |
           version=$(curl -fsSL --max-time 15 "$PAGE_URL/version.txt?run=$GITHUB_RUN_ID")
           echo "Public website version: $version"
@@ -133,7 +133,7 @@ jobs:
           fi
       - name: 正式網站登入首頁瀏覽器驗收
         env:
-          PAGE_URL: https://hub-google.github.io/Xtank/
+          PAGE_URL: https://lab-google.github.io/Xtank/
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
         run: |
           npm install --no-audit --no-fund

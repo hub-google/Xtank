@@ -4,7 +4,7 @@
 services:
   - type: web
     name: xtank-official
-    repo: https://github.com/hub-google/Xtank
+    repo: https://github.com/lab-google/Xtank
     branch: main
     runtime: docker
     plan: 0.5c-512mb
